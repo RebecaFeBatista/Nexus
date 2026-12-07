@@ -3,8 +3,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { call } from "@/lib/client";
 import type { Clue, LibItem, MemberView, Msg, TableState, TableView, Token } from "@/lib/mesa";
-import { EL_COLOR, type RollResult } from "@/lib/rules";
-import { THREATS } from "@/lib/threats";
+import { ATTRS, compute, EL_COLOR, type RollResult } from "@/lib/rules";
+import { THREATS, THREAT_SKILLS, threatExpr } from "@/lib/threats";
 import { resolveThreat } from "@/lib/acervo";
 import { ElementBadge, ElementIcon } from "@/components/ElementIcon";
 import { GlideSelect } from "@/components/GlideSelect";
@@ -37,6 +37,10 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
   const [tray, setTray] = useState(false);
   const [sel, setSel] = useState<string | null>(null);
   const [menu, setMenu] = useState<"buff" | "debuff" | null>(null);
+  /** Painel do token: fechado por padrão (só o lápis aparece); abre pelo lápis. */
+  const [edit, setEdit] = useState(false);
+  const [amt, setAmt] = useState("5");
+  const [resK, setResK] = useState<"pv" | "pe" | "san">("pv");
   const [picker, setPicker] = useState(false);
   const [monQ, setMonQ] = useState("");
   const [sheetOf, setSheetOf] = useState<number | null>(null); // userId da ficha aberta
@@ -115,24 +119,89 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
   }, [act]);
   const copy = async (text: string, what: string) => { try { await navigator.clipboard.writeText(text); say(what + " copiado."); } catch { say(text); } };
   const openToken = (t: Token) => { if (t.kind === "npc") { if (isMaster && t.threat) setThreatTk(t.id); } else if (t.userId != null) setSheetOf(t.userId); };
-  const select = (tid: string | null) => { setSel(tid); setMenu(null); if (tid) setPicker(false); };
+  const select = (tid: string | null) => { if (tid !== sel) { setEdit(false); setMenu(null); } setSel(tid); if (tid) setPicker(false); };
   const link = (typeof window !== "undefined" ? window.location.origin : "") + "/convite/" + v.code;
 
   // ---------- painel do token selecionado ----------
-  const selPanel = selTk && (() => {
+  const selPanel = selTk && edit && (() => {
     const mine = selTk.kind === "pc" && selTk.userId === me.id;
     const canEdit = isMaster || mine;
     const hasSheet = selTk.kind === "pc" ? !!v.members.find((m) => m.userId === selTk.userId)?.sheet?.full : isMaster && !!selTk.threat;
     const toggleRing = (t: "buff" | "debuff", l: string) => { const has = selTk.rings.some((r) => r.l === l); void act("token.update", { id: selTk.id, patch: { rings: has ? selTk.rings.filter((r) => r.l !== l) : [...selTk.rings, { t, l }] } }); };
     const small: React.CSSProperties = { fontSize: 12, color: "var(--color-muted)" };
+    // ----- ações rápidas: vida, dado, perícias/ataques/rituais -----
+    const mem = selTk.kind === "pc" ? v.members.find((m) => m.userId === selTk.userId) : null;
+    const full = canEdit ? mem?.sheet?.full ?? null : null, bars = canEdit ? mem?.sheet?.bars ?? null : null;
+    const calc = full ? compute(full) : null;
+    const th = isMaster ? resolveThreat(selTk.threat, v.custom) : null;
+    const as = isMaster ? selTk.name : undefined;
+    const n = Math.max(0, Math.round(Number(amt)) || 0);
+    const quick = (label: string, ex: string, kind: "test" | "sum" = "test") => void doRoll(selTk.name + " · " + label, ex, kind, as);
+    const apply = (delta: number) => {
+      if (selTk.kind === "npc") void act("token.update", { id: selTk.id, patch: { pv: (selTk.pv ?? 0) + delta } });
+      else if (bars && mem?.sheetId) void act("res", { sheetId: mem.sheetId, k: resK, v: bars[resK] + delta });
+    };
+    const hit = (dir: -1 | 1) => { if (n) apply(dir * n); };
+    const life = selTk.kind === "npc" ? (isMaster && selTk.pvMax ? { cur: selTk.pv ?? 0, max: selTk.pvMax } : null) : bars ? { cur: bars[resK], max: bars.max[resK] } : null;
+    const chipQ: React.CSSProperties = { minHeight: 30, padding: "0 9px", borderRadius: 8, cursor: "pointer", font: `500 12px ${FONT}`, border: "1px solid var(--color-line)", background: "#0D0D0B", color: "var(--color-text)" };
+    const actions: { l: string; t?: string; run: () => void }[] = [];
+    if (th) {
+      THREAT_SKILLS.forEach((k, i) => { const ex = threatExpr(th.skills[i]); if (ex) actions.push({ l: k, t: ex, run: () => quick(k, ex) }); });
+      ATTRS.forEach((k, i) => th.attrs[i] > 0 && actions.push({ l: k, t: th.attrs[i] + "d20", run: () => quick(k, th.attrs[i] + "d20") }));
+    } else if (full && calc) {
+      calc.attacks.forEach((a) => { actions.push({ l: a.nome || "Ataque", t: a.expr, run: () => quick(a.nome || "Ataque", a.expr) }); if (/^\d*d\d+/i.test(a.dano || "")) actions.push({ l: "Dano " + a.dano, run: () => quick((a.nome || "Ataque") + " (dano)", a.dano.replace(/\s/g, "").replace(/^d/i, "1d"), "sum") }); });
+      ["Iniciativa", "Percepção", "Fortitude", "Reflexos", "Vontade"].forEach((k) => { const ex = calc.skill(k).expr; actions.push({ l: k, t: ex, run: () => quick(k, ex) }); });
+      full.rituais.forEach((r, idx) => actions.push({ l: "Conjurar " + (r.nome || "ritual"), run: () => void act("cast", { sheetId: mem!.sheetId, idx }) }));
+    }
     return (
       <div role="group" aria-label={"Token selecionado: " + selTk.name} style={{ position: "absolute", top: 12, right: 12, zIndex: 18, width: 270, maxWidth: "calc(100% - 24px)", maxHeight: "calc(100% - 76px)", overflowY: "auto", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 10, padding: 12, borderRadius: 12, background: "rgb(var(--card-rgb) / 0.96)", border: "1px solid var(--color-accent)", boxShadow: "0 12px 28px rgba(0,0,0,.6)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           {isMaster && selTk.kind === "npc" && !selTk.threat
             ? <input aria-label="Nome do NPC" key={selTk.id + selTk.name} defaultValue={selTk.name} maxLength={40} onBlur={(e) => e.target.value.trim() && e.target.value !== selTk.name && act("token.update", { id: selTk.id, patch: { name: e.target.value } })} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); e.stopPropagation(); }} style={{ ...field, flex: 1, minHeight: 34 }} />
             : <span style={{ flex: 1, fontSize: 15, color: "var(--color-title)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{mine ? "Você · " : ""}{selTk.name}</span>}
+          <button type="button" aria-label="Minimizar painel" title="Minimizar (volta para o lápis)" onClick={() => setEdit(false)} style={{ width: 32, height: 32, flex: "none", borderRadius: 8, border: "1px solid var(--color-line)", background: "transparent", color: "var(--color-text)", cursor: "pointer" }}>–</button>
           <button type="button" aria-label="Fechar" onClick={() => select(null)} style={{ width: 32, height: 32, flex: "none", borderRadius: 8, border: "1px solid var(--color-line)", background: "transparent", color: "var(--color-text)", cursor: "pointer" }}>×</button>
         </div>
+        {selTk.kind === "pc" && bars && (
+          <div style={{ display: "flex", gap: 4 }}>{(["pv", "pe", "san"] as const).map((k) => <button key={k} type="button" aria-pressed={resK === k} onClick={() => setResK(k)} style={seg(resK === k)}>{k.toUpperCase()} {bars[k]}/{bars.max[k]}</button>)}</div>
+        )}
+        {life && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            {selTk.kind === "npc" && (
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span style={{ fontSize: 15, color: "var(--color-title)", whiteSpace: "nowrap" }}>PV {life.cur} / {life.max}</span>
+                <span aria-hidden="true" style={{ flex: 1, height: 6, borderRadius: 99, background: "#0D0D0B", border: "1px solid var(--color-line)", overflow: "hidden" }}><span style={{ display: "block", height: "100%", width: Math.round((life.cur / Math.max(1, life.max)) * 100) + "%", background: life.cur / Math.max(1, life.max) > 0.5 ? "#7FB069" : life.cur / Math.max(1, life.max) > 0.25 ? "var(--color-gold)" : "#E06A4E" }} /></span>
+              </div>
+            )}
+            <div style={{ display: "flex", gap: 6 }}>
+              <input aria-label="Quantidade" type="text" inputMode="numeric" value={amt} onFocus={(e) => e.target.select()} onChange={(e) => setAmt(e.target.value.replace(/\D/g, "").slice(0, 5))} onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") hit(e.shiftKey ? 1 : -1); }} placeholder="Qtd." title="Enter aplica dano · Shift+Enter cura" style={{ ...field, flex: "1 1 0", width: 0, minWidth: 56, minHeight: 38, padding: "0 8px", textAlign: "center", fontSize: 16 }} />
+              <button type="button" onClick={() => hit(-1)} disabled={!n} style={{ ...BTN, minHeight: 38, flex: "none", borderColor: "#E06A4E", color: "#E06A4E" }}>{selTk.kind === "pc" && resK !== "pv" ? "Gastar" : "Dano"}</button>
+              <button type="button" onClick={() => hit(1)} disabled={!n} style={{ ...BTN, minHeight: 38, flex: "none", borderColor: "#7FB069", color: "#7FB069" }}>{selTk.kind === "pc" && resK !== "pv" ? "Recuperar" : "Cura"}</button>
+            </div>
+            <div style={{ display: "flex", gap: 4 }}>
+              {[-10, -5, -1, 1, 5, 10].map((d) => <button key={d} type="button" aria-label={(d < 0 ? "Tirar " : "Dar ") + Math.abs(d)} onClick={() => apply(d)} style={{ flex: 1, minWidth: 0, minHeight: 30, padding: 0, borderRadius: 8, cursor: "pointer", font: `500 12px ${FONT}`, background: "#0D0D0B", color: d < 0 ? "#E06A4E" : "#7FB069", border: "1px solid var(--color-line)" }}>{d > 0 ? "+" + d : "−" + -d}</button>)}
+            </div>
+          </div>
+        )}
+        {isMaster && selTk.kind === "npc" && !selTk.pvMax && (
+          <form onSubmit={(e) => { e.preventDefault(); if (n) void act("token.update", { id: selTk.id, patch: { pvMax: n } }); }} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <span style={small}>PV máximo</span>
+            <input aria-label="PV máximo" type="text" inputMode="numeric" value={amt} onChange={(e) => setAmt(e.target.value.replace(/\D/g, "").slice(0, 5))} onKeyDown={(e) => e.stopPropagation()} style={{ ...field, flex: "1 1 0", width: 0, minWidth: 56, minHeight: 36, padding: "0 8px", textAlign: "center" }} />
+            <button type="submit" style={BTN}>Definir</button>
+          </form>
+        )}
+        {canEdit && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <span style={small}>Dado rápido{isMaster && hiddenRoll ? " · oculto" : ""}</span>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>{[4, 6, 8, 10, 12, 20, 100].map((d) => <button key={d} type="button" className="rollbtn" onClick={() => quick("d" + d, "1d" + d, d === 20 ? "test" : "sum")} style={chipQ}>d{d}</button>)}</div>
+          </div>
+        )}
+        {actions.length > 0 && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <span style={small}>Ações rápidas · clique para rolar</span>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 4, maxHeight: 132, overflowY: "auto" }}>{actions.map((a2, i) => <button key={i} type="button" className="rollbtn" title={a2.t} onClick={a2.run} style={chipQ}>{a2.l}{a2.t ? <span style={{ color: "var(--color-accent)" }}> {a2.t}</span> : null}</button>)}</div>
+          </div>
+        )}
         <span style={{ fontSize: 13, color: "var(--color-muted)" }}>Efeitos: {selTk.rings.length ? selTk.rings.map((r) => r.l).join(", ") : "nenhum"}</span>
         {isMaster && (
           <>
@@ -321,7 +390,7 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
           {hiddenForMe ? (
             <div className="ph" style={{ flex: 1, minHeight: 340, borderRadius: 16, border: "1px solid var(--color-line)", display: "flex", alignItems: "center", justifyContent: "center", padding: 24, textAlign: "center", color: "var(--color-muted)" }}>O mestre ocultou a cena. Aguarde a próxima revelação…</div>
           ) : (
-            <MapBoard state={state} isMaster={isMaster} meId={me.id} selected={sel} turnToken={turn?.tokenId ?? null} onSelect={select} onMove={moveToken}
+            <MapBoard state={state} isMaster={isMaster} meId={me.id} selected={sel} turnToken={turn?.tokenId ?? null} onSelect={select} onEdit={edit || !(isMaster || (selTk?.kind === "pc" && selTk.userId === me.id)) ? undefined : () => setEdit(true)} onMove={moveToken}
               onRemove={(tid) => { void act("token.remove", { id: tid }); select(null); }} onCrop={isMaster ? (c) => void act("scene", { crop: c }) : undefined} onBackground={() => setPicker(false)}
               border={isMaster ? "2px solid var(--color-gold)" : "1px solid " + (pc || "var(--color-line)")} glow={pc ? `inset 0 0 90px ${pc}47` : undefined}>
               {presence && !(isMaster && picker) && (

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, Fragment } from "react";
 import type { Crop, TableState, Token } from "@/lib/mesa";
 import { EL_COLOR } from "@/lib/rules";
 import { ElementIcon } from "@/components/ElementIcon";
@@ -12,13 +12,13 @@ const NOCROP: Crop = { l: 0, t: 0, r: 0, b: 0 };
 
 type Props = {
   state: TableState; isMaster: boolean; meId: number; selected: string | null; turnToken: string | null;
-  onSelect: (id: string | null) => void; onMove: (id: string, x: number, y: number) => void; onRemove: (id: string) => void;
+  onSelect: (id: string | null) => void; /** Abre o painel do token selecionado (lápis ao lado do token). Sem isto, o lápis não aparece. */ onEdit?: (id: string) => void; onMove: (id: string, x: number, y: number) => void; onRemove: (id: string) => void;
   onCrop?: (c: Crop | null) => void; onBackground?: () => void;
   border: string; glow?: string; children?: React.ReactNode;
 };
 
 /** Mapa da cena: tokens arrastáveis, zoom, pan e (para o mestre) recorte. Posições em % do mapa, iguais para todos. */
-export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect, onMove, onRemove, onCrop, onBackground, border, glow, children }: Props) {
+export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect, onEdit, onMove, onRemove, onCrop, onBackground, border, glow, children }: Props) {
   const layer = useRef<HTMLDivElement>(null);
   const view = useRef<HTMLDivElement>(null);
   const [ratio, setRatio] = useState(16 / 9);
@@ -115,7 +115,14 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
               border: "2px solid " + col, boxShadow: sh.join(","), ...(sel ? { outline: "2px dashed var(--color-accent)", outlineOffset: 6 + t.rings.length * 6 } : {}) };
           }
           return (
-            <button key={t.id} type="button" aria-label={t.name + (mov ? " — arraste para mover" : "")} aria-pressed={sel} onKeyDown={(e) => tokenKey(e, t)}
+            <Fragment key={t.id}>
+            {sel && onEdit && drag?.id !== t.id && (
+              <button type="button" aria-label={"Editar " + t.name} title="Editar token: dano, cura, efeitos, dados" onPointerDown={(e) => e.stopPropagation()} onClick={() => onEdit(t.id)}
+                style={{ position: "absolute", left: `calc(${p.x}% + ${u / 2}cqw)`, top: `calc(${p.y}% - ${(free ? u : u / 2)}cqw - 12px)`, transform: "translate(-30%, -70%)", zIndex: 9, width: 30, height: 30, borderRadius: "50%", border: "2px solid #0D0D0B", background: "var(--color-gold)", color: "#0D0D0B", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 4px 10px rgba(0,0,0,.6)" }}>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
+              </button>
+            )}
+            <button type="button" aria-label={t.name + (mov ? " — arraste para mover" : "")} aria-pressed={sel} onKeyDown={(e) => tokenKey(e, t)}
               onPointerDown={(e) => { e.stopPropagation(); onSelect(t.id); if (!mov) return; e.currentTarget.setPointerCapture(e.pointerId); dragRef.current = { id: t.id, moved: false, last: 0 }; }}
               onPointerMove={(e) => {
                 const d = dragRef.current; if (!d || d.id !== t.id) return;
@@ -132,6 +139,7 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
               <span style={{ fontSize: 12, lineHeight: 1.2, padding: "2px 8px", borderRadius: 99, whiteSpace: "nowrap", ...(mine ? { color: "#0D0D0B", background: "var(--color-gold)", fontWeight: 700, border: "1px solid var(--color-gold)" } : { color: "var(--color-text)", background: "rgba(13,13,11,.85)", border: "1px solid " + (sel ? "var(--color-accent)" : "var(--color-line)") }) }}>{mine ? "Você" : t.name}{isMaster && t.kind === "npc" && t.pvMax ? ` · ${t.pv}/${t.pvMax}` : ""}</span>
               {t.rings.length > 0 && <span style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 3, maxWidth: 140 }}>{t.rings.map((r, i) => <span key={i} style={{ fontSize: 10, padding: "1px 6px", borderRadius: 99, color: "#0D0D0B", background: RINGC[r.t] }}>{r.l}</span>)}</span>}
             </button>
+            </Fragment>
           );
         })}
         {cropping && <><div style={{ position: "absolute", zIndex: 12, pointerEvents: "none", top: CR.t + "%", right: CR.r + "%", bottom: CR.b + "%", left: CR.l + "%", border: "2px dashed var(--color-accent)", boxShadow: "0 0 0 9999px rgba(0,0,0,.6)" }} />{(["t", "r", "b", "l"] as const).map(handle)}</>}

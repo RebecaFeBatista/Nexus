@@ -221,6 +221,7 @@ export function runAction(cid: number, user: User, a: any): unknown {
       if (isMaster) {
         if (Array.isArray(p.rings)) t.rings = p.rings.slice(0, 8).map((r: any) => ({ t: r.t === "buff" ? "buff" : "debuff", l: str(r.l, 24) })).filter((r: Ring) => r.l);
         if (p.name !== undefined) t.name = str(p.name, 40) || t.name;
+        if (p.pvMax !== undefined && t.kind === "npc") { t.pvMax = clamp(p.pvMax, 1, 99999); t.pv = Math.min(t.pv ?? t.pvMax, t.pvMax); }
         if (p.pv !== undefined && t.kind === "npc") t.pv = clamp(p.pv, 0, t.pvMax ?? 9999);
       }
       return commit();
