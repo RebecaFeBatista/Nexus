@@ -33,7 +33,7 @@ export function HomeClient({ games, sheets, initialTab, joinOpen = false }: { ga
   return (
     <>
       <section className="relative flex min-h-[460px] items-end overflow-hidden border-b border-line md:min-h-[540px]">
-        <div role="img" aria-label="Agentes reunidos diante de uma parede vermelha" className="absolute inset-0" style={{ background: "#0D0D0B url(/img/capa.jpg) center 25%/cover no-repeat" }} />
+        <div role="img" aria-label="Agentes reunidos diante de uma parede vermelha" className="absolute inset-0" style={{ background: "#0D0D0B var(--cover) center 25%/cover no-repeat" }} />
         <div aria-hidden="true" className="absolute inset-0" style={{ background: "linear-gradient(0deg, #151512 0%, rgba(21,21,18,0.6) 40%, rgba(21,21,18,0.05) 100%)" }} />
         <div className="relative mx-auto flex w-full max-w-[1360px] flex-wrap items-end justify-between gap-6 px-5 py-12 md:px-10">
           <div className="max-w-[620px]">
@@ -96,9 +96,9 @@ export function HomeClient({ games, sheets, initialTab, joinOpen = false }: { ga
                     </div>
                   </div>
                   <div className="grid grid-cols-3 gap-2 text-xs text-muted">
-                    <span>PV {s.pv}/{s.max.pv}{bar(s.pv, s.max.pv, "#E9C25A")}</span>
-                    <span>PE {s.pe}/{s.max.pe}{bar(s.pe, s.max.pe, "#D9A714")}</span>
-                    <span>SAN {s.san}/{s.max.san}{bar(s.san, s.max.san, "#F5F0E1")}</span>
+                    <span>PV {s.pv}/{s.max.pv}{bar(s.pv, s.max.pv, "var(--color-accent)")}</span>
+                    <span>PE {s.pe}/{s.max.pe}{bar(s.pe, s.max.pe, "var(--color-gold)")}</span>
+                    <span>SAN {s.san}/{s.max.san}{bar(s.san, s.max.san, "var(--color-text)")}</span>
                   </div>
                   <span className="text-[13px] text-muted">Campanha: {s.camp || "nenhuma"}</span>
                 </Link>

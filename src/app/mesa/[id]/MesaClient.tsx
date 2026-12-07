@@ -9,6 +9,7 @@ import { ElementBadge, ElementIcon } from "@/components/ElementIcon";
 import { GlideSelect } from "@/components/GlideSelect";
 import { Icon, I } from "@/components/Icons";
 import { ThreatSheet } from "@/components/ThreatSheet";
+import { ThemeButton } from "@/components/ThemePicker";
 import { MapBoard } from "./MapBoard";
 import { SheetDrawer } from "./SheetDrawer";
 import { RightPanel, type RightTab } from "./RightPanel";
@@ -20,8 +21,8 @@ const DICE = [4, 6, 8, 10, 12, 20];
 const BUFFS = ["Protegido", "Fortalecido", "Acelerado", "Inspirado", "Camuflado"];
 const DEBUFFS = ["Abalado", "Atordoado", "Cego", "Enredado", "Fraco", "Lento", "Vulnerável", "Sangrando"];
 const RINGC = { buff: "#7FB069", debuff: "#E06A4E" };
-const seg = (on: boolean): React.CSSProperties => ({ flex: 1, minHeight: 34, borderRadius: 8, cursor: "pointer", font: `500 13px ${FONT}`, ...(on ? { background: "#D9A714", color: "#0D0D0B", border: 0 } : { background: "#0D0D0B", color: "#F5F0E1", border: "1px solid #3A3830" }) });
-const field: React.CSSProperties = { minHeight: 44, padding: "0 12px", borderRadius: 8, border: "1px solid #3A3830", background: "#0D0D0B", color: "#F5F0E1", font: `15px ${FONT}`, boxSizing: "border-box", minWidth: 0 };
+const seg = (on: boolean): React.CSSProperties => ({ flex: 1, minHeight: 34, borderRadius: 8, cursor: "pointer", font: `500 13px ${FONT}`, ...(on ? { background: "var(--color-gold)", color: "#0D0D0B", border: 0 } : { background: "#0D0D0B", color: "var(--color-text)", border: "1px solid var(--color-line)" }) });
+const field: React.CSSProperties = { minHeight: 44, padding: "0 12px", borderRadius: 8, border: "1px solid var(--color-line)", background: "#0D0D0B", color: "var(--color-text)", font: `15px ${FONT}`, boxSizing: "border-box", minWidth: 0 };
 const portrait = (m?: MemberView | null) => (m?.sheet?.portrait ? "/api/files/" + m.sheet.portrait : null);
 
 export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets: { id: number; label: string }[] }) {
@@ -122,22 +123,22 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
     const canEdit = isMaster || mine;
     const hasSheet = selTk.kind === "pc" ? !!v.members.find((m) => m.userId === selTk.userId)?.sheet?.full : isMaster && !!selTk.threat;
     const toggleRing = (t: "buff" | "debuff", l: string) => { const has = selTk.rings.some((r) => r.l === l); void act("token.update", { id: selTk.id, patch: { rings: has ? selTk.rings.filter((r) => r.l !== l) : [...selTk.rings, { t, l }] } }); };
-    const small: React.CSSProperties = { fontSize: 12, color: "#C9C3B0" };
+    const small: React.CSSProperties = { fontSize: 12, color: "var(--color-muted)" };
     return (
-      <div role="group" aria-label={"Token selecionado: " + selTk.name} style={{ position: "absolute", top: 12, right: 12, zIndex: 18, width: 270, maxWidth: "calc(100% - 24px)", maxHeight: "calc(100% - 76px)", overflowY: "auto", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 10, padding: 12, borderRadius: 12, background: "rgba(26,26,22,0.96)", border: "1px solid #E9C25A", boxShadow: "0 12px 28px rgba(0,0,0,.6)" }}>
+      <div role="group" aria-label={"Token selecionado: " + selTk.name} style={{ position: "absolute", top: 12, right: 12, zIndex: 18, width: 270, maxWidth: "calc(100% - 24px)", maxHeight: "calc(100% - 76px)", overflowY: "auto", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 10, padding: 12, borderRadius: 12, background: "rgb(var(--card-rgb) / 0.96)", border: "1px solid var(--color-accent)", boxShadow: "0 12px 28px rgba(0,0,0,.6)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           {isMaster && selTk.kind === "npc" && !selTk.threat
             ? <input aria-label="Nome do NPC" key={selTk.id + selTk.name} defaultValue={selTk.name} maxLength={40} onBlur={(e) => e.target.value.trim() && e.target.value !== selTk.name && act("token.update", { id: selTk.id, patch: { name: e.target.value } })} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); e.stopPropagation(); }} style={{ ...field, flex: 1, minHeight: 34 }} />
-            : <span style={{ flex: 1, fontSize: 15, color: "#FFFAEB", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{mine ? "Você · " : ""}{selTk.name}</span>}
-          <button type="button" aria-label="Fechar" onClick={() => select(null)} style={{ width: 32, height: 32, flex: "none", borderRadius: 8, border: "1px solid #3A3830", background: "transparent", color: "#F5F0E1", cursor: "pointer" }}>×</button>
+            : <span style={{ flex: 1, fontSize: 15, color: "var(--color-title)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{mine ? "Você · " : ""}{selTk.name}</span>}
+          <button type="button" aria-label="Fechar" onClick={() => select(null)} style={{ width: 32, height: 32, flex: "none", borderRadius: 8, border: "1px solid var(--color-line)", background: "transparent", color: "var(--color-text)", cursor: "pointer" }}>×</button>
         </div>
-        <span style={{ fontSize: 13, color: "#C9C3B0" }}>Efeitos: {selTk.rings.length ? selTk.rings.map((r) => r.l).join(", ") : "nenhum"}</span>
+        <span style={{ fontSize: 13, color: "var(--color-muted)" }}>Efeitos: {selTk.rings.length ? selTk.rings.map((r) => r.l).join(", ") : "nenhum"}</span>
         {isMaster && (
           <>
             <div style={{ display: "flex", gap: 6 }}>
               {(["buff", "debuff"] as const).map((t) => <button key={t} type="button" aria-expanded={menu === t} onClick={() => setMenu(menu === t ? null : t)} style={{ ...BTN, flex: 1, borderColor: RINGC[t], ...(menu === t ? { background: RINGC[t], color: "#0D0D0B" } : {}) }}>{t === "buff" ? "+ Buff" : "+ Debuff"}</button>)}
             </div>
-            {menu && <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>{(menu === "buff" ? BUFFS : DEBUFFS).map((l) => { const on = selTk.rings.some((r) => r.l === l); return <button key={l} type="button" aria-pressed={on} onClick={() => toggleRing(menu, l)} style={{ minHeight: 30, padding: "0 10px", borderRadius: 99, cursor: "pointer", font: `500 12px ${FONT}`, border: "1px solid " + RINGC[menu], ...(on ? { background: RINGC[menu], color: "#0D0D0B" } : { background: "#0D0D0B", color: "#F5F0E1" }) }}>{l}</button>; })}</div>}
+            {menu && <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>{(menu === "buff" ? BUFFS : DEBUFFS).map((l) => { const on = selTk.rings.some((r) => r.l === l); return <button key={l} type="button" aria-pressed={on} onClick={() => toggleRing(menu, l)} style={{ minHeight: 30, padding: "0 10px", borderRadius: 99, cursor: "pointer", font: `500 12px ${FONT}`, border: "1px solid " + RINGC[menu], ...(on ? { background: RINGC[menu], color: "#0D0D0B" } : { background: "#0D0D0B", color: "var(--color-text)" }) }}>{l}</button>; })}</div>}
             {selTk.rings.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}><span style={{ ...small, width: "100%" }}>Anéis ativos · clique para remover</span>{selTk.rings.map((r) => <button key={r.l} type="button" onClick={() => toggleRing(r.t, r.l)} style={{ minHeight: 30, padding: "0 10px", borderRadius: 99, border: 0, cursor: "pointer", font: `500 12px ${FONT}`, color: "#0D0D0B", background: RINGC[r.t] }}>{r.l} ×</button>)}</div>}
           </>
         )}
@@ -154,11 +155,11 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
               <button type="button" disabled={!selTk.rings.length} onClick={() => act("token.update", { id: selTk.id, patch: { rings: [] } })} style={{ ...BTN, flex: 1, opacity: selTk.rings.length ? 1 : 0.5 }}>Limpar anéis</button>
               <button type="button" onClick={() => { void act("token.remove", { id: selTk.id }); select(null); }} style={{ ...BTN, flex: 1, borderColor: "#E06A4E", color: "#E06A4E" }}>Remover token</button>
             </div>
-            <span style={{ fontSize: 12, color: "#8A8577" }}>Arraste o token para mover · setas também · Delete remove</span>
+            <span style={{ fontSize: 12, color: "var(--color-off)" }}>Arraste o token para mover · setas também · Delete remove</span>
           </>
         )}
-        {mine && <><button type="button" onClick={() => { void act("token.remove", { id: selTk.id }); select(null); }} style={BTN}>Recolher meu token</button><span style={{ fontSize: 12, color: "#8A8577" }}>Arraste para mover · setas também</span></>}
-        {!canEdit && <span style={{ fontSize: 12, color: "#8A8577" }}>Só o mestre move este token.</span>}
+        {mine && <><button type="button" onClick={() => { void act("token.remove", { id: selTk.id }); select(null); }} style={BTN}>Recolher meu token</button><span style={{ fontSize: 12, color: "var(--color-off)" }}>Arraste para mover · setas também</span></>}
+        {!canEdit && <span style={{ fontSize: 12, color: "var(--color-off)" }}>Só o mestre move este token.</span>}
       </div>
     );
   })();
@@ -176,16 +177,16 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
         <button type="button" onClick={() => act("token.add", { kind: "npc", name: "NPC" })} style={{ ...OUTLINE, minHeight: 36, padding: "0 12px", borderRadius: 8, fontSize: 13, background: "rgba(13,13,11,.85)" }}>+ NPC</button>
       </div>
       {picker && (
-        <div style={{ width: 290, maxWidth: "100%", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 8, padding: 10, borderRadius: 12, background: "rgba(26,26,22,0.97)", border: "1px solid #E9C25A", boxShadow: "0 12px 28px rgba(0,0,0,.6)" }}>
+        <div style={{ width: 290, maxWidth: "100%", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 8, padding: 10, borderRadius: 12, background: "rgb(var(--card-rgb) / 0.97)", border: "1px solid var(--color-accent)", boxShadow: "0 12px 28px rgba(0,0,0,.6)" }}>
           <input autoFocus value={monQ} onChange={(e) => setMonQ(e.target.value)} placeholder="Buscar ameaça" aria-label="Buscar ameaça" autoComplete="off" style={{ ...field, minHeight: 38, padding: "0 10px", font: `14px ${FONT}` }} />
           <div style={{ maxHeight: 320, overflow: "auto", display: "flex", flexDirection: "column", gap: 4, paddingRight: 4 }}>
-            {monsters.map((t) => { const c = EL_COLOR[t.el]?.c || "#C9C3B0"; return (
-              <button key={t.name} type="button" className="rollbtn" onClick={() => act("token.add", { kind: "npc", threat: t.name })} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44, padding: "4px 8px", borderRadius: 8, border: "1px solid #3A3830", background: "#0D0D0B", color: "#F5F0E1", fontFamily: FONT, textAlign: "left", cursor: "pointer" }}>
-                {t.img ? <span style={{ width: 34, height: 34, flex: "none", borderRadius: 8, border: "1px solid " + c, background: `#1A1A16 url(${t.img}) center 10%/cover no-repeat` }} /> : <ElementBadge el={t.el} size={34} round={false} />}
+            {monsters.map((t) => { const c = EL_COLOR[t.el]?.c || "var(--color-muted)"; return (
+              <button key={t.name} type="button" className="rollbtn" onClick={() => act("token.add", { kind: "npc", threat: t.name })} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44, padding: "4px 8px", borderRadius: 8, border: "1px solid var(--color-line)", background: "#0D0D0B", color: "var(--color-text)", fontFamily: FONT, textAlign: "left", cursor: "pointer" }}>
+                {t.img ? <span style={{ width: 34, height: 34, flex: "none", borderRadius: 8, border: "1px solid " + c, background: `var(--color-card) url(${t.img}) center 10%/cover no-repeat` }} /> : <ElementBadge el={t.el} size={34} round={false} />}
                 <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 1 }}><span style={{ fontSize: 13, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t.name}</span><span style={{ fontSize: 11, color: c }}>VD {t.vd} · {t.el}</span></span>
               </button>
             ); })}
-            {!monsters.length && <span style={{ fontSize: 13, color: "#C9C3B0", padding: 6 }}>Nenhuma ameaça encontrada.</span>}
+            {!monsters.length && <span style={{ fontSize: 13, color: "var(--color-muted)", padding: 6 }}>Nenhuma ameaça encontrada.</span>}
           </div>
         </div>
       )}
@@ -202,7 +203,7 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
           <span className="vert" style={vertical}>Agentes</span>
           {v.members.map((m) => {
             const mine = m.userId === me.id, name = m.sheet?.name || m.username;
-            const st: React.CSSProperties = mine ? { border: "2px solid #D9A714", boxShadow: "0 0 0 2px #0D0D0B, 0 0 0 4px #D9A714" } : { border: "2px solid #3A3830", opacity: m.online ? 1 : 0.55 };
+            const st: React.CSSProperties = mine ? { border: "2px solid var(--color-gold)", boxShadow: "0 0 0 2px #0D0D0B, 0 0 0 4px var(--color-gold)" } : { border: "2px solid var(--color-line)", opacity: m.online ? 1 : 0.55 };
             return mine && m.sheet?.full
               ? <button key={m.userId} type="button" aria-label="Abrir minha ficha" title={name + " (você)"} onClick={() => setSheetOf(me.id)} style={{ padding: 0, border: 0, background: "none", borderRadius: "50%", cursor: "pointer" }}><Avatar img={portrait(m)} name={name} size={34} style={st} /></button>
               : <span key={m.userId} title={name + (m.online ? "" : " · fora da mesa")}><Avatar img={portrait(m)} name={name} size={34} style={st} /></span>;
@@ -213,24 +214,24 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
           <div {...lsz.handle("x", 1, "Redimensionar painel da esquerda")} />
           <div style={{ padding: 20, display: "flex", flexDirection: "column", gap: 12, overflowY: "auto" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <h2 style={{ margin: 0, flex: 1, font: `700 15px ${FONT}`, textTransform: "uppercase", letterSpacing: "0.08em", color: "#C9C3B0" }}>Agentes</h2>
+              <h2 style={{ margin: 0, flex: 1, font: `700 15px ${FONT}`, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--color-muted)" }}>Agentes</h2>
               <button type="button" aria-label="Minimizar painel" onClick={() => setLeft(false)} style={{ ...railBtn(), width: 40, height: 40 }}><Icon d={I.left} /></button>
             </div>
             {v.members.map((m) => {
               const mine = m.userId === me.id, name = m.sheet?.name || m.username, b = m.sheet?.bars;
               return (
-                <div key={m.userId} style={{ display: "flex", gap: 10, padding: 10, borderRadius: 12, background: mine ? "#221D0E" : "#1A1A16", border: "1px solid " + (mine ? "#D9A714" : "#3A3830"), boxShadow: SHADOW }}>
-                  <Avatar img={portrait(m)} name={name} size={44} ring={"2px solid " + (mine ? "#D9A714" : m.online ? "#7FB069" : "#3A3830")} />
+                <div key={m.userId} style={{ display: "flex", gap: 10, padding: 10, borderRadius: 12, background: mine ? "var(--color-gold-deep)" : "var(--color-card)", border: "1px solid " + (mine ? "var(--color-gold)" : "var(--color-line)"), boxShadow: SHADOW }}>
+                  <Avatar img={portrait(m)} name={name} size={44} ring={"2px solid " + (mine ? "var(--color-gold)" : m.online ? "#7FB069" : "var(--color-line)")} />
                   <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 5 }}>
-                    <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 14, fontWeight: 600, color: "#FFFAEB" }}><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>{mine && <span style={{ fontSize: 10, padding: "1px 6px", borderRadius: 6, background: "#D9A714", color: "#0D0D0B", letterSpacing: ".08em" }}>VOCÊ</span>}</span>
-                    <span style={{ fontSize: 12, color: "#C9C3B0" }}>{m.sheet ? (m.sheet.classe || "Sem classe") + " · NEX " + m.sheet.nex + "%" : "Ainda sem ficha"}</span>
-                    {b && <div title={`PV ${b.pv}/${b.max.pv} · PE ${b.pe}/${b.max.pe} · SAN ${b.san}/${b.max.san}`} style={{ display: "flex", gap: 4 }}>{bar(b.pv, b.max.pv, "#E9C25A", 3)}{bar(b.pe, b.max.pe, "#D9A714", 2)}{bar(b.san, b.max.san, "#F5F0E1", 2)}</div>}
+                    <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 14, fontWeight: 600, color: "var(--color-title)" }}><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>{mine && <span style={{ fontSize: 10, padding: "1px 6px", borderRadius: 6, background: "var(--color-gold)", color: "#0D0D0B", letterSpacing: ".08em" }}>VOCÊ</span>}</span>
+                    <span style={{ fontSize: 12, color: "var(--color-muted)" }}>{m.sheet ? (m.sheet.classe || "Sem classe") + " · NEX " + m.sheet.nex + "%" : "Ainda sem ficha"}</span>
+                    {b && <div title={`PV ${b.pv}/${b.max.pv} · PE ${b.pe}/${b.max.pe} · SAN ${b.san}/${b.max.san}`} style={{ display: "flex", gap: 4 }}>{bar(b.pv, b.max.pv, "var(--color-accent)", 3)}{bar(b.pe, b.max.pe, "var(--color-gold)", 2)}{bar(b.san, b.max.san, "var(--color-text)", 2)}</div>}
                     {mine && m.sheet?.full && <button type="button" onClick={() => setSheetOf(me.id)} style={{ ...GOLD, minHeight: 34, padding: "0 12px", borderRadius: 8, fontSize: 13, alignSelf: "flex-start", marginTop: 2 }}>Minha ficha</button>}
                   </div>
                 </div>
               );
             })}
-            <p style={{ margin: 0, fontSize: 12, color: "#C9C3B0" }}>Barras: PV · PE · SAN{!v.data.rules.showBars ? " (só as suas, por regra da mesa)" : ""}</p>
+            <p style={{ margin: 0, fontSize: 12, color: "var(--color-muted)" }}>Barras: PV · PE · SAN{!v.data.rules.showBars ? " (só as suas, por regra da mesa)" : ""}</p>
           </div>
         </>
       )}
@@ -240,12 +241,12 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
   // ---------- iniciativa (jogador) ----------
   const initiative = !isMaster && state.combat.active && (
     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
-      <span style={{ fontSize: 13, color: "#C9C3B0", marginRight: 4 }}>Iniciativa · Rodada {state.combat.round}</span>
+      <span style={{ fontSize: 13, color: "var(--color-muted)", marginRight: 4 }}>Iniciativa · Rodada {state.combat.round}</span>
       {state.combat.order.map((o, i) => {
         const t = state.tokens.find((x) => x.id === o.tokenId);
         const cur = i === state.combat.turn, mine = !!t && t.kind === "pc" && t.userId === me.id, npc = o.kind === "npc";
-        const c = npc ? EL_COLOR[t?.el || ""]?.c || "#C9C3B0" : "#3A3830";
-        const st: React.CSSProperties = cur ? { background: "#D9A714", color: "#0D0D0B", fontWeight: 600, border: "1px solid #D9A714" } : npc ? { background: "#1A1A16", border: "1px solid " + c, boxShadow: `0 0 10px ${c}55` } : mine ? { background: "#221D0E", border: "1px solid #D9A714" } : { background: "#1A1A16", border: "1px solid #3A3830" };
+        const c = npc ? EL_COLOR[t?.el || ""]?.c || "var(--color-muted)" : "var(--color-line)";
+        const st: React.CSSProperties = cur ? { background: "var(--color-gold)", color: "#0D0D0B", fontWeight: 600, border: "1px solid var(--color-gold)" } : npc ? { background: "var(--color-card)", border: "1px solid " + c, boxShadow: `0 0 10px ${c}55` } : mine ? { background: "var(--color-gold-deep)", border: "1px solid var(--color-gold)" } : { background: "var(--color-card)", border: "1px solid var(--color-line)" };
         return (
           <span key={o.tokenId} aria-current={cur ? "true" : undefined} style={{ display: "flex", alignItems: "center", gap: 8, padding: "5px 12px 5px 6px", borderRadius: 99, fontSize: 13, ...st }}>
             <Avatar img={t?.img} name={o.name} size={22} />
@@ -258,37 +259,38 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
   );
 
   const diceTray = !isMaster && (
-    <section aria-label="Bandeja de dados" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, padding: tray ? 16 : "10px 12px", borderRadius: 16, background: "#1A1A16", border: "1px solid #3A3830", boxShadow: SHADOW }}>
-      <button type="button" aria-expanded={tray} aria-label={tray ? "Recolher bandeja de dados" : "Abrir bandeja de dados"} onClick={() => setTray(!tray)} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 40, padding: "0 12px", borderRadius: 10, border: "1px solid #3A3830", background: "#0D0D0B", color: "#F5F0E1", font: `500 14px ${FONT}`, cursor: "pointer" }}><Icon d={tray ? I.down : I.up} size={16} />Dados</button>
-      {tray && DICE.map((n) => <button key={n} type="button" className="rollbtn" onClick={() => doRoll("d" + n, "1d" + n, "sum")} style={{ minWidth: 56, minHeight: 48, borderRadius: 10, border: "1px solid #3A3830", background: "#0D0D0B", color: "#F5F0E1", font: `700 16px ${FONT}`, cursor: "pointer" }}>d{n}</button>)}
+    <section aria-label="Bandeja de dados" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, padding: tray ? 16 : "10px 12px", borderRadius: 16, background: "var(--color-card)", border: "1px solid var(--color-line)", boxShadow: SHADOW }}>
+      <button type="button" aria-expanded={tray} aria-label={tray ? "Recolher bandeja de dados" : "Abrir bandeja de dados"} onClick={() => setTray(!tray)} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 40, padding: "0 12px", borderRadius: 10, border: "1px solid var(--color-line)", background: "#0D0D0B", color: "var(--color-text)", font: `500 14px ${FONT}`, cursor: "pointer" }}><Icon d={tray ? I.down : I.up} size={16} />Dados</button>
+      {tray && DICE.map((n) => <button key={n} type="button" className="rollbtn" onClick={() => doRoll("d" + n, "1d" + n, "sum")} style={{ minWidth: 56, minHeight: 48, borderRadius: 10, border: "1px solid var(--color-line)", background: "#0D0D0B", color: "var(--color-text)", font: `700 16px ${FONT}`, cursor: "pointer" }}>d{n}</button>)}
       <span style={{ flex: 1 }} />
-      <div aria-live="polite" style={{ display: "flex", alignItems: "center", gap: 14, padding: tray ? "14px 16px" : "8px 16px", borderRadius: 12, background: "#D9A714", color: "#0D0D0B", boxShadow: SHADOW }}>
+      <div aria-live="polite" style={{ display: "flex", alignItems: "center", gap: 14, padding: tray ? "14px 16px" : "8px 16px", borderRadius: 12, background: "var(--color-gold)", color: "#0D0D0B", boxShadow: SHADOW }}>
         <span style={{ fontSize: 13 }}>{last ? last.label : "Último resultado"}</span><span style={{ font: `700 ${tray ? 30 : 22}px/1 ${FONT}` }}>{last ? last.total : "—"}</span>
       </div>
     </section>
   );
 
   const needSheet = !isMaster && !myMember?.sheetId;
-  const headBtn: React.CSSProperties = { width: 44, height: 44, flex: "none", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 10, border: "1px solid #3A3830", background: "#0D0D0B", color: "#F5F0E1" };
+  const headBtn: React.CSSProperties = { width: 44, height: 44, flex: "none", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 10, border: "1px solid var(--color-line)", background: "#0D0D0B", color: "var(--color-text)" };
 
   return (
-    <div className="mesa-root" style={{ height: "100vh", display: "flex", flexDirection: "column", background: "#0D0D0B", backgroundImage: "linear-gradient(180deg, #1A1A16 0%, #0D0D0B 100%)", color: "#F5F0E1" }}>
-      <header style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 16px", padding: "10px clamp(12px, 2vw, 24px)", background: "#1A1A16", borderBottom: "1px solid #3A3830", position: "relative", zIndex: 30 }}>
+    <div className="mesa-root" style={{ height: "100vh", display: "flex", flexDirection: "column", background: "#0D0D0B", backgroundImage: "linear-gradient(180deg, var(--color-card) 0%, #0D0D0B 100%)", color: "var(--color-text)" }}>
+      <header style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 16px", padding: "10px clamp(12px, 2vw, 24px)", background: "var(--color-card)", borderBottom: "1px solid var(--color-line)", position: "relative", zIndex: 30 }}>
         <Link href="/" aria-label="Voltar para a Home" style={headBtn}><Icon d={I.left} size={20} /></Link>
         <div style={{ flex: "1 1 220px", minWidth: 0, display: "flex", flexDirection: "column" }}>
-          <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 18, fontWeight: 700, color: "#FFFAEB" }}><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{v.name}</span>{isMaster && <span style={{ fontSize: 11, fontWeight: 600, padding: "2px 8px", borderRadius: 99, background: "#D9A714", color: "#0D0D0B" }}>Mestre</span>}</span>
-          <span style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, fontSize: 13, color: "#C9C3B0" }}>
+          <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 18, fontWeight: 700, color: "var(--color-title)" }}><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{v.name}</span>{isMaster && <span style={{ fontSize: 11, fontWeight: 600, padding: "2px 8px", borderRadius: 99, background: "var(--color-gold)", color: "#0D0D0B" }}>Mestre</span>}</span>
+          <span style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, fontSize: 13, color: "var(--color-muted)" }}>
             {isMaster ? <button type="button" title="Editar numeração" aria-haspopup="dialog" onClick={() => setModal("episode")} style={{ padding: 0, border: 0, background: "none", color: "inherit", font: "inherit", cursor: "pointer" }}>Série {state.ep.serie} · Missão {state.ep.missao} · Episódio {state.ep.episodio}</button> : <>Série {state.ep.serie} · Missão {state.ep.missao} · Episódio {state.ep.episodio}</>}
             {isMaster && (
               <>
-                <span>· Código da mesa:</span><b style={{ color: "#FFFAEB", letterSpacing: 2 }}>{showCode ? v.code : "••••"}</b>
-                <button type="button" aria-pressed={showCode} onClick={() => setShowCode(!showCode)} style={{ display: "flex", alignItems: "center", gap: 6, minHeight: 28, padding: "0 8px", borderRadius: 8, border: 0, background: "transparent", color: "#F5F0E1", font: `13px ${FONT}`, cursor: "pointer" }}><Icon d={I.eye} size={16} />{showCode ? "Ocultar" : "Mostrar"}</button>
+                <span>· Código da mesa:</span><b style={{ color: "var(--color-title)", letterSpacing: 2 }}>{showCode ? v.code : "••••"}</b>
+                <button type="button" aria-pressed={showCode} onClick={() => setShowCode(!showCode)} style={{ display: "flex", alignItems: "center", gap: 6, minHeight: 28, padding: "0 8px", borderRadius: 8, border: 0, background: "transparent", color: "var(--color-text)", font: `13px ${FONT}`, cursor: "pointer" }}><Icon d={I.eye} size={16} />{showCode ? "Ocultar" : "Mostrar"}</button>
               </>
             )}
           </span>
         </div>
         {!live && <span role="status" style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", borderRadius: 99, background: "#0D0D0B", fontSize: 13 }}><span style={{ width: 8, height: 8, borderRadius: "50%", background: "#E06A4E" }} />Reconectando…</span>}
         {audio.blocked && <button type="button" onClick={() => say("Som ativado.")} style={{ ...OUTLINE, minHeight: 36, fontSize: 13 }}>Ativar som da mesa</button>}
+        <ThemeButton />
         {isMaster ? (
           <>
             <button type="button" onClick={() => setModal("invite")} style={OUTLINE}>Convidar jogadores</button>
@@ -296,7 +298,7 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
           </>
         ) : (
           <>
-            {live && <span style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", borderRadius: 99, background: "#0D0D0B", fontSize: 13 }}><span style={{ width: 8, height: 8, borderRadius: "50%", background: "#E9C25A" }} />Ao vivo · {v.onlineIds.length} na mesa</span>}
+            {live && <span style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", borderRadius: 99, background: "#0D0D0B", fontSize: 13 }}><span style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--color-accent)" }} />Ao vivo · {v.onlineIds.length} na mesa</span>}
             <button type="button" aria-label="Microfone" title="Chat de voz" onClick={() => say("O chat de voz ainda não está disponível nesta versão.")} style={{ ...railBtn(true), boxShadow: SHADOW }}><Icon d={I.mic} /></button>
             {myMember?.sheet?.full && <button type="button" onClick={() => setSheetOf(me.id)} style={OUTLINE}>Minha ficha</button>}
           </>
@@ -309,17 +311,17 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
         <main className="mesa-main" style={{ flex: isMaster ? "999 1 520px" : "999 1 560px", minWidth: 0, minHeight: 0, padding: 20, boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 16, overflowY: "auto" }}>
           {isMaster && (
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <h2 style={{ margin: 0, flex: 1, font: `700 18px ${FONT}`, color: "#FFFAEB" }}>O que os jogadores veem</h2>
-              <button type="button" aria-pressed={state.scene.hidden} onClick={() => act("scene", { hidden: !state.scene.hidden })} style={{ minHeight: 44, padding: "0 14px", borderRadius: 10, font: `500 14px ${FONT}`, cursor: "pointer", boxShadow: SHADOW, ...(state.scene.hidden ? { background: "#D9A714", color: "#0D0D0B", border: 0 } : { background: "#1A1A16", color: "#F5F0E1", border: "1px solid #3A3830" }) }}>{state.scene.hidden ? "Mostrar cena" : "Ocultar cena"}</button>
+              <h2 style={{ margin: 0, flex: 1, font: `700 18px ${FONT}`, color: "var(--color-title)" }}>O que os jogadores veem</h2>
+              <button type="button" aria-pressed={state.scene.hidden} onClick={() => act("scene", { hidden: !state.scene.hidden })} style={{ minHeight: 44, padding: "0 14px", borderRadius: 10, font: `500 14px ${FONT}`, cursor: "pointer", boxShadow: SHADOW, ...(state.scene.hidden ? { background: "var(--color-gold)", color: "#0D0D0B", border: 0 } : { background: "var(--color-card)", color: "var(--color-text)", border: "1px solid var(--color-line)" }) }}>{state.scene.hidden ? "Mostrar cena" : "Ocultar cena"}</button>
             </div>
           )}
           {initiative}
           {hiddenForMe ? (
-            <div className="ph" style={{ flex: 1, minHeight: 340, borderRadius: 16, border: "1px solid #3A3830", display: "flex", alignItems: "center", justifyContent: "center", padding: 24, textAlign: "center", color: "#C9C3B0" }}>O mestre ocultou a cena. Aguarde a próxima revelação…</div>
+            <div className="ph" style={{ flex: 1, minHeight: 340, borderRadius: 16, border: "1px solid var(--color-line)", display: "flex", alignItems: "center", justifyContent: "center", padding: 24, textAlign: "center", color: "var(--color-muted)" }}>O mestre ocultou a cena. Aguarde a próxima revelação…</div>
           ) : (
             <MapBoard state={state} isMaster={isMaster} meId={me.id} selected={sel} turnToken={turn?.tokenId ?? null} onSelect={select} onMove={moveToken}
               onRemove={(tid) => { void act("token.remove", { id: tid }); select(null); }} onCrop={isMaster ? (c) => void act("scene", { crop: c }) : undefined} onBackground={() => setPicker(false)}
-              border={isMaster ? "2px solid #D9A714" : "1px solid " + (pc || "#3A3830")} glow={pc ? `inset 0 0 90px ${pc}47` : undefined}>
+              border={isMaster ? "2px solid var(--color-gold)" : "1px solid " + (pc || "var(--color-line)")} glow={pc ? `inset 0 0 90px ${pc}47` : undefined}>
               {presence && !(isMaster && picker) && (
                 <span style={{ position: "absolute", top: isMaster ? 58 : 14, left: 14, zIndex: 15, display: "flex", alignItems: "center", gap: 8, padding: "6px 12px 6px 6px", borderRadius: 99, background: "rgba(13,13,11,0.85)", fontSize: 13, pointerEvents: "none" }}><ElementBadge el={presence} size={28} />Presença paranormal: {presence}</span>
               )}
@@ -328,15 +330,15 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
               {!isMaster && !myToken && myMember?.sheetId && <div style={{ position: "absolute", left: 12, bottom: 12, zIndex: 16 }}><button type="button" onClick={() => act("token.add", { kind: "pc" })} style={{ ...GOLD, minHeight: 40, fontSize: 14 }}>+ Colocar meu token</button></div>}
               {selPanel}
               {needSheet && (
-                <div role="dialog" aria-label="Escolha seu agente" style={{ position: "absolute", left: "50%", top: "50%", transform: "translate(-50%, -50%)", zIndex: 19, width: 340, maxWidth: "calc(100% - 24px)", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 12, padding: 18, borderRadius: 16, background: "rgba(26,26,22,0.97)", border: "1px solid #E9C25A", boxShadow: "0 16px 40px rgba(0,0,0,.7)" }}>
-                  <span style={{ font: `700 18px ${FONT}`, color: "#FFFAEB" }}>Escolha seu agente</span>
+                <div role="dialog" aria-label="Escolha seu agente" style={{ position: "absolute", left: "50%", top: "50%", transform: "translate(-50%, -50%)", zIndex: 19, width: 340, maxWidth: "calc(100% - 24px)", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 12, padding: 18, borderRadius: 16, background: "rgb(var(--card-rgb) / 0.97)", border: "1px solid var(--color-accent)", boxShadow: "0 16px 40px rgba(0,0,0,.7)" }}>
+                  <span style={{ font: `700 18px ${FONT}`, color: "var(--color-title)" }}>Escolha seu agente</span>
                   {mySheets.length ? (
                     <>
                       <GlideSelect label="Ficha" options={mySheets.map((s) => ({ value: String(s.id), label: s.label }))} value={pickId} onChange={setPickId} />
                       <button type="button" disabled={!pickId} onClick={() => act("sheet.pick", { sheetId: Number(pickId) })} style={GOLD}>Entrar com esta ficha</button>
                     </>
-                  ) : <p style={{ margin: 0, fontSize: 14, color: "#C9C3B0" }}>Você ainda não tem fichas.</p>}
-                  <Link href="/?aba=fichas" style={{ fontSize: 14, color: "#E9C25A", textDecoration: "underline" }}>Criar uma ficha nova</Link>
+                  ) : <p style={{ margin: 0, fontSize: 14, color: "var(--color-muted)" }}>Você ainda não tem fichas.</p>}
+                  <Link href="/?aba=fichas" style={{ fontSize: 14, color: "var(--color-accent)", textDecoration: "underline" }}>Criar uma ficha nova</Link>
                 </div>
               )}
             </MapBoard>
@@ -363,7 +365,7 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
             <ThreatSheet t={findThreat(threatToken.threat)!} onClose={() => setThreatTk(null)} onRoll={(label, ex) => void doRoll(label, ex, "test", threatToken.name)}
               pv={<span style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 {([[-5, "−5"], [-1, "−"]] as const).map(([d, l]) => <button key={l} type="button" aria-label={"Tirar " + -d + " PV"} onClick={() => act("token.update", { id: threatToken.id, patch: { pv: (threatToken.pv ?? 0) + d } })} style={{ ...BTN, minHeight: 32, padding: "0 10px" }}>{l}</button>)}
-                <span style={{ fontSize: 18, color: "#FFFAEB" }}>{threatToken.pv} / {threatToken.pvMax}</span>
+                <span style={{ fontSize: 18, color: "var(--color-title)" }}>{threatToken.pv} / {threatToken.pvMax}</span>
                 <button type="button" aria-label="Dar 1 PV" onClick={() => act("token.update", { id: threatToken.id, patch: { pv: (threatToken.pv ?? 0) + 1 } })} style={{ ...BTN, minHeight: 32, padding: "0 10px" }}>+</button>
               </span>} />
           </div>
@@ -380,7 +382,7 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
           <p className="hint">A numeração aparece no topo da mesa para todos. “Encerrar episódio” avança o episódio sozinho.</p>
         </Modal>
       )}
-      {toast && <div role="status" style={{ position: "fixed", bottom: 20, left: "50%", transform: "translateX(-50%)", zIndex: 90, padding: "10px 16px", borderRadius: 12, background: "#1A1A16", border: "1px solid #E9C25A", fontSize: 14, boxShadow: "0 12px 28px rgba(0,0,0,.6)", maxWidth: "90vw" }}>{toast}</div>}
+      {toast && <div role="status" style={{ position: "fixed", bottom: 20, left: "50%", transform: "translateX(-50%)", zIndex: 90, padding: "10px 16px", borderRadius: 12, background: "var(--color-card)", border: "1px solid var(--color-accent)", fontSize: 14, boxShadow: "0 12px 28px rgba(0,0,0,.6)", maxWidth: "90vw" }}>{toast}</div>}
     </div>
   );
 }
@@ -390,8 +392,8 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
   return (
     <>
       <div onClick={onClose} aria-hidden="true" style={{ position: "fixed", inset: 0, zIndex: 70, background: "rgba(0,0,0,.6)", animation: "shFade .2s ease-out" }} />
-      <div role="dialog" aria-modal="true" aria-label={title} style={{ position: "fixed", left: "50%", top: "50%", transform: "translate(-50%, -50%)", zIndex: 71, width: 520, maxWidth: "calc(100vw - 24px)", maxHeight: "calc(100vh - 24px)", overflowY: "auto", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 16, padding: 24, borderRadius: 16, background: "#1A1A16", border: "1px solid #3A3830", boxShadow: "0 24px 60px rgba(0,0,0,.7)" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}><h2 style={{ margin: 0, flex: 1, font: `700 20px ${FONT}`, color: "#FFFAEB" }}>{title}</h2><button type="button" aria-label="Fechar" onClick={onClose} style={{ width: 40, height: 40, borderRadius: 10, border: "1px solid #3A3830", background: "#0D0D0B", color: "#F5F0E1", cursor: "pointer", fontSize: 18 }}>×</button></div>
+      <div role="dialog" aria-modal="true" aria-label={title} style={{ position: "fixed", left: "50%", top: "50%", transform: "translate(-50%, -50%)", zIndex: 71, width: 520, maxWidth: "calc(100vw - 24px)", maxHeight: "calc(100vh - 24px)", overflowY: "auto", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 16, padding: 24, borderRadius: 16, background: "var(--color-card)", border: "1px solid var(--color-line)", boxShadow: "0 24px 60px rgba(0,0,0,.7)" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}><h2 style={{ margin: 0, flex: 1, font: `700 20px ${FONT}`, color: "var(--color-title)" }}>{title}</h2><button type="button" aria-label="Fechar" onClick={onClose} style={{ width: 40, height: 40, borderRadius: 10, border: "1px solid var(--color-line)", background: "#0D0D0B", color: "var(--color-text)", cursor: "pointer", fontSize: 18 }}>×</button></div>
         {children}
       </div>
     </>
@@ -421,23 +423,23 @@ function InviteModal({ v, link, copy, onClose }: { v: TableView; link: string; c
     <Modal title="Convidar jogadores" onClose={onClose}>
       <div className="lb">Convite
         <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
-          <span className="f" style={{ flex: "1 1 240px", display: "flex", alignItems: "center", textTransform: "none", letterSpacing: 0, color: "#C9C3B0", overflow: "hidden", whiteSpace: "nowrap" }}>{link.replace(/^https?:\/\//, "")}</span>
+          <span className="f" style={{ flex: "1 1 240px", display: "flex", alignItems: "center", textTransform: "none", letterSpacing: 0, color: "var(--color-muted)", overflow: "hidden", whiteSpace: "nowrap" }}>{link.replace(/^https?:\/\//, "")}</span>
           <button type="button" onClick={() => copy(link, "Link")} style={OUTLINE}>Copiar link</button>
-          <button type="button" onClick={() => copy(v.code, "Código")} title="Copiar código" className="f" style={{ width: "auto", display: "flex", alignItems: "center", gap: 8, textTransform: "none", letterSpacing: 0, cursor: "pointer" }}>Código <b style={{ color: "#E9C25A", letterSpacing: 2 }}>{v.code}</b></button>
+          <button type="button" onClick={() => copy(v.code, "Código")} title="Copiar código" className="f" style={{ width: "auto", display: "flex", alignItems: "center", gap: 8, textTransform: "none", letterSpacing: 0, cursor: "pointer" }}>Código <b style={{ color: "var(--color-accent)", letterSpacing: 2 }}>{v.code}</b></button>
         </div>
       </div>
       <div className="lb" style={{ position: "relative" }}>Convidar por nome de usuário
         <input className="f" aria-label="Convidar por nome de usuário" value={q} onChange={(e) => { setQ(e.target.value); setError(""); }} onKeyDown={(e) => { if (e.key === "Enter" && q.trim()) { e.preventDefault(); void invite(options.length === 1 ? options[0] : q.trim()); } }} placeholder="Buscar jogadores…" autoComplete="off" />
         {options.length > 0 && (
-          <div role="listbox" aria-label="Jogadores encontrados" style={{ position: "absolute", zIndex: 5, left: 0, right: 0, top: "calc(100% + 6px)", padding: 4, borderRadius: 10, background: "#1A1A16", border: "1px solid #3A3830", boxShadow: "0 8px 24px rgba(0,0,0,.45)", display: "grid", gap: 1, textTransform: "none", letterSpacing: 0 }}>
-            {options.map((f) => <button key={f} type="button" role="option" aria-selected={false} className="rollbtn" onClick={() => invite(f)} style={{ height: 40, padding: "0 12px", borderRadius: 6, border: "1px solid transparent", background: "transparent", color: "#F5F0E1", font: `15px ${FONT}`, textAlign: "left", cursor: "pointer" }}>{f}</button>)}
+          <div role="listbox" aria-label="Jogadores encontrados" style={{ position: "absolute", zIndex: 5, left: 0, right: 0, top: "calc(100% + 6px)", padding: 4, borderRadius: 10, background: "var(--color-card)", border: "1px solid var(--color-line)", boxShadow: "0 8px 24px rgba(0,0,0,.45)", display: "grid", gap: 1, textTransform: "none", letterSpacing: 0 }}>
+            {options.map((f) => <button key={f} type="button" role="option" aria-selected={false} className="rollbtn" onClick={() => invite(f)} style={{ height: 40, padding: "0 12px", borderRadius: 6, border: "1px solid transparent", background: "transparent", color: "var(--color-text)", font: `15px ${FONT}`, textAlign: "left", cursor: "pointer" }}>{f}</button>)}
           </div>
         )}
       </div>
       {error && <p role="alert" style={{ margin: 0, fontSize: 14, color: "#E06A4E" }}>{error}</p>}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
         {!invited.length && <p className="hint">Ninguém convidado por nome ainda. Quem recebe o convite vê um aviso no sino da Home.</p>}
-        {invited.map((p) => <span key={p.name} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 10px 6px 6px", borderRadius: 99, background: "#0D0D0B", border: "1px solid #3A3830", fontSize: 14 }}><Avatar name={p.name} size={28} />{p.name}<span style={{ color: p.status === "aceitou" ? "#7FB069" : "#C9C3B0", fontSize: 12 }}>{p.status}</span></span>)}
+        {invited.map((p) => <span key={p.name} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 10px 6px 6px", borderRadius: 99, background: "#0D0D0B", border: "1px solid var(--color-line)", fontSize: 14 }}><Avatar name={p.name} size={28} />{p.name}<span style={{ color: p.status === "aceitou" ? "#7FB069" : "var(--color-muted)", fontSize: 12 }}>{p.status}</span></span>)}
       </div>
       <p className="hint">{v.members.length} de {v.data.maxPlayers} jogadores na mesa.</p>
     </Modal>

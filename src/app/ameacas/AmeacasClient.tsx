@@ -40,7 +40,7 @@ export function AmeacasClient({ camps, initialSaved }: { camps: { id: number; na
       {camps.map((c) => {
         const on = (saved[name] || []).includes(c.id);
         return (
-          <button key={c.id} role="menuitemcheckbox" aria-checked={on} onClick={() => toggle(name, c.id)} className={"flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border-0 px-2.5 text-left text-sm " + (on ? "bg-[#3C3316] text-accent" : "bg-transparent text-text")}>
+          <button key={c.id} role="menuitemcheckbox" aria-checked={on} onClick={() => toggle(name, c.id)} className={"flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border-0 px-2.5 text-left text-sm " + (on ? "bg-thumb text-accent" : "bg-transparent text-text")}>
             <span className="truncate">{c.name}</span><span aria-hidden="true">{on ? "✓" : ""}</span>
           </button>
         );
@@ -65,7 +65,7 @@ export function AmeacasClient({ camps, initialSaved }: { camps: { id: number; na
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <label className="flex min-h-11 flex-[1_1_280px] items-center gap-2.5 rounded-[10px] border border-line bg-card px-3.5">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C9C3B0" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5" /></svg>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--color-muted)" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5" /></svg>
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar ameaça" aria-label="Buscar ameaça" autoComplete="off" className="min-w-0 flex-1 border-0 bg-transparent text-[15px] text-text outline-none" />
           </label>
           <div role="radiogroup" aria-label="Tipo" className="flex flex-wrap gap-1.5">
@@ -82,7 +82,7 @@ export function AmeacasClient({ camps, initialSaved }: { camps: { id: number; na
               {list.map((t) => {
                 const inC = saved[t.name] || [];
                 return (
-                  <article key={t.name} className="relative flex h-[124px] items-center gap-3.5 rounded-[14px] bg-card p-3.5 shadow-gold" style={{ border: "1px solid " + (open === t.name ? "#D9A714" : "#3A3830") }}>
+                  <article key={t.name} className="relative flex h-[124px] items-center gap-3.5 rounded-[14px] bg-card p-3.5 shadow-gold" style={{ border: "1px solid " + (open === t.name ? "var(--color-gold)" : "var(--color-line)") }}>
                     {inC.length > 0 && <span title={"Salva em " + inC.length + " campanha(s)"} className="absolute left-2 top-2 z-[2] rounded-full bg-gold px-2 py-0.5 text-xs font-bold text-bg">✓ {inC.length}</span>}
                     {t.img ? <span role="img" aria-label={"Ilustração: " + t.name} className="h-[76px] w-16 flex-none rounded-[10px]" style={{ background: `#0D0D0B url(${t.img}) center 20%/cover no-repeat`, border: "1px solid " + EL_COLOR[t.el].c + "99" }} /> : <ElementBadge el={t.el} size={52} round={false} />}
                     <div className="flex min-w-0 flex-1 flex-col gap-1">

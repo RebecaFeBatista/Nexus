@@ -7,7 +7,7 @@ import { clamp, FONT, initials } from "./ui";
 
 const SIZES = { s: 3, m: 4.5, l: 6.5, xl: 9 }; // largura do token em % da largura do mapa
 const RINGC = { buff: "#7FB069", debuff: "#E06A4E" };
-const ZB: React.CSSProperties = { width: 34, height: 34, borderRadius: 8, border: "1px solid #3A3830", background: "#0D0D0B", color: "#F5F0E1", cursor: "pointer", font: `600 16px ${FONT}` };
+const ZB: React.CSSProperties = { width: 34, height: 34, borderRadius: 8, border: "1px solid var(--color-line)", background: "#0D0D0B", color: "var(--color-text)", cursor: "pointer", font: `600 16px ${FONT}` };
 const NOCROP: Crop = { l: 0, t: 0, r: 0, b: 0 };
 
 type Props = {
@@ -80,7 +80,7 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
         onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); cropRef.current = side; }} onPointerMove={cropMove}
         onPointerUp={() => { cropRef.current = null; if (cropDraft) onCrop?.(cropDraft); }} onPointerCancel={() => { cropRef.current = null; }}
         onKeyDown={(e) => { const d = horiz ? (e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0) : e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0; if (!d) return; e.preventDefault(); const c = { ...CR }; const sign = side === "l" || side === "t" ? d : -d; c[side] = clamp(c[side] + sign, 0, 90 - c[side === "l" ? "r" : side === "r" ? "l" : side === "t" ? "b" : "t"]); setCropDraft(c); onCrop?.(c); }}
-        style={{ position: "absolute", zIndex: 13, ...p, transform: "translate(-50%, -50%)", width: horiz ? 14 : 44, height: horiz ? 44 : 14, borderRadius: 7, border: "2px solid #0D0D0B", background: "#D9A714", cursor: horiz ? "ew-resize" : "ns-resize", touchAction: "none", padding: 0 }} />
+        style={{ position: "absolute", zIndex: 13, ...p, transform: "translate(-50%, -50%)", width: horiz ? 14 : 44, height: horiz ? 44 : 14, borderRadius: 7, border: "2px solid #0D0D0B", background: "var(--color-gold)", cursor: horiz ? "ew-resize" : "ns-resize", touchAction: "none", padding: 0 }} />
     );
   };
 
@@ -92,27 +92,27 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
         onPointerMove={(e) => { const p = panRef.current; if (p) setPan({ x: p.x + e.clientX - p.px, y: p.y + e.clientY - p.py }); }}
         onPointerUp={() => { panRef.current = null; setPanning(false); }} onPointerCancel={() => { panRef.current = null; setPanning(false); }}
         style={{ position: "absolute", left: "50%", top: "50%", containerType: "inline-size", aspectRatio: String(ratio), width: `calc(min(100cqw, 100cqh * ${ratio}) * ${zoom})`, transform: `translate(calc(-50% + ${pan.x}px), calc(-50% + ${pan.y}px))`, touchAction: "none", cursor: panning ? "grabbing" : "grab", transition: panning || drag || cropDraft ? undefined : "width 160ms ease" }}>
-        <div data-bg="1" aria-hidden="true" style={{ position: "absolute", inset: 0, pointerEvents: "none", background: map ? `url(${map}) center/100% 100% no-repeat` : "repeating-linear-gradient(135deg, #1A1A16 0 12px, #14140F 12px 24px)", clipPath: cropping ? undefined : `inset(${CR.t}% ${CR.r}% ${CR.b}% ${CR.l}%)`, display: "flex", alignItems: "center", justifyContent: "center", color: "#C9C3B0", fontSize: 14 }}>{map ? "" : "Cena ativa · sem mapa"}</div>
+        <div data-bg="1" aria-hidden="true" style={{ position: "absolute", inset: 0, pointerEvents: "none", background: map ? `url(${map}) center/100% 100% no-repeat` : "repeating-linear-gradient(135deg, var(--color-card) 0 12px, #14140F 12px 24px)", clipPath: cropping ? undefined : `inset(${CR.t}% ${CR.r}% ${CR.b}% ${CR.l}%)`, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--color-muted)", fontSize: 14 }}>{map ? "" : "Cena ativa · sem mapa"}</div>
         {state.tokens.map((t) => {
           const p = drag?.id === t.id ? drag : t;
           const sel = selected === t.id, mine = t.kind === "pc" && t.userId === meId, mov = canMove(t), turn = turnToken === t.id;
           const free = t.shape === "free" && !!t.img;
-          const col = t.kind === "npc" ? EL_COLOR[t.el || ""]?.c || "#C9C3B0" : mine ? "#F5F0E1" : "#D9A714";
+          const col = t.kind === "npc" ? EL_COLOR[t.el || ""]?.c || "var(--color-muted)" : mine ? "var(--color-text)" : "var(--color-gold)";
           const u = SIZES[t.size] || 4.5;
           let disc: React.CSSProperties;
           if (free) {
             const f = t.rings.map((r) => `drop-shadow(0 0 2px ${RINGC[r.t]}) drop-shadow(0 0 5px ${RINGC[r.t]})`);
-            if (turn) f.push("drop-shadow(0 0 6px #D9A714)");
+            if (turn) f.push("drop-shadow(0 0 6px var(--color-gold))");
             f.push("drop-shadow(0 6px 6px rgba(0,0,0,.6))");
-            disc = { width: u + "cqw", height: u * 2 + "cqw", filter: f.join(" "), background: `url(${t.img}) center bottom/contain no-repeat`, ...(sel ? { outline: "2px dashed #E9C25A", outlineOffset: 4, borderRadius: 8 } : {}) };
+            disc = { width: u + "cqw", height: u * 2 + "cqw", filter: f.join(" "), background: `url(${t.img}) center bottom/contain no-repeat`, ...(sel ? { outline: "2px dashed var(--color-accent)", outlineOffset: 4, borderRadius: 8 } : {}) };
           } else {
             const sh: string[] = [];
             t.rings.forEach((r, i) => { sh.push(`0 0 0 ${2 + i * 6}px #0D0D0B`, `0 0 0 ${5 + i * 6}px ${RINGC[r.t]}`); });
-            if (turn) sh.push(`0 0 14px ${4 + t.rings.length * 6}px rgba(217,167,20,.75)`);
+            if (turn) sh.push(`0 0 14px ${4 + t.rings.length * 6}px rgb(var(--gold-rgb) / .75)`);
             sh.push("0 6px 14px rgba(0,0,0,.55)");
             disc = { width: u + "cqw", height: u + "cqw", boxSizing: "border-box", borderRadius: t.shape === "square" ? "18%" : "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: `max(11px, ${(u * 0.32).toFixed(2)}cqw)`, fontWeight: 700, color: t.kind === "npc" ? col : "#0D0D0B",
-              background: t.img ? `#1A1A16 url(${t.img}) center ${t.cut ? "8%" : "20%"}/cover no-repeat` : t.kind === "npc" ? `radial-gradient(circle, ${col}33, transparent 70%) #1A1A16` : col,
-              border: "2px solid " + col, boxShadow: sh.join(","), ...(sel ? { outline: "2px dashed #E9C25A", outlineOffset: 6 + t.rings.length * 6 } : {}) };
+              background: t.img ? `var(--color-card) url(${t.img}) center ${t.cut ? "8%" : "20%"}/cover no-repeat` : t.kind === "npc" ? `radial-gradient(circle, ${col}33, transparent 70%) var(--color-card)` : col,
+              border: "2px solid " + col, boxShadow: sh.join(","), ...(sel ? { outline: "2px dashed var(--color-accent)", outlineOffset: 6 + t.rings.length * 6 } : {}) };
           }
           return (
             <button key={t.id} type="button" aria-label={t.name + (mov ? " — arraste para mover" : "")} aria-pressed={sel} onKeyDown={(e) => tokenKey(e, t)}
@@ -128,22 +128,22 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
               <span className={mine ? "me-pulse" : undefined} style={disc}>
                 {!t.img && (t.kind === "npc" && t.el && EL_COLOR[t.el] ? <ElementIcon el={t.el} size={0} style={{ width: "58%", height: "58%" }} /> : initials(t.name))}
               </span>
-              {mine && <span aria-hidden="true" style={{ position: "absolute", top: -26, left: "50%", transform: "translateX(-50%)", padding: "2px 8px", borderRadius: 6, background: "#D9A714", color: "#0D0D0B", font: `700 11px ${FONT}`, letterSpacing: ".08em", whiteSpace: "nowrap", boxShadow: "0 4px 10px rgba(0,0,0,.5)" }}>VOCÊ ▾</span>}
-              <span style={{ fontSize: 12, lineHeight: 1.2, padding: "2px 8px", borderRadius: 99, whiteSpace: "nowrap", ...(mine ? { color: "#0D0D0B", background: "#D9A714", fontWeight: 700, border: "1px solid #D9A714" } : { color: "#F5F0E1", background: "rgba(13,13,11,.85)", border: "1px solid " + (sel ? "#E9C25A" : "#3A3830") }) }}>{mine ? "Você" : t.name}{isMaster && t.kind === "npc" && t.pvMax ? ` · ${t.pv}/${t.pvMax}` : ""}</span>
+              {mine && <span aria-hidden="true" style={{ position: "absolute", top: -26, left: "50%", transform: "translateX(-50%)", padding: "2px 8px", borderRadius: 6, background: "var(--color-gold)", color: "#0D0D0B", font: `700 11px ${FONT}`, letterSpacing: ".08em", whiteSpace: "nowrap", boxShadow: "0 4px 10px rgba(0,0,0,.5)" }}>VOCÊ ▾</span>}
+              <span style={{ fontSize: 12, lineHeight: 1.2, padding: "2px 8px", borderRadius: 99, whiteSpace: "nowrap", ...(mine ? { color: "#0D0D0B", background: "var(--color-gold)", fontWeight: 700, border: "1px solid var(--color-gold)" } : { color: "var(--color-text)", background: "rgba(13,13,11,.85)", border: "1px solid " + (sel ? "var(--color-accent)" : "var(--color-line)") }) }}>{mine ? "Você" : t.name}{isMaster && t.kind === "npc" && t.pvMax ? ` · ${t.pv}/${t.pvMax}` : ""}</span>
               {t.rings.length > 0 && <span style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 3, maxWidth: 140 }}>{t.rings.map((r, i) => <span key={i} style={{ fontSize: 10, padding: "1px 6px", borderRadius: 99, color: "#0D0D0B", background: RINGC[r.t] }}>{r.l}</span>)}</span>}
             </button>
           );
         })}
-        {cropping && <><div style={{ position: "absolute", zIndex: 12, pointerEvents: "none", top: CR.t + "%", right: CR.r + "%", bottom: CR.b + "%", left: CR.l + "%", border: "2px dashed #E9C25A", boxShadow: "0 0 0 9999px rgba(0,0,0,.6)" }} />{(["t", "r", "b", "l"] as const).map(handle)}</>}
+        {cropping && <><div style={{ position: "absolute", zIndex: 12, pointerEvents: "none", top: CR.t + "%", right: CR.r + "%", bottom: CR.b + "%", left: CR.l + "%", border: "2px dashed var(--color-accent)", boxShadow: "0 0 0 9999px rgba(0,0,0,.6)" }} />{(["t", "r", "b", "l"] as const).map(handle)}</>}
       </div>
-      <div style={{ position: "absolute", right: 12, bottom: 12, zIndex: 16, display: "flex", alignItems: "center", gap: 4, padding: 4, borderRadius: 10, background: "rgba(26,26,22,0.92)", border: "1px solid #3A3830", fontFamily: FONT }}>
+      <div style={{ position: "absolute", right: 12, bottom: 12, zIndex: 16, display: "flex", alignItems: "center", gap: 4, padding: 4, borderRadius: 10, background: "rgb(var(--card-rgb) / 0.92)", border: "1px solid var(--color-line)", fontFamily: FONT }}>
         <button type="button" aria-label="Diminuir zoom" onClick={() => setZoom((z) => clamp(z - 0.25, 0.5, 2.5))} style={ZB}>−</button>
         <span aria-live="polite" style={{ minWidth: 48, textAlign: "center", fontSize: 13 }}>{Math.round(zoom * 100)}%</span>
         <button type="button" aria-label="Aumentar zoom" onClick={() => setZoom((z) => clamp(z + 0.25, 0.5, 2.5))} style={ZB}>+</button>
         <button type="button" onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }); }} style={{ ...ZB, width: "auto", padding: "0 10px", fontSize: 13 }}>Ajustar</button>
         {isMaster && onCrop && map && (
           <>
-            <button type="button" aria-pressed={cropping} onClick={() => { setCropping(!cropping); onSelect(null); }} style={{ ...ZB, width: "auto", padding: "0 10px", fontSize: 13, ...(cropping ? { background: "#D9A714", color: "#0D0D0B", border: 0 } : {}) }}>{cropping ? "Concluir recorte" : "Recortar"}</button>
+            <button type="button" aria-pressed={cropping} onClick={() => { setCropping(!cropping); onSelect(null); }} style={{ ...ZB, width: "auto", padding: "0 10px", fontSize: 13, ...(cropping ? { background: "var(--color-gold)", color: "#0D0D0B", border: 0 } : {}) }}>{cropping ? "Concluir recorte" : "Recortar"}</button>
             {(cropping || cropped) && <button type="button" onClick={() => { setCropDraft(null); onCrop(null); }} style={{ ...ZB, width: "auto", padding: "0 10px", fontSize: 13 }}>Redefinir</button>}
           </>
         )}

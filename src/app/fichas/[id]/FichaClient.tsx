@@ -7,6 +7,7 @@ import { ElementIcon } from "@/components/ElementIcon";
 import { RollOverlay } from "@/components/RollOverlay";
 import { GlideSelect } from "@/components/GlideSelect";
 import { D20 } from "@/components/Icons";
+import { ThemeButton } from "@/components/ThemePicker";
 import {
   ALCANCE, ATTRS, ATTR_FULL, CATEGORIAS, CLASSES, compute, EL_COLOR, ELEMENTS, EXECUCAO, NEX_OPTS, ORIGENS, PATENTES, RITUAL_COST,
   rollDice, signed, type Attr, type Classe, type RollResult, type Sheet,
@@ -14,7 +15,7 @@ import {
 
 const POS: Record<Attr, [number, number]> = { AGI: [124, 2], FOR: [10, 84], INT: [238, 84], PRE: [54, 216], VIG: [194, 216] };
 const TABS = [["agente", "Agente"], ["inv", "Habilidades e inventário"], ["rituais", "Rituais"], ["desc", "Descrição"]] as const;
-const RES = [["pv", "PV", "Pontos de vida", "#E9C25A"], ["pe", "PE", "Pontos de esforço", "#D9A714"], ["san", "SAN", "Sanidade", "#F5F0E1"]] as const;
+const RES = [["pv", "PV", "Pontos de vida", "var(--color-accent)"], ["pe", "PE", "Pontos de esforço", "var(--color-gold)"], ["san", "SAN", "Sanidade", "var(--color-text)"]] as const;
 const HAB_TIPOS = ["Origem", "Classe", "Trilha", "Paranormal", "Outro"];
 const num = (v: string) => (v === "" || v === "-" ? 0 : Math.round(Number(v)) || 0);
 
@@ -84,11 +85,12 @@ export function FichaClient({ id, initial, back }: { id: number; initial: Sheet;
           {back.startsWith("/mesa") ? "Voltar para a mesa" : "Minhas Fichas"}
         </Link>
         <span className="flex-1" />
-        <span className="flex items-center gap-2 text-sm" style={{ color: c.avisos.length ? "#D9A714" : "#C9C3B0" }} title={c.avisos.join("\n")}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={c.avisos.length ? "currentColor" : "#E9C25A"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={c.avisos.length ? "M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" : "M20 6L9 17l-5-5"} /></svg>
+        <span className="flex items-center gap-2 text-sm" style={{ color: c.avisos.length ? "var(--color-gold)" : "var(--color-muted)" }} title={c.avisos.join("\n")}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={c.avisos.length ? "currentColor" : "var(--color-accent)"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={c.avisos.length ? "M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" : "M20 6L9 17l-5-5"} /></svg>
           {c.avisos.length ? c.avisos.length + (c.avisos.length === 1 ? " aviso das regras" : " avisos das regras") : "Regras do sistema validadas"}
         </span>
         <span className="text-sm text-muted" aria-live="polite">{statusText}</span>
+        <ThemeButton />
         <button onClick={() => window.print()} className="btn btn-line">Exportar PDF</button>
         <button onClick={save} disabled={status === "saving"} className="btn btn-gold">Salvar ficha</button>
       </header>
@@ -116,7 +118,7 @@ export function FichaClient({ id, initial, back }: { id: number; initial: Sheet;
         </section>
 
         {(c.avisos.length > 0 || note) && (
-          <div className="no-print flex flex-col gap-1 rounded-xl border border-[#7D6212] bg-[#312607]/40 px-4 py-3 text-sm">
+          <div className="no-print flex flex-col gap-1 rounded-xl border border-gold-dim bg-gold-deep/40 px-4 py-3 text-sm">
             {note && <p className="m-0 flex justify-between gap-3 text-info">{note}<button onClick={() => setNote("")} aria-label="Fechar aviso" className="cursor-pointer border-0 bg-transparent text-text">×</button></p>}
             {c.avisos.map((a) => <p key={a} className="m-0 text-accent">• {a}</p>)}
           </div>
@@ -137,7 +139,7 @@ export function FichaClient({ id, initial, back }: { id: number; initial: Sheet;
                     <button onClick={() => setEditAttrs(!editAttrs)} className="btn btn-ghost btn-sm no-print">{editAttrs ? "Concluir" : "Editar"}</button>
                   </div>
                   <div className="relative mx-auto h-80 w-[340px] max-w-full">
-                    <svg viewBox="0 0 340 320" className="absolute inset-0 h-full w-full" aria-hidden="true"><polygon points="170,48 56,130 100,262 240,262 284,130" fill="none" stroke="#3A3830" strokeWidth="1.5" strokeDasharray="4 5" /><circle cx="170" cy="160" r="62" fill="#0D0D0B" stroke="#7D6212" /></svg>
+                    <svg viewBox="0 0 340 320" className="absolute inset-0 h-full w-full" aria-hidden="true"><polygon points="170,48 56,130 100,262 240,262 284,130" fill="none" stroke="var(--color-line)" strokeWidth="1.5" strokeDasharray="4 5" /><circle cx="170" cy="160" r="62" fill="#0D0D0B" stroke="var(--color-gold-dim)" /></svg>
                     <span className="absolute left-[112px] top-[150px] w-[116px] text-center text-[15px] font-bold tracking-[0.1em] text-title">ATRIBUTOS</span>
                     {ATTRS.map((a) => (
                       <div key={a} className="absolute flex h-[92px] w-[92px] flex-col items-center justify-center rounded-full border-2 border-accent bg-card" style={{ left: POS[a][0], top: POS[a][1] }}>
@@ -210,7 +212,7 @@ export function FichaClient({ id, initial, back }: { id: number; initial: Sheet;
                 {c.skills.map((k) => {
                   const profI: number = k.name === "Profissão" ? 0 : k.name === "Profissão 2" ? 1 : -1;
                   return (
-                    <div key={k.name} className="grid items-center gap-2 border-b border-[#2A2925] px-2 py-1" style={{ gridTemplateColumns: "minmax(0,1fr) 56px 76px 64px 64px 44px", background: k.treino ? "rgba(217,167,20,.12)" : undefined }}>
+                    <div key={k.name} className="grid items-center gap-2 border-b border-[#2A2925] px-2 py-1" style={{ gridTemplateColumns: "minmax(0,1fr) 56px 76px 64px 64px 44px", background: k.treino ? "rgb(var(--gold-rgb) / .12)" : undefined }}>
                       <span className="flex items-center gap-1 text-sm text-title">
                         {profI >= 0 ? <>Profissão <input aria-label="Qual profissão" placeholder="qual?" value={s.prof[profI]} onChange={(e) => up((cur) => { const p: string[] = [...cur.prof]; p[profI] = e.target.value; return { prof: [p[0], p[1]] }; })} className="min-w-0 flex-1 rounded border border-line bg-bg px-1.5 py-0.5 text-sm text-text" /></> : k.name}
                         <span className="font-bold text-accent">{k.mark}</span>
@@ -323,19 +325,19 @@ export function FichaClient({ id, initial, back }: { id: number; initial: Sheet;
               {s.rituais.map((r, i) => {
                 const ec = r.el ? EL_COLOR[r.el] : null;
                 return (
-                  <div key={i} className="flex flex-col gap-3 rounded-xl bg-bg p-[18px]" style={ec ? { border: "1px solid " + ec.c, boxShadow: `0 0 24px ${ec.c}33` } : { border: "1px solid #3A3830" }}>
+                  <div key={i} className="flex flex-col gap-3 rounded-xl bg-bg p-[18px]" style={ec ? { border: "1px solid " + ec.c, boxShadow: `0 0 24px ${ec.c}33` } : { border: "1px solid var(--color-line)" }}>
                     <div className="flex items-end gap-2">
                       <label className="lb flex-1">Nome do ritual<input className="f !bg-card" placeholder="Nome do ritual" value={r.nome} onChange={(e) => listSet("rituais", i, { nome: e.target.value })} /></label>
                       <button aria-label="Remover ritual" onClick={() => listDel("rituais", i)} className="h-11 w-11 cursor-pointer rounded-lg border border-line bg-card text-text">×</button>
                     </div>
-                    <div className="flex items-center gap-3 rounded-lg bg-card px-3.5 py-2.5" style={{ border: "1px dashed " + (ec ? ec.c + "99" : "#3A3830") }}>
+                    <div className="flex items-center gap-3 rounded-lg bg-card px-3.5 py-2.5" style={{ border: "1px dashed " + (ec ? ec.c + "99" : "var(--color-line)") }}>
                       <span className="text-[11px] uppercase tracking-wider text-muted">Sigilo</span>
-                      <span className="sig flex-1 break-words text-[22px] leading-tight" aria-hidden="true" style={{ color: ec ? ec.c : "#F5F0E1", textShadow: ec ? `0 0 12px ${ec.c}80` : undefined }}>{r.nome || "nome do ritual"}</span>
+                      <span className="sig flex-1 break-words text-[22px] leading-tight" aria-hidden="true" style={{ color: ec ? ec.c : "var(--color-text)", textShadow: ec ? `0 0 12px ${ec.c}80` : undefined }}>{r.nome || "nome do ritual"}</span>
                     </div>
                     <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Elemento">
                       {ELEMENTS.map((name) => {
                         const on = r.el === name, e = EL_COLOR[name];
-                        return <button key={name} role="radio" aria-checked={on} onClick={() => listSet("rituais", i, { el: name })} className="flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[13px]" style={on ? { background: e.c, color: e.t, border: 0, fontWeight: 600 } : { background: "#1A1A16", color: "#F5F0E1", border: "1px solid " + e.c + "66" }}><ElementIcon el={name} size={14} style={{ color: on ? e.t : e.c }} />{name}</button>;
+                        return <button key={name} role="radio" aria-checked={on} onClick={() => listSet("rituais", i, { el: name })} className="flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[13px]" style={on ? { background: e.c, color: e.t, border: 0, fontWeight: 600 } : { background: "var(--color-card)", color: "var(--color-text)", border: "1px solid " + e.c + "66" }}><ElementIcon el={name} size={14} style={{ color: on ? e.t : e.c }} />{name}</button>;
                       })}
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5 text-[13px] text-muted">Círculo
@@ -343,8 +345,8 @@ export function FichaClient({ id, initial, back }: { id: number; initial: Sheet;
                       <span className="ml-auto font-semibold text-title">Custo: {RITUAL_COST[r.circ - 1]} PE</span>
                     </div>
                     <div className="grid grid-cols-2 gap-2.5">
-                      <div className="lb"><span>Execução</span><GlideSelect label="Execução" bg="#1A1A16" options={EXECUCAO} value={r.exec} onChange={(v) => listSet("rituais", i, { exec: v })} /></div>
-                      <div className="lb"><span>Alcance</span><GlideSelect label="Alcance" bg="#1A1A16" options={ALCANCE} value={r.alcance} onChange={(v) => listSet("rituais", i, { alcance: v })} /></div>
+                      <div className="lb"><span>Execução</span><GlideSelect label="Execução" bg="var(--color-card)" options={EXECUCAO} value={r.exec} onChange={(v) => listSet("rituais", i, { exec: v })} /></div>
+                      <div className="lb"><span>Alcance</span><GlideSelect label="Alcance" bg="var(--color-card)" options={ALCANCE} value={r.alcance} onChange={(v) => listSet("rituais", i, { alcance: v })} /></div>
                       <label className="lb">Alvo<input className="f !bg-card" value={r.alvo} onChange={(e) => listSet("rituais", i, { alvo: e.target.value })} /></label>
                       <label className="lb">Duração<input className="f !bg-card" value={r.dur} onChange={(e) => listSet("rituais", i, { dur: e.target.value })} /></label>
                       <label className="lb col-span-2">Resistência<input className="f !bg-card" placeholder="Teste de resistência" value={r.resist} onChange={(e) => listSet("rituais", i, { resist: e.target.value })} /></label>

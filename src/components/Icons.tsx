@@ -25,7 +25,7 @@ export const I = {
 export function Logo() {
   return (
     <>
-      <span style={{ width: 36, height: 36, borderRadius: "50%", background: "#D9A714", display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}>
+      <span style={{ width: 36, height: 36, borderRadius: "50%", background: "var(--color-gold)", display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0D0D0B" strokeWidth="2" aria-hidden="true"><polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5" /></svg>
       </span>
       <span style={{ fontWeight: 700, fontSize: 20, letterSpacing: "0.08em" }}>NEXUS</span>
@@ -39,5 +39,5 @@ export const D20 = ({ size = 18 }: { size?: number }) => (
 );
 /** d20 pequeno (contorno dourado) das linhas roláveis da gaveta. */
 export const D20Mini = () => (
-  <svg width="18" height="18" viewBox="0 0 100 100" aria-hidden="true" style={{ flex: "none" }}><polygon points="50,4 90,27 90,73 50,96 10,73 10,27" fill="none" stroke="#D9A714" strokeWidth="8" strokeLinejoin="round" /><polygon points="50,24 75,66 25,66" fill="none" stroke="#D9A714" strokeWidth="6" /></svg>
+  <svg width="18" height="18" viewBox="0 0 100 100" aria-hidden="true" style={{ flex: "none" }}><polygon points="50,4 90,27 90,73 50,96 10,73 10,27" fill="none" stroke="var(--color-gold)" strokeWidth="8" strokeLinejoin="round" /><polygon points="50,24 75,66 25,66" fill="none" stroke="var(--color-gold)" strokeWidth="6" /></svg>
 );

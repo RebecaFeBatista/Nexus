@@ -16,7 +16,7 @@ export function ThreatSheet({ t, onClose, onRoll, footer, pv }: { t: Threat; onC
           <div role="img" aria-label={"Ilustração: " + t.name} className="absolute inset-3" style={{ background: `url(${t.img}) center/contain no-repeat` }} />
         </div>
       )}
-      <div className="flex items-center gap-3.5 border-b border-line p-[18px]" style={{ background: `linear-gradient(135deg, ${c}2e 0%, #1A1A16 70%)` }}>
+      <div className="flex items-center gap-3.5 border-b border-line p-[18px]" style={{ background: `linear-gradient(135deg, ${c}2e 0%, var(--color-card) 70%)` }}>
         {!t.img && <ElementBadge el={t.el} size={64} round={false} />}
         <div className="min-w-0 flex-1">
           <p className="m-0 text-[22px] font-bold text-title">{t.name}</p>
@@ -31,7 +31,7 @@ export function ThreatSheet({ t, onClose, onRoll, footer, pv }: { t: Threat; onC
         </div>
         <div role="tablist" className="flex gap-1 border-b border-line">
           {[["status", "Status"], ["combate", "Combate"], ["descricao", "Descrição"]].map(([id, label]) => (
-            <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className="min-h-10 cursor-pointer border-0 bg-transparent px-3 text-sm" style={tab === id ? { color: "#E9C25A", borderBottom: "2px solid #D9A714" } : { color: "#C9C3B0", borderBottom: "2px solid transparent" }}>{label}</button>
+            <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className="min-h-10 cursor-pointer border-0 bg-transparent px-3 text-sm" style={tab === id ? { color: "var(--color-accent)", borderBottom: "2px solid var(--color-gold)" } : { color: "var(--color-muted)", borderBottom: "2px solid transparent" }}>{label}</button>
           ))}
         </div>
         {tab === "status" ? (
@@ -52,7 +52,7 @@ export function ThreatSheet({ t, onClose, onRoll, footer, pv }: { t: Threat; onC
               {THREAT_SKILLS.map((k, i) => {
                 const expr = threatExpr(t.skills[i]);
                 const row = <><span className="text-muted">{k}</span><span>{expr ?? "—"}</span></>;
-                return onRoll && expr ? <button key={k} onClick={() => onRoll(t.name + " · " + k, expr)} className="flex w-full cursor-pointer justify-between border-0 border-b border-[#26251F] bg-transparent px-0.5 py-1.5 text-sm text-text hover:bg-high">{row}</button> : <div key={k} className="flex justify-between border-b border-[#26251F] px-0.5 py-1.5 text-sm">{row}</div>;
+                return onRoll && expr ? <button key={k} onClick={() => onRoll(t.name + " · " + k, expr)} className="flex w-full cursor-pointer justify-between border-0 border-b border-high bg-transparent px-0.5 py-1.5 text-sm text-text hover:bg-high">{row}</button> : <div key={k} className="flex justify-between border-b border-high px-0.5 py-1.5 text-sm">{row}</div>;
               })}
             </div>
             {lists.map(([k, items]) => (

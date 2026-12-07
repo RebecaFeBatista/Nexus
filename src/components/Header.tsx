@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { call } from "@/lib/client";
 import { Icon, I, Logo } from "./Icons";
+import { ThemePicker } from "./ThemePicker";
 
 type Invite = { campaignId: number; name: string; master: string };
 const NAV = [["/", "Home"], ["/jogar", "Jogar"], ["/comunidade", "Comunidade"], ["/ameacas", "Ameaças"]];
@@ -31,30 +32,30 @@ export function Header({ username }: { username: string }) {
       if (id) { setOpen(""); router.push("/mesa/" + id); }
     } catch (e) { setError((e as Error).message); }
   };
-  const menu: React.CSSProperties = { position: "absolute", right: 0, top: "calc(100% + 8px)", zIndex: 50, background: "#1A1A16", border: "1px solid #3A3830", borderRadius: 12, boxShadow: "0 12px 32px rgba(0,0,0,.5), 4px 5px 7px -4px rgba(102,80,15,.5)", padding: 12, animation: "fadeIn 150ms ease" };
+  const menu: React.CSSProperties = { position: "absolute", right: 0, top: "calc(100% + 8px)", zIndex: 50, background: "var(--color-card)", border: "1px solid var(--color-line)", borderRadius: 12, boxShadow: "0 12px 32px rgba(0,0,0,.5), 4px 5px 7px -4px var(--shadow-c)", padding: 12, animation: "fadeIn 150ms ease" };
   return (
-    <header style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "12px 32px", padding: "14px clamp(16px, 3vw, 40px)", borderBottom: "1px solid #3A3830", background: "#1A1A16", position: "relative", zIndex: 20 }}>
-      <Link href="/" style={{ display: "flex", alignItems: "center", gap: 10, color: "#F5F0E1" }}><Logo /></Link>
+    <header style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "12px 32px", padding: "14px clamp(16px, 3vw, 40px)", borderBottom: "1px solid var(--color-line)", background: "var(--color-card)", position: "relative", zIndex: 20 }}>
+      <Link href="/" style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--color-text)" }}><Logo /></Link>
       <nav style={{ display: "flex", gap: 4, flex: 1, flexWrap: "wrap" }}>
         {NAV.map(([href, label]) => {
           const on = href === "/" ? path === "/" : path.startsWith(href);
-          return <Link key={href} href={href} aria-current={on ? "page" : undefined} style={{ padding: "10px 14px", borderRadius: 8, fontWeight: 500, ...(on ? { background: "#D9A714", color: "#0D0D0B" } : { color: "#F5F0E1" }) }}>{label}</Link>;
+          return <Link key={href} href={href} aria-current={on ? "page" : undefined} style={{ padding: "10px 14px", borderRadius: 8, fontWeight: 500, ...(on ? { background: "var(--color-gold)", color: "#0D0D0B" } : { color: "var(--color-text)" }) }}>{label}</Link>;
         })}
       </nav>
       {open && <div onClick={() => setOpen("")} style={{ position: "fixed", inset: 0, zIndex: 40 }} />}
       <div style={{ position: "relative", zIndex: open === "bell" ? 50 : undefined }}>
         <button type="button" aria-label={invites.length ? `Notificações: ${invites.length} convite(s)` : "Notificações"} aria-expanded={open === "bell"} onClick={() => setOpen(open === "bell" ? "" : "bell")}
-          style={{ position: "relative", minWidth: 44, minHeight: 44, borderRadius: 8, border: "1px solid #3A3830", background: "#0D0D0B", color: "#F5F0E1", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          style={{ position: "relative", minWidth: 44, minHeight: 44, borderRadius: 8, border: "1px solid var(--color-line)", background: "#0D0D0B", color: "var(--color-text)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
           <Icon d={I.bell} />
           {invites.length > 0 && <span aria-hidden="true" style={{ position: "absolute", top: -6, right: -6, minWidth: 20, height: 20, padding: "0 5px", boxSizing: "border-box", borderRadius: 99, background: "#E06A4E", color: "#0D0D0B", fontSize: 12, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center" }}>{invites.length}</span>}
         </button>
         {open === "bell" && (
           <div role="dialog" aria-label="Notificações" style={{ ...menu, width: 320, maxWidth: "88vw", display: "flex", flexDirection: "column", gap: 10 }}>
-            <span style={{ fontSize: 13, color: "#C9C3B0", textTransform: "uppercase", letterSpacing: "0.06em" }}>Notificações</span>
-            {invites.length === 0 && <p style={{ margin: 0, fontSize: 14, color: "#C9C3B0" }}>Nenhum convite pendente.</p>}
+            <span style={{ fontSize: 13, color: "var(--color-muted)", textTransform: "uppercase", letterSpacing: "0.06em" }}>Notificações</span>
+            {invites.length === 0 && <p style={{ margin: 0, fontSize: 14, color: "var(--color-muted)" }}>Nenhum convite pendente.</p>}
             {invites.map((inv) => (
-              <div key={inv.campaignId} style={{ display: "flex", flexDirection: "column", gap: 8, padding: 10, borderRadius: 10, background: "#0D0D0B", border: "1px solid #3A3830" }}>
-                <span style={{ fontSize: 14 }}><strong style={{ color: "#FFFAEB" }}>{inv.master}</strong> convidou você para <strong style={{ color: "#FFFAEB" }}>{inv.name}</strong></span>
+              <div key={inv.campaignId} style={{ display: "flex", flexDirection: "column", gap: 8, padding: 10, borderRadius: 10, background: "#0D0D0B", border: "1px solid var(--color-line)" }}>
+                <span style={{ fontSize: 14 }}><strong style={{ color: "var(--color-title)" }}>{inv.master}</strong> convidou você para <strong style={{ color: "var(--color-title)" }}>{inv.name}</strong></span>
                 <div style={{ display: "flex", gap: 8 }}>
                   <button type="button" className="btn btn-gold btn-sm" style={{ flex: 1 }} onClick={() => answer(inv, true)}>Aceitar</button>
                   <button type="button" className="btn btn-ghost btn-sm" onClick={() => answer(inv, false)}>Recusar</button>
@@ -66,14 +67,15 @@ export function Header({ username }: { username: string }) {
         )}
       </div>
       <div style={{ position: "relative", zIndex: open === "user" ? 50 : undefined }}>
-        <button type="button" aria-haspopup="menu" aria-expanded={open === "user"} onClick={() => setOpen(open === "user" ? "" : "user")} style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 44, background: "transparent", border: 0, color: "#F5F0E1", font: "inherit", cursor: "pointer", padding: 0 }}>
+        <button type="button" aria-haspopup="menu" aria-expanded={open === "user"} onClick={() => setOpen(open === "user" ? "" : "user")} style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 44, background: "transparent", border: 0, color: "var(--color-text)", font: "inherit", cursor: "pointer", padding: 0 }}>
           <span style={{ fontWeight: 500 }}>{username}</span>
-          <span aria-hidden="true" className="ph" style={{ width: 36, height: 36, borderRadius: "50%", border: "2px solid #E9C25A", boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, color: "#E9C25A" }}>{username.slice(0, 1).toUpperCase()}</span>
+          <span aria-hidden="true" className="ph" style={{ width: 36, height: 36, borderRadius: "50%", border: "2px solid var(--color-accent)", boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, color: "var(--color-accent)" }}>{username.slice(0, 1).toUpperCase()}</span>
         </button>
         {open === "user" && (
-          <div role="menu" style={{ ...menu, minWidth: 180, padding: 6, display: "flex", flexDirection: "column" }}>
-            <Link role="menuitem" href="/?aba=fichas" onClick={() => setOpen("")} style={{ padding: "10px 12px", borderRadius: 8, color: "#F5F0E1" }}>Minhas fichas</Link>
-            <button role="menuitem" type="button" onClick={logout} style={{ padding: "10px 12px", borderRadius: 8, background: "transparent", border: 0, color: "#F5F0E1", font: "inherit", textAlign: "left", cursor: "pointer" }}>Sair</button>
+          <div role="menu" style={{ ...menu, minWidth: 200, padding: 6, display: "flex", flexDirection: "column" }}>
+            <Link role="menuitem" href="/?aba=fichas" onClick={() => setOpen("")} style={{ padding: "10px 12px", borderRadius: 8, color: "var(--color-text)" }}>Minhas fichas</Link>
+            <ThemePicker />
+            <button role="menuitem" type="button" onClick={logout} style={{ padding: "10px 12px", borderRadius: 8, background: "transparent", border: 0, color: "var(--color-text)", font: "inherit", textAlign: "left", cursor: "pointer" }}>Sair</button>
           </div>
         )}
       </div>
