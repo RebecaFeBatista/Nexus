@@ -32,3 +32,5 @@ export const THREAT_SKILLS = ["Percepção", "Iniciativa", "Fortitude", "Reflexo
 export const threatExpr = (r: string) => { if (!r || r === "-") return null; const [n, b] = r.split("d"); return n + "d20" + (+b ? "+" + b : ""); };
 export const findThreat = (name: string) => THREATS.find((t) => t.name === name) || null;
 export const SIZE_TOKEN: Record<string, string> = { "Minúsculo": "s", "Pequeno": "s", "Médio": "m", "Grande": "l", "Enorme": "xl", "Colossal": "xl" };
+/** Ameaças cuja ilustração é recortada (token de formato "livre", sem moldura). */
+export const CUTOUT = new Set("aberracao-de-carne aniquilacao carente dama-de-sangue kerberos minotauro tita-de-sangue zumbi-de-sangue zumbi-de-sangue-bestial ceifador-espiral enraizado escutado esqueleto-de-lodo marionete mumia-xipofaga sempiternal succ anjo estrangeiro existido lembrado ocioso rastejador-sombrio silhueta vulto anarquico anarquico-descontrolado anomiatico infecticidio perturbado-de-energia sukkalgir tempestuoso assassino iniciado policial cao-de-guarda".split(" "));

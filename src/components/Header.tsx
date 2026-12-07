@@ -1,37 +1,81 @@
 "use client";
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { call } from "@/lib/client";
+import { Icon, I, Logo } from "./Icons";
 
+type Invite = { campaignId: number; name: string; master: string };
+const NAV = [["/", "Home"], ["/jogar", "Jogar"], ["/comunidade", "Comunidade"], ["/ameacas", "Ameaças"]];
+
+/** Cabeçalho do wireframe "Home": marca, navegação, sino (convites) e usuário. */
 export function Header({ username }: { username: string }) {
   const path = usePathname();
   const router = useRouter();
-  const nav = (href: string, label: string) => {
-    const on = href === "/" ? path === "/" : path.startsWith(href);
-    return (
-      <Link href={href} aria-current={on ? "page" : undefined} className={"rounded-lg px-3.5 py-2.5 font-medium " + (on ? "bg-gold !text-bg" : "text-text")}>
-        {label}
-      </Link>
-    );
-  };
+  const [open, setOpen] = useState<"" | "bell" | "user">("");
+  const [invites, setInvites] = useState<Invite[]>([]);
+  const [error, setError] = useState("");
+  useEffect(() => { call<Invite[]>("/api/invites").then(setInvites).catch(() => {}); }, [path]);
+  useEffect(() => {
+    if (!open) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(""); };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [open]);
   const logout = async () => { await call("/api/auth/logout", "POST"); router.push("/login"); router.refresh(); };
+  const answer = async (inv: Invite, accept: boolean) => {
+    setError("");
+    try {
+      const { id } = await call<{ id: number | null }>("/api/invites", "PUT", { campaignId: inv.campaignId, accept });
+      setInvites((l) => l.filter((x) => x.campaignId !== inv.campaignId));
+      if (id) { setOpen(""); router.push("/mesa/" + id); }
+    } catch (e) { setError((e as Error).message); }
+  };
+  const menu: React.CSSProperties = { position: "absolute", right: 0, top: "calc(100% + 8px)", zIndex: 50, background: "#1A1A16", border: "1px solid #3A3830", borderRadius: 12, boxShadow: "0 12px 32px rgba(0,0,0,.5), 4px 5px 7px -4px rgba(102,80,15,.5)", padding: 12, animation: "fadeIn 150ms ease" };
   return (
-    <header className="flex flex-wrap items-center gap-x-8 gap-y-3 border-b border-line bg-card px-5 py-3.5 md:px-10">
-      <Link href="/" className="flex items-center gap-2.5">
-        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gold">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0D0D0B" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 2l9 5v10l-9 5-9-5V7z" /><path d="M12 22V12M3 7l9 5 9-5" /></svg>
-        </span>
-        <span className="text-xl font-bold tracking-[0.08em]">NEXUS</span>
-      </Link>
-      <nav className="flex flex-1 flex-wrap gap-1">
-        {nav("/", "Home")}
-        {nav("/ameacas", "Ameaças")}
-        <span className="cursor-default rounded-lg px-3.5 py-2.5 text-off" title="Fora do MVP">Comunidade · em breve</span>
+    <header style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "12px 32px", padding: "14px clamp(16px, 3vw, 40px)", borderBottom: "1px solid #3A3830", background: "#1A1A16", position: "relative", zIndex: 20 }}>
+      <Link href="/" style={{ display: "flex", alignItems: "center", gap: 10, color: "#F5F0E1" }}><Logo /></Link>
+      <nav style={{ display: "flex", gap: 4, flex: 1, flexWrap: "wrap" }}>
+        {NAV.map(([href, label]) => {
+          const on = href === "/" ? path === "/" : path.startsWith(href);
+          return <Link key={href} href={href} aria-current={on ? "page" : undefined} style={{ padding: "10px 14px", borderRadius: 8, fontWeight: 500, ...(on ? { background: "#D9A714", color: "#0D0D0B" } : { color: "#F5F0E1" }) }}>{label}</Link>;
+        })}
       </nav>
-      <div className="flex items-center gap-3">
-        <span className="font-medium">{username}</span>
-        <span className="ph h-9 w-9 rounded-full border-2 border-accent" aria-hidden="true" />
-        <button onClick={logout} className="btn btn-ghost btn-sm">Sair</button>
+      {open && <div onClick={() => setOpen("")} style={{ position: "fixed", inset: 0, zIndex: 40 }} />}
+      <div style={{ position: "relative", zIndex: open === "bell" ? 50 : undefined }}>
+        <button type="button" aria-label={invites.length ? `Notificações: ${invites.length} convite(s)` : "Notificações"} aria-expanded={open === "bell"} onClick={() => setOpen(open === "bell" ? "" : "bell")}
+          style={{ position: "relative", minWidth: 44, minHeight: 44, borderRadius: 8, border: "1px solid #3A3830", background: "#0D0D0B", color: "#F5F0E1", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <Icon d={I.bell} />
+          {invites.length > 0 && <span aria-hidden="true" style={{ position: "absolute", top: -6, right: -6, minWidth: 20, height: 20, padding: "0 5px", boxSizing: "border-box", borderRadius: 99, background: "#E06A4E", color: "#0D0D0B", fontSize: 12, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center" }}>{invites.length}</span>}
+        </button>
+        {open === "bell" && (
+          <div role="dialog" aria-label="Notificações" style={{ ...menu, width: 320, maxWidth: "88vw", display: "flex", flexDirection: "column", gap: 10 }}>
+            <span style={{ fontSize: 13, color: "#C9C3B0", textTransform: "uppercase", letterSpacing: "0.06em" }}>Notificações</span>
+            {invites.length === 0 && <p style={{ margin: 0, fontSize: 14, color: "#C9C3B0" }}>Nenhum convite pendente.</p>}
+            {invites.map((inv) => (
+              <div key={inv.campaignId} style={{ display: "flex", flexDirection: "column", gap: 8, padding: 10, borderRadius: 10, background: "#0D0D0B", border: "1px solid #3A3830" }}>
+                <span style={{ fontSize: 14 }}><strong style={{ color: "#FFFAEB" }}>{inv.master}</strong> convidou você para <strong style={{ color: "#FFFAEB" }}>{inv.name}</strong></span>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button type="button" className="btn btn-gold btn-sm" style={{ flex: 1 }} onClick={() => answer(inv, true)}>Aceitar</button>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => answer(inv, false)}>Recusar</button>
+                </div>
+              </div>
+            ))}
+            {error && <p role="alert" style={{ margin: 0, fontSize: 13, color: "#E06A4E" }}>{error}</p>}
+          </div>
+        )}
+      </div>
+      <div style={{ position: "relative", zIndex: open === "user" ? 50 : undefined }}>
+        <button type="button" aria-haspopup="menu" aria-expanded={open === "user"} onClick={() => setOpen(open === "user" ? "" : "user")} style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 44, background: "transparent", border: 0, color: "#F5F0E1", font: "inherit", cursor: "pointer", padding: 0 }}>
+          <span style={{ fontWeight: 500 }}>{username}</span>
+          <span aria-hidden="true" className="ph" style={{ width: 36, height: 36, borderRadius: "50%", border: "2px solid #E9C25A", boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, color: "#E9C25A" }}>{username.slice(0, 1).toUpperCase()}</span>
+        </button>
+        {open === "user" && (
+          <div role="menu" style={{ ...menu, minWidth: 180, padding: 6, display: "flex", flexDirection: "column" }}>
+            <Link role="menuitem" href="/?aba=fichas" onClick={() => setOpen("")} style={{ padding: "10px 12px", borderRadius: 8, color: "#F5F0E1" }}>Minhas fichas</Link>
+            <button role="menuitem" type="button" onClick={logout} style={{ padding: "10px 12px", borderRadius: 8, background: "transparent", border: 0, color: "#F5F0E1", font: "inherit", textAlign: "left", cursor: "pointer" }}>Sair</button>
+          </div>
+        )}
       </div>
     </header>
   );

@@ -80,6 +80,23 @@ function open() {
       data BLOB NOT NULL,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+    CREATE TABLE IF NOT EXISTS invites (
+      campaign_id INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      status TEXT NOT NULL DEFAULT 'pendente',   -- 'pendente' | 'aceitou'
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (campaign_id, user_id)
+    );
+    CREATE TABLE IF NOT EXISTS library (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      campaign_id INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+      tab TEXT NOT NULL,            -- 'npcs' | 'itens'
+      name TEXT NOT NULL,
+      meta TEXT NOT NULL DEFAULT '',
+      el TEXT,
+      vis TEXT NOT NULL DEFAULT 'gm',  -- 'gm' (oculto) | 'all' | 'user'
+      peer INTEGER
+    );
   `);
   return db;
 }

@@ -78,7 +78,7 @@ export function AmeacasClient({ camps, initialSaved }: { camps: { id: number; na
         <div className="grid items-start gap-6" style={{ gridTemplateColumns: openT ? "minmax(0, 1fr) min(380px, 100%)" : "minmax(0, 1fr)" }}>
           <div className={openT ? "max-lg:order-2" : ""}>
             {!list.length && <p className="my-6 text-muted">Nenhuma ameaça encontrada com esses filtros.</p>}
-            <div className="grid gap-3.5" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(min(320px, 100%), 1fr))" }}>
+            <div className="grid gap-3.5" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(min(280px, 100%), 1fr))" }}>
               {list.map((t) => {
                 const inC = saved[t.name] || [];
                 return (

@@ -1,177 +1,265 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { call, upload } from "@/lib/client";
 import { ElementIcon } from "@/components/ElementIcon";
+import { GlideSelect } from "@/components/GlideSelect";
+import { DatePicker } from "@/components/DatePicker";
+import { TimePicker } from "@/components/TimePicker";
+import { Logo } from "@/components/Icons";
 import { EL_COLOR, ELEMENTS, NEX_OPTS } from "@/lib/rules";
 
-const STEPS = [["Informações", "Nome, capa, sinopse"], ["Sistema e estrutura", "Formato, NEX, jogadores"], ["Regras da mesa", "Fichas e rolagens"], ["Jogadores e agenda", "Convite e horários"]];
+const SHADOW = "4px 5px 7px -4px rgba(102,80,15,.5)";
+const STEPS = [["Informações", "Nome, capa, sinopse"], ["Sistema e estrutura", "Formato, NEX, jogadores"], ["Regras da mesa", "Fichas, rolagens, voz"], ["Jogadores e agenda", "Convite e horários"]];
 const TAGS = ["Investigação", "Terror", "Combate", "Mistério", "Iniciantes", "Campanha longa", "One-shot", "Sangue"];
 const FORMATS = [["serie", "Série", "Várias missões ligadas por um tema"], ["missao", "Missão", "Uma missão em um ou mais episódios"], ["avulso", "Episódio avulso", "Uma sessão só, começo, meio e fim"]] as const;
-const VIS = [["privada", "Privada", "Só entra quem tem o link ou o código"], ["publica", "Pública", "Aparecerá em Comunidade (em breve)"]] as const;
+const VIS = [["privada", "Privada", "Só entra quem tem o link ou o código"], ["publica", "Pública", "Aparece em Comunidade para quem procura mesa"]] as const;
 const RULES = [
-  ["approval", "Fichas precisam da aprovação do mestre", "Registrado na campanha; a aprovação em si fica para depois do MVP"],
-  ["autoRoll", "Rolagem automática de ataques e perícias", "Calcula dados e bônus a partir da ficha"],
+  ["approval", "Fichas precisam da aprovação do mestre", "Antes de entrar na primeira sessão"],
+  ["autoRoll", "Rolagem automática de ataques e perícias", "Calcula bônus e compara com a DT"],
   ["publicRolls", "Jogadores veem as rolagens uns dos outros", "O mestre sempre pode rolar escondido"],
   ["showBars", "Mostrar PV, PE e SAN do grupo para todos", "Senão, só o mestre e o dono da ficha veem"],
+  ["voice", "Chat de voz na mesa", "Dispensa ferramentas externas"],
+  ["optional", "Regras opcionais do livro", "Combinadas com o grupo antes da primeira sessão"],
 ] as const;
-const opt = (on: boolean) => "flex min-h-[84px] cursor-pointer flex-col items-start gap-1 rounded-xl p-3.5 text-left " + (on ? "border border-gold bg-high shadow-gold" : "border border-line bg-bg");
+const DRAFT = "nexus.rascunho";
+const blank = () => ({
+  synopsis: "", cover: null as number | null, tags: ["Investigação", "Terror"], format: "serie", nex: 5, maxPlayers: 4, rating: "16+", firstMission: "",
+  rules: { approval: true, autoRoll: true, publicRolls: true, showBars: false, voice: true, optional: false }, optional: "", els: [] as string[], firstDate: "", firstTime: "20:00", freq: "Semanal", vis: "privada",
+});
+const opt = (on: boolean): React.CSSProperties => ({ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 4, minHeight: 84, padding: 14, borderRadius: 12, cursor: "pointer", textAlign: "left", fontFamily: '"Girassol", serif', background: on ? "#262520" : "#0D0D0B", border: "1px solid " + (on ? "#D9A714" : "#3A3830"), boxShadow: on ? SHADOW : undefined });
+const chip: React.CSSProperties = { minHeight: 40, padding: "0 14px", borderRadius: 99, cursor: "pointer", font: '500 14px "Girassol", serif', textTransform: "none", letterSpacing: 0 };
+const outline: React.CSSProperties = { minHeight: 44, padding: "0 16px", borderRadius: 10, border: "1px solid #E9C25A", background: "transparent", color: "#F5F0E1", font: '500 15px "Girassol", serif', cursor: "pointer" };
+const gold: React.CSSProperties = { minHeight: 44, padding: "0 22px", borderRadius: 10, border: 0, background: "#D9A714", color: "#0D0D0B", font: '600 15px "Girassol", serif', cursor: "pointer", boxShadow: SHADOW };
+const H2: React.CSSProperties = { margin: 0, font: '700 20px "Girassol", serif', color: "#FFFAEB" };
+const g3: React.CSSProperties = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 170px), 1fr))", gap: 16 };
 
 export function CriarCampanha({ username }: { username: string }) {
   const router = useRouter();
   const [step, setStep] = useState(1);
   const [name, setName] = useState("");
-  const [d, setD] = useState({
-    synopsis: "", cover: null as number | null, tags: ["Investigação", "Terror"], format: "serie", nex: 5, maxPlayers: 4, rating: "14+", firstMission: "",
-    rules: { approval: false, autoRoll: true, publicRolls: true, showBars: true }, optional: "", els: [] as string[], firstDate: "", firstTime: "", freq: "Semanal", vis: "privada",
-  });
+  const [d, setD] = useState(blank);
+  const [code, setCode] = useState("");
+  const [invited, setInvited] = useState<string[]>([]);
+  const [q, setQ] = useState("");
+  const [found, setFound] = useState<string[]>([]);
   const [error, setError] = useState("");
+  const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const set = (patch: Partial<typeof d>) => setD((cur) => ({ ...cur, ...patch }));
+  const [host, setHost] = useState("nexus.app");
+  const fileRef = useRef<HTMLInputElement>(null);
+  const set = (patch: Partial<ReturnType<typeof blank>>) => setD((cur) => ({ ...cur, ...patch }));
   const toggle = (key: "tags" | "els", v: string) => set({ [key]: d[key].includes(v) ? d[key].filter((x) => x !== v) : [...d[key], v] });
 
+  // Retoma o rascunho (com o mesmo código de convite) ou reserva um código novo.
+  useEffect(() => {
+    setHost(window.location.host);
+    let saved: { name?: string; d?: object; code?: string; invited?: string[]; step?: number } | null = null;
+    try { saved = JSON.parse(localStorage.getItem(DRAFT) || "null"); } catch { /* rascunho corrompido: ignora */ }
+    if (saved) {
+      setName(saved.name || ""); setD({ ...blank(), ...(saved.d || {}) }); setInvited(Array.isArray(saved.invited) ? saved.invited : []); setStep(Math.min(4, Math.max(1, saved.step || 1)));
+      setNote("Rascunho retomado.");
+    }
+    if (saved?.code) setCode(saved.code);
+    else call<{ code: string }>("/api/campaigns?codigo=1").then((r) => setCode(r.code)).catch(() => {});
+  }, []);
+  useEffect(() => {
+    const term = q.trim();
+    if (term.length < 2) { setFound([]); return; }
+    const t = setTimeout(() => call<string[]>("/api/users?q=" + encodeURIComponent(term)).then(setFound).catch(() => setFound([])), 200);
+    return () => clearTimeout(t);
+  }, [q]);
+
+  const saveDraft = () => { localStorage.setItem(DRAFT, JSON.stringify({ name, d, code, invited, step })); setNote("Rascunho salvo neste navegador."); };
+  const link = host + "/convite/" + (code || "…");
+  const copy = async () => { try { await navigator.clipboard.writeText(window.location.protocol + "//" + link); setNote("Link copiado."); } catch { setNote("Copie o link: " + link); } };
+  const invite = (n: string) => { if (!invited.includes(n) && invited.length < 8) setInvited([...invited, n]); setQ(""); setFound([]); setError(""); };
+  const tryInvite = () => {
+    const hit = found.find((f) => f.toLowerCase() === q.trim().toLowerCase()) || (found.length === 1 ? found[0] : null);
+    if (hit) invite(hit); else if (q.trim()) setError(found.length ? "Escolha um dos jogadores da lista." : "Nenhum jogador com esse nome de usuário.");
+  };
   const create = async () => {
     if (!name.trim()) { setStep(1); setError("Dê um nome para a campanha."); return; }
     setBusy(true); setError("");
-    try { const { id } = await call<{ id: number }>("/api/campaigns", "POST", { name, data: d }); router.push("/mesa/" + id); }
-    catch (e) { setError((e as Error).message); setBusy(false); }
+    try {
+      const { id } = await call<{ id: number }>("/api/campaigns", "POST", { name, data: d, code, invite: invited });
+      localStorage.removeItem(DRAFT);
+      router.push("/mesa/" + id);
+    } catch (e) { setError((e as Error).message); setBusy(false); }
   };
   const cover = async (file?: File) => {
     if (!file) return;
-    try { set({ cover: (await upload(file)).id }); } catch (e) { setError((e as Error).message); }
+    try { set({ cover: (await upload(file)).id }); setError(""); } catch (e) { setError((e as Error).message); }
   };
   const fmt = FORMATS.find((f) => f[0] === d.format)![1];
-  const dot = (ok: boolean) => <span className="h-2.5 w-2.5 flex-none rounded-full" style={ok ? { background: "#7FB069" } : { border: "1px solid #8A8577" }} />;
+  const dot = (ok: boolean): React.CSSProperties => ({ width: 10, height: 10, borderRadius: "50%", flex: "none", ...(ok ? { background: "#7FB069" } : { border: "1px solid #8A8577", boxSizing: "border-box" }) });
+  const coverBg = d.cover ? { background: `url(/api/files/${d.cover}) center/cover` } : { background: "repeating-linear-gradient(135deg, #1A1A16 0 12px, #14140F 12px 24px)" };
 
   return (
-    <div className="min-h-screen">
-      <header className="flex flex-wrap items-center gap-3 border-b border-line bg-card px-5 py-3.5 md:px-10">
-        <Link href="/" className="text-xl font-bold tracking-[0.08em]">NEXUS</Link>
-        <span className="text-muted">/</span><span className="flex-1">Nova campanha</span>
-        <Link href="/" className="btn btn-ghost">Cancelar</Link>
+    <div style={{ minHeight: "100vh", background: "#0D0D0B", backgroundImage: "linear-gradient(180deg, #1A1A16 0%, #0D0D0B 100%)", color: "#F5F0E1" }}>
+      <header style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 16, padding: "14px clamp(16px, 3vw, 40px)", background: "#1A1A16", borderBottom: "1px solid #3A3830" }}>
+        <Link href="/" style={{ display: "flex", alignItems: "center", gap: 10, color: "#F5F0E1" }}><Logo /></Link>
+        <span style={{ color: "#3A3830" }}>/</span>
+        <span style={{ fontSize: 16, color: "#C9C3B0" }}>Nova campanha</span>
+        <span style={{ flex: 1 }} />
+        {note && <span role="status" style={{ fontSize: 13, color: "#7FB069" }}>{note}</span>}
+        <Link href="/" style={{ minHeight: 44, display: "flex", alignItems: "center", padding: "0 16px", borderRadius: 10, border: "1px solid #3A3830", color: "#F5F0E1" }}>Cancelar</Link>
+        <button type="button" onClick={saveDraft} style={outline}>Salvar rascunho</button>
       </header>
-      <main className="mx-auto max-w-[1360px] px-5 pb-16 pt-8 md:px-10">
-        <p className="sig mb-1.5 mt-0 text-xl text-accent" aria-hidden="true">nova campanha</p>
-        <h1 className="m-0 text-[40px] text-title">Criar campanha</h1>
-        <p className="mb-7 mt-1.5 text-muted">Configure a mesa uma vez. Depois disso, tudo é gerenciado na tela da sessão.</p>
 
-        <div className="flex flex-wrap items-start gap-6">
-          <nav aria-label="Etapas" className="flex flex-[1_1_220px] flex-col gap-2 lg:max-w-[260px]">
-            {STEPS.map(([label, sub], i) => {
-              const n = i + 1, on = step === n, done = step > n;
-              return (
-                <button key={label} onClick={() => setStep(n)} aria-current={on ? "step" : undefined} className={"flex min-h-[60px] w-full cursor-pointer items-center gap-3 rounded-xl px-3.5 py-2 text-left text-text " + (on ? "border border-gold bg-card shadow-gold" : "border border-line bg-transparent")}>
-                  <span className={"flex h-8 w-8 flex-none items-center justify-center rounded-full font-bold " + (on || done ? "bg-gold text-bg" : "border border-line bg-bg text-muted")}>{done ? "✓" : n}</span>
-                  <span className="flex flex-col"><span className="font-semibold text-title">{label}</span><span className="text-xs text-muted">{sub}</span></span>
+      <main style={{ maxWidth: 1360, margin: "0 auto", padding: "32px clamp(16px, 3vw, 40px) 64px", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 24 }}>
+        <div>
+          <p className="sig" aria-hidden="true" style={{ margin: "0 0 6px", fontSize: 22, color: "#E9C25A" }}>nova campanha</p>
+          <h1 style={{ margin: "0 0 6px", fontSize: 40, color: "#FFFAEB" }}>Criar campanha</h1>
+          <p className="hint" style={{ fontSize: 16 }}>Configure a mesa uma vez. Depois disso, tudo é gerenciado na tela da sessão.</p>
+        </div>
+
+        <ol aria-label="Etapas" style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", gap: 12 }}>
+          {STEPS.map(([label, sub], i) => {
+            const n = i + 1, on = step === n, done = step > n;
+            return (
+              <li key={label}>
+                <button type="button" onClick={() => setStep(n)} aria-current={on ? "step" : undefined} style={{ width: "100%", display: "flex", alignItems: "center", gap: 12, minHeight: 60, padding: "8px 14px", borderRadius: 12, cursor: "pointer", fontFamily: '"Girassol", serif', color: "#F5F0E1", background: on ? "#1A1A16" : "transparent", border: "1px solid " + (on ? "#D9A714" : "#3A3830"), boxShadow: on ? SHADOW : undefined }}>
+                  <span style={{ width: 32, height: 32, flex: "none", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, boxSizing: "border-box", ...(on || done ? { background: "#D9A714", color: "#0D0D0B" } : { background: "#0D0D0B", color: "#C9C3B0", border: "1px solid #3A3830" }) }}>{done ? "✓" : n}</span>
+                  <span style={{ display: "flex", flexDirection: "column", textAlign: "left" }}><span style={{ fontSize: 15 }}>{label}</span><span style={{ fontSize: 12, color: "#C9C3B0" }}>{sub}</span></span>
                 </button>
-              );
-            })}
-          </nav>
+              </li>
+            );
+          })}
+        </ol>
 
-          <section className="card flex min-w-0 flex-[999_1_480px] flex-col gap-5">
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "flex-start" }}>
+          <section className="card" style={{ flex: "999 1 620px", minWidth: 0, padding: 24, display: "flex", flexDirection: "column", gap: 20 }}>
             {step === 1 && (
               <>
-                <h2 className="h2 !mb-0">1 · Informações básicas</h2>
-                <label className="lb">Nome da campanha<input className="f" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="Ex.: O Segredo na Floresta" autoFocus /></label>
+                <h2 style={H2}>1 · Informações básicas</h2>
+                <label className="lb">Nome da campanha<input className="f" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="Ex.: O Segredo na Floresta" /></label>
                 <div className="lb">Imagem de capa
-                  <div className="flex flex-wrap items-center gap-4">
-                    <div className="ph flex aspect-video w-56 items-center justify-center rounded-xl border border-line text-xs normal-case" style={d.cover ? { background: `url(/api/files/${d.cover}) center/cover` } : undefined}>{d.cover ? "" : "capa 16:9"}</div>
-                    <div className="flex flex-col gap-2 normal-case tracking-normal">
-                      <label className="btn btn-line cursor-pointer">Enviar imagem<input type="file" accept="image/*" className="sr-only" onChange={(e) => cover(e.target.files?.[0])} /></label>
-                      <span className="text-[13px]">JPG ou PNG, até 4 MB. Aparece no card em “Meus Jogos”.</span>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center" }}>
+                    <div style={{ width: 240, height: 120, borderRadius: 12, border: "1px dashed #E9C25A", ...coverBg, display: "flex", alignItems: "center", justifyContent: "center", textTransform: "none", letterSpacing: 0, color: "#C9C3B0", fontSize: 13 }}>{d.cover ? "" : "capa 16:9"}</div>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                      <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" tabIndex={-1} onChange={(e) => cover(e.target.files?.[0])} />
+                      <button type="button" onClick={() => fileRef.current?.click()} style={{ ...gold, padding: "0 16px", alignSelf: "flex-start" }}>Enviar imagem</button>
+                      <p className="hint">JPG ou PNG, até 4 MB. Aparece no card em &quot;Meus Jogos&quot;.</p>
                     </div>
                   </div>
                 </div>
-                <label className="lb">Sinopse<textarea className="f" value={d.synopsis} onChange={(e) => set({ synopsis: e.target.value })} placeholder="O que os agentes sabem antes da primeira sessão" maxLength={2000} /></label>
+                <label className="lb">Sinopse<textarea className="f" value={d.synopsis} onChange={(e) => set({ synopsis: e.target.value })} placeholder="O que os agentes vão enfrentar — sem spoilers" maxLength={2000} style={{ minHeight: 120, padding: 12, resize: "vertical" }} /></label>
                 <div className="lb">Etiquetas
-                  <div className="flex flex-wrap gap-2">{TAGS.map((t) => { const on = d.tags.includes(t); return <button key={t} aria-pressed={on} onClick={() => toggle("tags", t)} className={"min-h-10 cursor-pointer rounded-full px-3.5 text-sm font-medium normal-case tracking-normal " + (on ? "border-0 bg-gold text-bg" : "border border-line bg-bg text-text")}>{t}</button>; })}</div>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                    {TAGS.map((t) => { const on = d.tags.includes(t); return <button type="button" key={t} aria-pressed={on} onClick={() => toggle("tags", t)} style={{ ...chip, ...(on ? { background: "#D9A714", color: "#0D0D0B", border: 0 } : { background: "#0D0D0B", color: "#F5F0E1", border: "1px solid #3A3830" }) }}>{t}</button>; })}
+                  </div>
                 </div>
               </>
             )}
             {step === 2 && (
               <>
-                <h2 className="h2 !mb-0">2 · Sistema e estrutura</h2>
-                <div className="flex flex-wrap items-center gap-3 rounded-xl border border-gold bg-high p-3.5">
-                  <div className="flex-1"><p className="m-0 font-semibold text-title">Ordem Paranormal RPG</p><p className="m-0 text-[13px] text-muted">Fichas, rolagens e regras validadas por este sistema</p></div>
-                  <span className="text-[13px] text-off">Outros sistemas: em breve</span>
+                <h2 style={H2}>2 · Sistema e estrutura</h2>
+                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 14, padding: 14, borderRadius: 12, border: "1px solid #3A3830", background: "#0D0D0B" }}>
+                  <span style={{ flex: "none", width: 150, height: 64, borderRadius: 10, background: "#000", border: "1px solid #3A3830", display: "flex", alignItems: "center", justifyContent: "center", padding: 8, boxSizing: "border-box" }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/img/ordem-paranormal.png" alt="Ordem Paranormal" style={{ maxWidth: "100%", maxHeight: "100%", display: "block" }} />
+                  </span>
+                  <div style={{ flex: "1 1 200px", display: "flex", flexDirection: "column" }}><span style={{ fontSize: 16, color: "#FFFAEB" }}>Ordem Paranormal RPG</span><span style={{ fontSize: 13, color: "#C9C3B0" }}>Fichas, rolagens e regras validadas por este sistema</span></div>
+                  <span style={{ fontSize: 12, color: "#C9C3B0" }}>Outros sistemas: em breve</span>
                 </div>
                 <div className="lb">Formato
-                  <div className="grid gap-2.5 normal-case tracking-normal" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" }} role="radiogroup">
-                    {FORMATS.map(([id, label, desc]) => <button key={id} role="radio" aria-checked={d.format === id} onClick={() => set({ format: id })} className={opt(d.format === id)}><span className="text-base font-semibold text-title">{label}</span><span className="text-[13px] text-muted">{desc}</span></button>)}
+                  <div role="radiogroup" aria-label="Formato" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 170px), 1fr))", gap: 12 }}>
+                    {FORMATS.map(([id, label, desc]) => <button type="button" key={id} role="radio" aria-checked={d.format === id} onClick={() => set({ format: id })} style={opt(d.format === id)}><span style={{ fontSize: 16, color: "#FFFAEB" }}>{label}</span><span style={{ fontSize: 13, color: "#C9C3B0", textTransform: "none", letterSpacing: 0 }}>{desc}</span></button>)}
                   </div>
                 </div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <label className="lb">NEX inicial<select className="f" value={d.nex} onChange={(e) => set({ nex: Number(e.target.value) })}>{NEX_OPTS.map((n) => <option key={n} value={n}>{n}%</option>)}</select></label>
-                  <label className="lb">Jogadores<select className="f" value={d.maxPlayers} onChange={(e) => set({ maxPlayers: Number(e.target.value) })}>{[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n}>{n}</option>)}</select></label>
-                  <label className="lb">Classificação<select className="f" value={d.rating} onChange={(e) => set({ rating: e.target.value })}>{["Livre", "12+", "14+", "16+", "18+"].map((n) => <option key={n}>{n}</option>)}</select></label>
+                <div style={g3}>
+                  <div className="lb"><span>NEX inicial</span><GlideSelect label="NEX inicial" options={NEX_OPTS.map((n) => ({ value: String(n), label: n + "%" }))} value={String(d.nex)} onChange={(v) => set({ nex: Number(v) })} /></div>
+                  <div className="lb"><span>Jogadores</span><GlideSelect label="Número de jogadores" options={["1", "2", "3", "4", "5", "6", "7", "8"]} value={String(d.maxPlayers)} onChange={(v) => set({ maxPlayers: Number(v) })} /></div>
+                  <div className="lb"><span>Classificação</span><GlideSelect label="Classificação indicativa" options={["Livre", "12+", "14+", "16+", "18+"]} value={d.rating} onChange={(v) => set({ rating: v })} /></div>
                 </div>
-                <label className="lb">Primeira missão<input className="f" value={d.firstMission} onChange={(e) => set({ firstMission: e.target.value })} placeholder="Nome da primeira missão" maxLength={80} />
-                  <span className="text-[13px] normal-case tracking-normal">Série, missão e episódio são numerados na tela da sessão.</span>
-                </label>
+                <div className="lb">Primeira missão
+                  <input className="f" aria-label="Primeira missão" value={d.firstMission} onChange={(e) => set({ firstMission: e.target.value })} placeholder="Nome da missão de abertura" maxLength={80} />
+                  <p className="hint">Você pode criar mais missões e episódios depois, na tela da sessão.</p>
+                </div>
               </>
             )}
             {step === 3 && (
               <>
-                <h2 className="h2 !mb-0">3 · Regras da mesa</h2>
-                <div className="flex flex-col">
+                <h2 style={H2}>3 · Regras da mesa</h2>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))", gap: "4px 24px" }}>
                   {RULES.map(([k, label, sub]) => (
-                    <label key={k} className="flex cursor-pointer items-center gap-3 border-b border-line py-3">
-                      <span className="flex-1"><span className="block text-title">{label}</span><span className="text-[13px] text-muted">{sub}</span></span>
-                      <input type="checkbox" checked={d.rules[k]} disabled={k === "autoRoll"} onChange={(e) => set({ rules: { ...d.rules, [k]: e.target.checked } })} />
-                    </label>
+                    <label key={k} className="chk"><input type="checkbox" checked={d.rules[k]} onChange={(e) => set({ rules: { ...d.rules, [k]: e.target.checked } })} /><span>{label}<span className="hint" style={{ display: "block" }}>{sub}</span></span></label>
                   ))}
-                  <div className="flex items-center gap-3 border-b border-line py-3 text-off"><span className="flex-1"><span className="block">Chat de voz na mesa</span><span className="text-[13px]">Fora do MVP — por enquanto use o chat de texto</span></span><span className="text-xs">em breve</span></div>
                 </div>
-                <label className="lb">Regras opcionais do livro<textarea className="f !min-h-20" value={d.optional} onChange={(e) => set({ optional: e.target.value })} placeholder="Liste as regras opcionais que valem nesta mesa" /></label>
                 <div className="lb">Elementos em destaque
-                  <span className="text-[13px] normal-case tracking-normal">Opcional. Ajuda os jogadores a montarem fichas que façam sentido na campanha.</span>
-                  <div className="flex flex-wrap gap-2 normal-case tracking-normal">
-                    {ELEMENTS.map((e) => { const on = d.els.includes(e), c = EL_COLOR[e].c; return <button key={e} aria-pressed={on} onClick={() => toggle("els", e)} className="flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-sm" style={on ? { background: c + "26", color: "#FFFAEB", border: "1px solid " + c, boxShadow: `0 0 12px ${c}40` } : { background: "#0D0D0B", color: "#F5F0E1", border: "1px solid #3A3830" }}><ElementIcon el={e} style={{ color: c }} />{e}</button>; })}
+                  <p className="hint">Opcional. Ajuda os jogadores a montarem fichas que façam sentido na campanha.</p>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                    {ELEMENTS.map((e) => { const on = d.els.includes(e), c = EL_COLOR[e].c; return <button type="button" key={e} aria-pressed={on} onClick={() => toggle("els", e)} style={{ ...chip, display: "flex", alignItems: "center", gap: 6, ...(on ? { background: c + "26", color: "#FFFAEB", border: "1px solid " + c, boxShadow: `0 0 12px ${c}40` } : { background: "#0D0D0B", color: "#F5F0E1", border: "1px solid #3A3830" }) }}><ElementIcon el={e} style={{ color: c }} />{e}</button>; })}
                   </div>
                 </div>
               </>
             )}
             {step === 4 && (
               <>
-                <h2 className="h2 !mb-0">4 · Jogadores e agenda</h2>
-                <div className="rounded-xl border border-dashed border-accent p-4 text-sm text-muted">
-                  <p className="m-0 font-semibold text-title">Convite</p>
-                  <p className="m-0 mt-1">O link e o código da mesa são gerados quando você cria a campanha e ficam no topo da tela do mestre, com o botão “Convidar jogadores”.</p>
+                <h2 style={H2}>4 · Jogadores e agenda</h2>
+                <div className="lb">Convite
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+                    <span className="f" style={{ flex: "1 1 280px", display: "flex", alignItems: "center", textTransform: "none", letterSpacing: 0, color: "#C9C3B0", overflow: "hidden", whiteSpace: "nowrap" }}>{link}</span>
+                    <button type="button" onClick={copy} style={outline}>Copiar link</button>
+                    <span className="f" style={{ width: "auto", display: "flex", alignItems: "center", gap: 8, textTransform: "none", letterSpacing: 0 }}>Código <b style={{ color: "#E9C25A", letterSpacing: 2 }}>{code || "…"}</b></span>
+                  </div>
                 </div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <label className="lb">Primeira sessão<input type="date" className="f" value={d.firstDate} onChange={(e) => set({ firstDate: e.target.value })} /></label>
-                  <label className="lb">Horário<input type="time" className="f" value={d.firstTime} onChange={(e) => set({ firstTime: e.target.value })} /></label>
-                  <label className="lb">Frequência<select className="f" value={d.freq} onChange={(e) => set({ freq: e.target.value })}>{["Semanal", "Quinzenal", "Mensal", "Sem data fixa"].map((n) => <option key={n}>{n}</option>)}</select></label>
+                <div className="lb" style={{ position: "relative" }}>Convidar por nome de usuário
+                  <input className="f" aria-label="Convidar por nome de usuário" value={q} onChange={(e) => { setQ(e.target.value); setError(""); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); tryInvite(); } }} placeholder="Buscar jogadores…" autoComplete="off" />
+                  {found.filter((f) => !invited.includes(f)).length > 0 && (
+                    <div role="listbox" aria-label="Jogadores encontrados" style={{ position: "absolute", zIndex: 30, left: 0, right: 0, top: "calc(100% + 6px)", padding: 4, borderRadius: 10, background: "#1A1A16", border: "1px solid #3A3830", boxShadow: "0 8px 24px rgba(0,0,0,.45), " + SHADOW, display: "grid", gap: 1, textTransform: "none", letterSpacing: 0 }}>
+                      {found.filter((f) => !invited.includes(f)).map((f) => <button type="button" role="option" aria-selected={false} key={f} onClick={() => invite(f)} className="rollbtn" style={{ height: 40, padding: "0 12px", borderRadius: 6, border: "1px solid transparent", background: "transparent", color: "#F5F0E1", font: '15px "Girassol", serif', textAlign: "left", cursor: "pointer" }}>{f}</button>)}
+                    </div>
+                  )}
+                </div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                  {invited.length === 0 && <p className="hint">Ninguém convidado ainda. Você também pode mandar o link ou o código.</p>}
+                  {invited.map((n) => (
+                    <span key={n} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 8px 6px 6px", borderRadius: 99, background: "#0D0D0B", border: "1px solid #3A3830", fontSize: 14 }}>
+                      <span style={{ width: 28, height: 28, borderRadius: "50%", background: "repeating-linear-gradient(135deg, #262520 0 6px, #1A1A16 6px 12px)" }} />{n}<span style={{ color: "#C9C3B0", fontSize: 12 }}>pendente</span>
+                      <button type="button" aria-label={"Remover " + n} onClick={() => setInvited(invited.filter((x) => x !== n))} style={{ width: 24, height: 24, borderRadius: "50%", border: 0, background: "transparent", color: "#C9C3B0", cursor: "pointer", fontSize: 16, lineHeight: 1 }}>×</button>
+                    </span>
+                  ))}
+                </div>
+                <div style={g3}>
+                  <div className="lb"><span>Primeira sessão</span><DatePicker label="Primeira sessão" value={d.firstDate} onChange={(v) => set({ firstDate: v })} /></div>
+                  <div className="lb"><span>Horário</span><TimePicker label="Horário" value={d.firstTime || "20:00"} onChange={(v) => set({ firstTime: v })} /></div>
+                  <div className="lb"><span>Frequência</span><GlideSelect label="Frequência" options={["Semanal", "Quinzenal", "Mensal", "Sem data fixa"]} value={d.freq} onChange={(v) => set({ freq: v })} /></div>
                 </div>
                 <div className="lb">Visibilidade
-                  <div className="grid gap-2.5 normal-case tracking-normal" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }} role="radiogroup">
-                    {VIS.map(([id, label, desc]) => <button key={id} role="radio" aria-checked={d.vis === id} onClick={() => set({ vis: id })} className={opt(d.vis === id)}><span className="text-base font-semibold text-title">{label}</span><span className="text-[13px] text-muted">{desc}</span></button>)}
+                  <div role="radiogroup" aria-label="Visibilidade" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 12 }}>
+                    {VIS.map(([id, label, desc]) => <button type="button" key={id} role="radio" aria-checked={d.vis === id} onClick={() => set({ vis: id })} style={opt(d.vis === id)}><span style={{ fontSize: 16, color: "#FFFAEB" }}>{label}</span><span style={{ fontSize: 13, color: "#C9C3B0", textTransform: "none", letterSpacing: 0 }}>{desc}</span></button>)}
                   </div>
                 </div>
               </>
             )}
-            {error && <p role="alert" className="m-0 text-err">{error}</p>}
-            <div className="flex items-center justify-between gap-3 border-t border-line pt-4">
-              <button onClick={() => setStep(step - 1)} className="btn btn-ghost" style={{ visibility: step === 1 ? "hidden" : "visible" }}>Voltar</button>
-              <span className="text-sm text-muted">Etapa {step} de 4</span>
-              {step < 4 ? <button onClick={() => setStep(step + 1)} className="btn btn-gold">Próximo</button> : <button onClick={create} disabled={busy} className="btn btn-gold">{busy ? "Criando…" : "Criar campanha e abrir mesa"}</button>}
+            {error && <p role="alert" style={{ margin: 0, color: "#E06A4E" }}>{error}</p>}
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", paddingTop: 16, borderTop: "1px solid #3A3830" }}>
+              <button type="button" onClick={() => setStep(Math.max(1, step - 1))} style={{ minHeight: 44, padding: "0 18px", borderRadius: 10, border: "1px solid #3A3830", background: "transparent", color: "#F5F0E1", font: '500 15px "Girassol", serif', cursor: "pointer", visibility: step === 1 ? "hidden" : "visible" }}>Voltar</button>
+              <span style={{ flex: 1, textAlign: "center", fontSize: 13, color: "#C9C3B0" }}>Etapa {step} de 4</span>
+              {step < 4 ? <button type="button" onClick={() => setStep(step + 1)} style={gold}>Próximo</button> : <button type="button" onClick={create} disabled={busy} style={{ ...gold, opacity: busy ? 0.6 : 1 }}>{busy ? "Criando…" : "Criar campanha e abrir mesa"}</button>}
             </div>
           </section>
 
-          <aside className="flex flex-[1_1_260px] flex-col gap-4 lg:max-w-[300px]">
-            <div className="overflow-hidden rounded-2xl border border-line bg-card shadow-gold">
-              <div className="ph flex h-36 items-start justify-end p-3" style={d.cover ? { background: `url(/api/files/${d.cover}) center/cover` } : undefined}><span className="rounded-full bg-gold px-2.5 py-1 text-xs font-semibold text-bg">Mestre</span></div>
-              <div className="flex flex-col gap-1.5 p-4">
-                <span className="text-xs text-muted">Prévia em “Meus Jogos”</span>
-                <span className="text-lg font-bold text-title">{name || "Nome da campanha"}</span>
-                <span className="text-sm text-muted">{fmt} · Ordem Paranormal · {d.vis === "publica" ? "Pública" : "Privada"}</span>
-                <span className="text-sm text-muted">Mestre: {username}</span>
+          <aside style={{ flex: "1 1 320px", display: "flex", flexDirection: "column", gap: 20, minWidth: 0 }}>
+            <div className="card" style={{ padding: 0, overflow: "hidden" }}>
+              <div style={{ height: 150, ...coverBg, display: "flex", alignItems: "flex-start", justifyContent: "flex-end", padding: 12, boxSizing: "border-box" }}>
+                <span style={{ fontSize: 12, fontWeight: 600, padding: "4px 10px", borderRadius: 99, background: "#D9A714", color: "#0D0D0B" }}>Mestre</span>
+              </div>
+              <div style={{ padding: 18, display: "flex", flexDirection: "column", gap: 6 }}>
+                <span style={{ fontSize: 12, color: "#C9C3B0", textTransform: "uppercase", letterSpacing: "0.06em" }}>Prévia em &quot;Meus Jogos&quot;</span>
+                <span style={{ fontSize: 19, fontWeight: 700, color: "#FFFAEB", overflowWrap: "anywhere" }}>{name || "Nome da campanha"}</span>
+                <span style={{ fontSize: 14, color: "#C9C3B0" }}>{fmt} · Ordem Paranormal · {d.vis === "publica" ? "Pública" : "Privada"}</span>
+                <span className="sr-only">Mestre: {username}</span>
               </div>
             </div>
-            <div className="card !p-4">
-              <p className="mb-2.5 mt-0 text-sm font-semibold text-title">Antes de abrir a mesa</p>
-              {([["Nome da campanha", !!name.trim()], ["Formato escolhido", true], ["Data da primeira sessão", !!d.firstDate]] as const).map(([label, ok]) => <p key={label} className="m-0 flex items-center gap-2.5 py-1 text-sm">{dot(ok)}{label}</p>)}
+            <div className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 10 }}>
+              <span style={{ ...H2, fontSize: 17 }}>Antes de abrir a mesa</span>
+              {([["Nome da campanha", !!name.trim()], ["Formato escolhido", true], ["Pelo menos 1 jogador convidado", invited.length > 0], ["Data da primeira sessão", !!d.firstDate]] as const).map(([label, ok]) => (
+                <span key={label} style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14, color: "#F5F0E1" }}><span style={dot(ok)} />{label}<span className="sr-only">{ok ? " (feito)" : " (pendente)"}</span></span>
+              ))}
             </div>
           </aside>
         </div>

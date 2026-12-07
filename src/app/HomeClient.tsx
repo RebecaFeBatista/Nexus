@@ -8,10 +8,10 @@ type Game = { id: number; name: string; role: string; players: number; format: s
 type SheetCard = { id: number; name: string; classe: string; nex: number; portrait: number | null; camp: string | null; pv: number; pe: number; san: number; max: { pv: number; pe: number; san: number } };
 const FMT: Record<string, string> = { serie: "Série", missao: "Missão", avulso: "Episódio avulso" };
 
-export function HomeClient({ games, sheets, initialTab }: { games: Game[]; sheets: SheetCard[]; initialTab: "games" | "sheets" }) {
+export function HomeClient({ games, sheets, initialTab, joinOpen = false }: { games: Game[]; sheets: SheetCard[]; initialTab: "games" | "sheets"; joinOpen?: boolean }) {
   const router = useRouter();
   const [tab, setTab] = useState(initialTab);
-  const [joining, setJoining] = useState(false);
+  const [joining, setJoining] = useState(joinOpen);
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);

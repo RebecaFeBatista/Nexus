@@ -1,116 +1,152 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import type { TableState, Token } from "@/lib/mesa";
+import type { Crop, TableState, Token } from "@/lib/mesa";
 import { EL_COLOR } from "@/lib/rules";
-import { ElementBadge, ElementIcon } from "@/components/ElementIcon";
+import { ElementIcon } from "@/components/ElementIcon";
+import { clamp, FONT, initials } from "./ui";
 
-const SIZES = { s: 3, m: 4.5, l: 6.5, xl: 9 }; // % da largura do mapa
-const RING = { buff: "#7FB069", debuff: "#E06A4E" };
-const initials = (n: string) => n.split(/\s+/).map((w) => w[0] || "").join("").slice(0, 2).toUpperCase();
-const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+const SIZES = { s: 3, m: 4.5, l: 6.5, xl: 9 }; // largura do token em % da largura do mapa
+const RINGC = { buff: "#7FB069", debuff: "#E06A4E" };
+const ZB: React.CSSProperties = { width: 34, height: 34, borderRadius: 8, border: "1px solid #3A3830", background: "#0D0D0B", color: "#F5F0E1", cursor: "pointer", font: `600 16px ${FONT}` };
+const NOCROP: Crop = { l: 0, t: 0, r: 0, b: 0 };
 
 type Props = {
   state: TableState; isMaster: boolean; meId: number; selected: string | null; turnToken: string | null;
   onSelect: (id: string | null) => void; onMove: (id: string, x: number, y: number) => void; onRemove: (id: string) => void;
-  children?: React.ReactNode;
+  onCrop?: (c: Crop | null) => void; onBackground?: () => void;
+  border: string; glow?: string; children?: React.ReactNode;
 };
 
-/** Mapa da cena com tokens arrastáveis, zoom e pan. As posições são % do mapa, iguais para todo mundo. */
-export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect, onMove, onRemove, children }: Props) {
+/** Mapa da cena: tokens arrastáveis, zoom, pan e (para o mestre) recorte. Posições em % do mapa, iguais para todos. */
+export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect, onMove, onRemove, onCrop, onBackground, border, glow, children }: Props) {
+  const layer = useRef<HTMLDivElement>(null);
   const view = useRef<HTMLDivElement>(null);
-  const scene = useRef<HTMLDivElement>(null);
-  const [box, setBox] = useState({ w: 800, h: 450 });
   const [ratio, setRatio] = useState(16 / 9);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [panning, setPanning] = useState(false);
   const [drag, setDrag] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [cropping, setCropping] = useState(false);
+  const [cropDraft, setCropDraft] = useState<Crop | null>(null);
   const dragRef = useRef<{ id: string; moved: boolean; last: number } | null>(null);
   const panRef = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
+  const cropRef = useRef<keyof Crop | null>(null);
   const map = state.scene.map;
+  const saved = (map && state.scene.crops[map]) || NOCROP;
+  const CR = cropDraft || saved;
+  const cropped = !!(saved.l || saved.t || saved.r || saved.b);
 
-  useEffect(() => {
-    const el = view.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setBox({ w: el.clientWidth, h: el.clientHeight }));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
   useEffect(() => {
     if (!map) { setRatio(16 / 9); return; }
     const img = new Image();
     img.onload = () => img.naturalHeight && setRatio(img.naturalWidth / img.naturalHeight);
     img.src = map;
   }, [map]);
+  useEffect(() => { setCropDraft(null); }, [map, saved.l, saved.t, saved.r, saved.b]);
+  // roda do mouse = zoom (listener não passivo para poder impedir a rolagem da página)
+  useEffect(() => {
+    const el = view.current;
+    if (!el) return;
+    const wheel = (e: WheelEvent) => { e.preventDefault(); setZoom((z) => clamp(Math.round(z * (e.deltaY < 0 ? 1.1 : 1 / 1.1) * 100) / 100, 0.5, 2.5)); };
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => el.removeEventListener("wheel", wheel);
+  }, []);
 
-  // a cena ocupa o maior retângulo com a proporção do mapa que cabe na área
-  const w = Math.min(box.w, box.h * ratio), h = w / ratio;
-  const canMove = (t: Token) => isMaster || (t.kind === "pc" && t.userId === meId);
+  const canMove = (t: Token) => !cropping && (isMaster || (t.kind === "pc" && t.userId === meId));
   const pos = (e: React.PointerEvent) => {
-    const r = scene.current!.getBoundingClientRect();
+    const r = layer.current!.getBoundingClientRect();
     return { x: clamp(((e.clientX - r.left) / r.width) * 100, 2, 98), y: clamp(((e.clientY - r.top) / r.height) * 100, 2, 98) };
   };
-  const setZ = (v: number) => setZoom(Math.round(clamp(v, 0.5, 3) * 20) / 20);
-
   const tokenKey = (e: React.KeyboardEvent, t: Token) => {
-    const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    const d = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, number[]>)[e.key];
     if (d && canMove(t)) { e.preventDefault(); onMove(t.id, clamp(t.x + d[0] * (e.shiftKey ? 5 : 1), 2, 98), clamp(t.y + d[1] * (e.shiftKey ? 5 : 1), 2, 98)); }
     if ((e.key === "Delete" || e.key === "Backspace") && isMaster) { e.preventDefault(); onRemove(t.id); }
   };
-  const presence = state.scene.presence;
-  const pc = presence ? EL_COLOR[presence]?.c : null;
+  const cropMove = (e: React.PointerEvent) => {
+    const side = cropRef.current;
+    if (!side) return;
+    const r = layer.current!.getBoundingClientRect();
+    const px = ((e.clientX - r.left) / r.width) * 100, py = ((e.clientY - r.top) / r.height) * 100;
+    const c = { ...CR };
+    if (side === "l") c.l = clamp(px, 0, 90 - c.r); if (side === "r") c.r = clamp(100 - px, 0, 90 - c.l);
+    if (side === "t") c.t = clamp(py, 0, 90 - c.b); if (side === "b") c.b = clamp(100 - py, 0, 90 - c.t);
+    setCropDraft({ l: Math.round(c.l * 10) / 10, t: Math.round(c.t * 10) / 10, r: Math.round(c.r * 10) / 10, b: Math.round(c.b * 10) / 10 });
+  };
+  const handle = (side: keyof Crop) => {
+    const horiz = side === "l" || side === "r";
+    const p: React.CSSProperties = side === "l" ? { left: CR.l + "%", top: (CR.t + (100 - CR.b)) / 2 + "%" } : side === "r" ? { left: 100 - CR.r + "%", top: (CR.t + (100 - CR.b)) / 2 + "%" } : side === "t" ? { top: CR.t + "%", left: (CR.l + (100 - CR.r)) / 2 + "%" } : { top: 100 - CR.b + "%", left: (CR.l + (100 - CR.r)) / 2 + "%" };
+    return (
+      <button key={side} type="button" aria-label={"Borda " + ({ l: "esquerda", r: "direita", t: "superior", b: "inferior" }[side]) + " do recorte"}
+        onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); cropRef.current = side; }} onPointerMove={cropMove}
+        onPointerUp={() => { cropRef.current = null; if (cropDraft) onCrop?.(cropDraft); }} onPointerCancel={() => { cropRef.current = null; }}
+        onKeyDown={(e) => { const d = horiz ? (e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0) : e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0; if (!d) return; e.preventDefault(); const c = { ...CR }; const sign = side === "l" || side === "t" ? d : -d; c[side] = clamp(c[side] + sign, 0, 90 - c[side === "l" ? "r" : side === "r" ? "l" : side === "t" ? "b" : "t"]); setCropDraft(c); onCrop?.(c); }}
+        style={{ position: "absolute", zIndex: 13, ...p, transform: "translate(-50%, -50%)", width: horiz ? 14 : 44, height: horiz ? 44 : 14, borderRadius: 7, border: "2px solid #0D0D0B", background: "#D9A714", cursor: horiz ? "ew-resize" : "ns-resize", touchAction: "none", padding: 0 }} />
+    );
+  };
 
   return (
-    <div ref={view} onWheel={(e) => setZ(zoom + (e.deltaY < 0 ? 0.1 : -0.1))} className="relative min-h-[360px] flex-1 select-none overflow-hidden rounded-2xl bg-black" style={{ border: "1px solid " + (pc || "#3A3830"), boxShadow: pc ? `inset 0 0 40px ${pc}33` : undefined, touchAction: "none" }}>
-      <div
-        className="absolute inset-0 flex items-center justify-center"
-        style={{ cursor: panRef.current ? "grabbing" : "grab" }}
-        onPointerDown={(e) => { if (e.target !== e.currentTarget && !(e.target as HTMLElement).dataset.bg) return; onSelect(null); e.currentTarget.setPointerCapture(e.pointerId); panRef.current = { x: pan.x, y: pan.y, px: e.clientX, py: e.clientY }; }}
+    <div ref={view} style={{ flex: 1, minHeight: 340, position: "relative", overflow: "hidden", borderRadius: 16, border, boxShadow: glow, background: "#050505", containerType: "size", userSelect: "none", touchAction: "none" }}
+      onPointerDown={(e) => { if (e.target === e.currentTarget) { onSelect(null); onBackground?.(); } }}>
+      <div ref={layer} data-scene=""
+        onPointerDown={(e) => { if (e.target !== e.currentTarget && !(e.target as HTMLElement).dataset.bg) return; onSelect(null); onBackground?.(); e.currentTarget.setPointerCapture(e.pointerId); panRef.current = { x: pan.x, y: pan.y, px: e.clientX, py: e.clientY }; setPanning(true); }}
         onPointerMove={(e) => { const p = panRef.current; if (p) setPan({ x: p.x + e.clientX - p.px, y: p.y + e.clientY - p.py }); }}
-        onPointerUp={() => { panRef.current = null; }}
-        onPointerCancel={() => { panRef.current = null; }}
-      >
-        <div ref={scene} data-bg="1" className="relative flex-none" style={{ width: w, height: h, transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`, background: map ? `#000 url(${map}) center/100% 100% no-repeat` : "repeating-linear-gradient(135deg,#1A1A16 0 12px,#14140F 12px 24px)" }}>
-          {state.tokens.map((t) => {
-            const p = drag?.id === t.id ? drag : t;
-            const size = (SIZES[t.size] / 100) * w;
-            const mine = t.kind === "pc" && t.userId === meId;
-            const c = t.kind === "npc" ? EL_COLOR[t.el || "Realidade"].c : mine ? "#D9A714" : "#E9C25A";
-            const sel = selected === t.id, turn = turnToken === t.id;
-            return (
-              <button
-                key={t.id} type="button" aria-label={t.name + (canMove(t) ? " (arraste para mover)" : "")}
-                onKeyDown={(e) => tokenKey(e, t)}
-                onPointerDown={(e) => { e.stopPropagation(); onSelect(t.id); if (!canMove(t)) return; e.currentTarget.setPointerCapture(e.pointerId); dragRef.current = { id: t.id, moved: false, last: 0 }; }}
-                onPointerMove={(e) => {
-                  const d = dragRef.current; if (!d || d.id !== t.id) return;
-                  const q = pos(e); d.moved = true; setDrag({ id: t.id, ...q });
-                  const now = Date.now(); if (now - d.last > 90) { d.last = now; onMove(t.id, q.x, q.y); }
-                }}
-                onPointerUp={(e) => { const d = dragRef.current; dragRef.current = null; if (d?.moved) { const q = pos(e); onMove(t.id, q.x, q.y); } setTimeout(() => setDrag(null), 250); }}
-                onPointerCancel={() => { dragRef.current = null; setDrag(null); }}
-                className="absolute border-0 bg-transparent p-0"
-                style={{ left: p.x + "%", top: p.y + "%", width: size, height: size, transform: "translate(-50%, -50%)", cursor: canMove(t) ? "grab" : "pointer", zIndex: sel ? 12 : mine ? 11 : 10, transition: drag?.id === t.id ? "none" : "left .12s linear, top .12s linear", touchAction: "none" }}
-              >
-                <span className="flex h-full w-full items-center justify-center overflow-hidden font-bold text-title" style={{ borderRadius: t.shape === "square" ? "18%" : "50%", border: `${Math.max(2, size * 0.06)}px solid ${c}`, background: t.img ? `#1A1A16 url(${t.img}) center 20%/cover no-repeat` : "#1A1A16", fontSize: size * 0.34, boxShadow: [sel ? "0 0 0 3px #FFFAEB" : "", turn ? "0 0 0 3px #D9A714, 0 0 18px #D9A714" : "", ...t.rings.map((r, i) => `0 0 0 ${(sel || turn ? 5 : 2) + i * 3}px ${RING[r.t]}`), "0 4px 10px rgba(0,0,0,.6)"].filter(Boolean).join(", ") }}>
-                  {!t.img && (t.kind === "npc" && t.el ? <ElementIcon el={t.el} size={size * 0.5} style={{ color: c }} /> : initials(t.name))}
-                </span>
-                {mine && <span className="absolute left-1/2 top-[-22px] -translate-x-1/2 whitespace-nowrap rounded-md bg-gold px-2 py-0.5 text-[10px] font-bold tracking-wider text-bg">VOCÊ ▾</span>}
-                <span className="pointer-events-none absolute left-1/2 top-full mt-1 -translate-x-1/2 whitespace-nowrap rounded-md bg-black/75 px-1.5 py-0.5 text-[11px] text-title">{t.name}{isMaster && t.kind === "npc" && t.pvMax ? ` · ${t.pv}/${t.pvMax}` : ""}</span>
-              </button>
-            );
-          })}
-        </div>
+        onPointerUp={() => { panRef.current = null; setPanning(false); }} onPointerCancel={() => { panRef.current = null; setPanning(false); }}
+        style={{ position: "absolute", left: "50%", top: "50%", containerType: "inline-size", aspectRatio: String(ratio), width: `calc(min(100cqw, 100cqh * ${ratio}) * ${zoom})`, transform: `translate(calc(-50% + ${pan.x}px), calc(-50% + ${pan.y}px))`, touchAction: "none", cursor: panning ? "grabbing" : "grab", transition: panning || drag || cropDraft ? undefined : "width 160ms ease" }}>
+        <div data-bg="1" aria-hidden="true" style={{ position: "absolute", inset: 0, pointerEvents: "none", background: map ? `url(${map}) center/100% 100% no-repeat` : "repeating-linear-gradient(135deg, #1A1A16 0 12px, #14140F 12px 24px)", clipPath: cropping ? undefined : `inset(${CR.t}% ${CR.r}% ${CR.b}% ${CR.l}%)`, display: "flex", alignItems: "center", justifyContent: "center", color: "#C9C3B0", fontSize: 14 }}>{map ? "" : "Cena ativa · sem mapa"}</div>
+        {state.tokens.map((t) => {
+          const p = drag?.id === t.id ? drag : t;
+          const sel = selected === t.id, mine = t.kind === "pc" && t.userId === meId, mov = canMove(t), turn = turnToken === t.id;
+          const free = t.shape === "free" && !!t.img;
+          const col = t.kind === "npc" ? EL_COLOR[t.el || ""]?.c || "#C9C3B0" : mine ? "#F5F0E1" : "#D9A714";
+          const u = SIZES[t.size] || 4.5;
+          let disc: React.CSSProperties;
+          if (free) {
+            const f = t.rings.map((r) => `drop-shadow(0 0 2px ${RINGC[r.t]}) drop-shadow(0 0 5px ${RINGC[r.t]})`);
+            if (turn) f.push("drop-shadow(0 0 6px #D9A714)");
+            f.push("drop-shadow(0 6px 6px rgba(0,0,0,.6))");
+            disc = { width: u + "cqw", height: u * 2 + "cqw", filter: f.join(" "), background: `url(${t.img}) center bottom/contain no-repeat`, ...(sel ? { outline: "2px dashed #E9C25A", outlineOffset: 4, borderRadius: 8 } : {}) };
+          } else {
+            const sh: string[] = [];
+            t.rings.forEach((r, i) => { sh.push(`0 0 0 ${2 + i * 6}px #0D0D0B`, `0 0 0 ${5 + i * 6}px ${RINGC[r.t]}`); });
+            if (turn) sh.push(`0 0 14px ${4 + t.rings.length * 6}px rgba(217,167,20,.75)`);
+            sh.push("0 6px 14px rgba(0,0,0,.55)");
+            disc = { width: u + "cqw", height: u + "cqw", boxSizing: "border-box", borderRadius: t.shape === "square" ? "18%" : "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: `max(11px, ${(u * 0.32).toFixed(2)}cqw)`, fontWeight: 700, color: t.kind === "npc" ? col : "#0D0D0B",
+              background: t.img ? `#1A1A16 url(${t.img}) center ${t.cut ? "8%" : "20%"}/cover no-repeat` : t.kind === "npc" ? `radial-gradient(circle, ${col}33, transparent 70%) #1A1A16` : col,
+              border: "2px solid " + col, boxShadow: sh.join(","), ...(sel ? { outline: "2px dashed #E9C25A", outlineOffset: 6 + t.rings.length * 6 } : {}) };
+          }
+          return (
+            <button key={t.id} type="button" aria-label={t.name + (mov ? " — arraste para mover" : "")} aria-pressed={sel} onKeyDown={(e) => tokenKey(e, t)}
+              onPointerDown={(e) => { e.stopPropagation(); onSelect(t.id); if (!mov) return; e.currentTarget.setPointerCapture(e.pointerId); dragRef.current = { id: t.id, moved: false, last: 0 }; }}
+              onPointerMove={(e) => {
+                const d = dragRef.current; if (!d || d.id !== t.id) return;
+                const q = pos(e); d.moved = true; setDrag({ id: t.id, ...q });
+                const now = Date.now(); if (now - d.last > 90) { d.last = now; onMove(t.id, q.x, q.y); }
+              }}
+              onPointerUp={(e) => { const d = dragRef.current; dragRef.current = null; if (d?.moved) { const q = pos(e); onMove(t.id, q.x, q.y); } setTimeout(() => setDrag((c) => (c?.id === t.id ? null : c)), 250); }}
+              onPointerCancel={() => { dragRef.current = null; setDrag(null); }}
+              style={{ position: "absolute", left: p.x + "%", top: p.y + "%", transform: "translate(-50%, -50%)", display: "flex", flexDirection: "column", alignItems: "center", gap: 4, padding: 0, border: 0, background: "none", touchAction: "none", userSelect: "none", fontFamily: FONT, zIndex: sel ? 8 : mine ? 5 : 4, cursor: mov ? (drag?.id === t.id ? "grabbing" : "grab") : "pointer", transition: drag?.id === t.id ? "none" : "left .12s linear, top .12s linear" }}>
+              <span className={mine ? "me-pulse" : undefined} style={disc}>
+                {!t.img && (t.kind === "npc" && t.el && EL_COLOR[t.el] ? <ElementIcon el={t.el} size={0} style={{ width: "58%", height: "58%" }} /> : initials(t.name))}
+              </span>
+              {mine && <span aria-hidden="true" style={{ position: "absolute", top: -26, left: "50%", transform: "translateX(-50%)", padding: "2px 8px", borderRadius: 6, background: "#D9A714", color: "#0D0D0B", font: `700 11px ${FONT}`, letterSpacing: ".08em", whiteSpace: "nowrap", boxShadow: "0 4px 10px rgba(0,0,0,.5)" }}>VOCÊ ▾</span>}
+              <span style={{ fontSize: 12, lineHeight: 1.2, padding: "2px 8px", borderRadius: 99, whiteSpace: "nowrap", ...(mine ? { color: "#0D0D0B", background: "#D9A714", fontWeight: 700, border: "1px solid #D9A714" } : { color: "#F5F0E1", background: "rgba(13,13,11,.85)", border: "1px solid " + (sel ? "#E9C25A" : "#3A3830") }) }}>{mine ? "Você" : t.name}{isMaster && t.kind === "npc" && t.pvMax ? ` · ${t.pv}/${t.pvMax}` : ""}</span>
+              {t.rings.length > 0 && <span style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 3, maxWidth: 140 }}>{t.rings.map((r, i) => <span key={i} style={{ fontSize: 10, padding: "1px 6px", borderRadius: 99, color: "#0D0D0B", background: RINGC[r.t] }}>{r.l}</span>)}</span>}
+            </button>
+          );
+        })}
+        {cropping && <><div style={{ position: "absolute", zIndex: 12, pointerEvents: "none", top: CR.t + "%", right: CR.r + "%", bottom: CR.b + "%", left: CR.l + "%", border: "2px dashed #E9C25A", boxShadow: "0 0 0 9999px rgba(0,0,0,.6)" }} />{(["t", "r", "b", "l"] as const).map(handle)}</>}
       </div>
-      {presence && (
-        <span className="pointer-events-none absolute left-3.5 top-3.5 flex items-center gap-2 rounded-full bg-black/75 py-1.5 pl-1.5 pr-3 text-[13px]">
-          <ElementBadge el={presence} size={26} />Presença paranormal: {presence}
-        </span>
-      )}
-      <div className="absolute bottom-3 right-3 z-20 flex items-center gap-1 rounded-[10px] border border-line bg-card/95 p-1">
-        <button type="button" aria-label="Diminuir zoom" onClick={() => setZ(zoom - 0.25)} className="h-9 w-9 cursor-pointer rounded-lg border border-line bg-bg text-text">−</button>
-        <span className="min-w-12 text-center text-[13px]">{Math.round(zoom * 100)}%</span>
-        <button type="button" aria-label="Aumentar zoom" onClick={() => setZ(zoom + 0.25)} className="h-9 w-9 cursor-pointer rounded-lg border border-line bg-bg text-text">+</button>
-        <button type="button" onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }); }} className="h-9 cursor-pointer rounded-lg border border-line bg-bg px-2.5 text-[13px] text-text">Ajustar</button>
+      <div style={{ position: "absolute", right: 12, bottom: 12, zIndex: 16, display: "flex", alignItems: "center", gap: 4, padding: 4, borderRadius: 10, background: "rgba(26,26,22,0.92)", border: "1px solid #3A3830", fontFamily: FONT }}>
+        <button type="button" aria-label="Diminuir zoom" onClick={() => setZoom((z) => clamp(z - 0.25, 0.5, 2.5))} style={ZB}>−</button>
+        <span aria-live="polite" style={{ minWidth: 48, textAlign: "center", fontSize: 13 }}>{Math.round(zoom * 100)}%</span>
+        <button type="button" aria-label="Aumentar zoom" onClick={() => setZoom((z) => clamp(z + 0.25, 0.5, 2.5))} style={ZB}>+</button>
+        <button type="button" onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }); }} style={{ ...ZB, width: "auto", padding: "0 10px", fontSize: 13 }}>Ajustar</button>
+        {isMaster && onCrop && map && (
+          <>
+            <button type="button" aria-pressed={cropping} onClick={() => { setCropping(!cropping); onSelect(null); }} style={{ ...ZB, width: "auto", padding: "0 10px", fontSize: 13, ...(cropping ? { background: "#D9A714", color: "#0D0D0B", border: 0 } : {}) }}>{cropping ? "Concluir recorte" : "Recortar"}</button>
+            {(cropping || cropped) && <button type="button" onClick={() => { setCropDraft(null); onCrop(null); }} style={{ ...ZB, width: "auto", padding: "0 10px", fontSize: 13 }}>Redefinir</button>}
+          </>
+        )}
       </div>
       {children}
     </div>

@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { call, upload } from "@/lib/client";
 import { ElementIcon } from "@/components/ElementIcon";
 import { RollOverlay } from "@/components/RollOverlay";
+import { GlideSelect } from "@/components/GlideSelect";
+import { D20 } from "@/components/Icons";
 import {
   ALCANCE, ATTRS, ATTR_FULL, CATEGORIAS, CLASSES, compute, EL_COLOR, ELEMENTS, EXECUCAO, NEX_OPTS, ORIGENS, PATENTES, RITUAL_COST,
   rollDice, signed, type Attr, type Classe, type RollResult, type Sheet,
@@ -82,8 +84,8 @@ export function FichaClient({ id, initial, back }: { id: number; initial: Sheet;
           {back.startsWith("/mesa") ? "Voltar para a mesa" : "Minhas Fichas"}
         </Link>
         <span className="flex-1" />
-        <span className="flex items-center gap-2 text-sm" style={{ color: c.avisos.length ? "#D9A714" : "#7FB069" }} title={c.avisos.join("\n")}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={c.avisos.length ? "M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" : "M20 6L9 17l-5-5"} /></svg>
+        <span className="flex items-center gap-2 text-sm" style={{ color: c.avisos.length ? "#D9A714" : "#C9C3B0" }} title={c.avisos.join("\n")}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={c.avisos.length ? "currentColor" : "#E9C25A"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={c.avisos.length ? "M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" : "M20 6L9 17l-5-5"} /></svg>
           {c.avisos.length ? c.avisos.length + (c.avisos.length === 1 ? " aviso das regras" : " avisos das regras") : "Regras do sistema validadas"}
         </span>
         <span className="text-sm text-muted" aria-live="polite">{statusText}</span>
@@ -100,16 +102,10 @@ export function FichaClient({ id, initial, back }: { id: number; initial: Sheet;
           <div className="grid flex-[1_1_760px] grid-cols-2 gap-3 md:grid-cols-6">
             <label className="lb col-span-2 md:col-span-3">Personagem<input className="f" placeholder="Nome do agente" value={s.name} onChange={(e) => up({ name: e.target.value })} maxLength={60} /></label>
             <label className="lb col-span-2 md:col-span-3">Jogador<input className="f" value={s.player} onChange={(e) => up({ player: e.target.value })} maxLength={40} /></label>
-            <label className="lb col-span-2">Origem
-              <select className="f" value={s.origem} onChange={(e) => up({ origem: e.target.value })}><option value="">Escolha uma origem</option>{Object.keys(ORIGENS).map((o) => <option key={o}>{o}</option>)}</select>
-            </label>
-            <label className="lb col-span-2">Classe
-              <select className="f" value={s.classe} onChange={(e) => setClasse(e.target.value as Classe | "")}><option value="">Escolha uma classe</option>{Object.keys(CLASSES).map((o) => <option key={o}>{o}</option>)}</select>
-            </label>
-            <label className="lb col-span-2">Trilha
-              <select className="f" value={s.trilha} disabled={!s.classe || s.nex < 10} onChange={(e) => up({ trilha: e.target.value })}><option value="">{s.nex < 10 ? "Disponível em NEX 10%" : "Escolha uma trilha"}</option>{c.trilhas.map((o) => <option key={o}>{o}</option>)}</select>
-            </label>
-            <label className="lb">NEX<select className="f" value={s.nex} onChange={(e) => up({ nex: Number(e.target.value) })}>{NEX_OPTS.map((n) => <option key={n} value={n}>{n}%</option>)}</select></label>
+            <div className="lb col-span-2"><span>Origem</span><GlideSelect label="Origem" placeholder="Escolha uma origem" options={Object.keys(ORIGENS)} value={s.origem} onChange={(v) => up({ origem: v })} /></div>
+            <div className="lb col-span-2"><span>Classe</span><GlideSelect label="Classe" placeholder="Escolha uma classe" options={Object.keys(CLASSES)} value={s.classe} onChange={(v) => setClasse(v as Classe | "")} /></div>
+            <div className="lb col-span-2"><span>Trilha</span><GlideSelect label="Trilha" disabled={!s.classe || s.nex < 10} placeholder={s.nex < 10 ? "Disponível em NEX 10%" : "Escolha uma trilha"} options={c.trilhas} value={s.trilha} onChange={(v) => up({ trilha: v })} /></div>
+            <div className="lb"><span>NEX</span><GlideSelect label="NEX" options={NEX_OPTS.map((n) => ({ value: String(n), label: n + "%" }))} value={String(s.nex)} onChange={(v) => up({ nex: Number(v) })} /></div>
             <div className="lb">PE / rodada<span className="f calc">{c.peRodada}</span></div>
             <label className="lb">Deslocamento<input className="f" value={s.desloc} onChange={(e) => up({ desloc: e.target.value })} maxLength={20} /></label>
             <div className="lb col-span-2 justify-end md:col-span-3">
@@ -208,23 +204,23 @@ export function FichaClient({ id, initial, back }: { id: number; initial: Sheet;
                   <h2 className="h2 !mb-0 flex-1">Perícias</h2>
                   <button onClick={() => confirm("Zerar o treino de todas as perícias?") && up({ treino: {}, outros: {} })} className="btn btn-ghost btn-sm no-print">Limpar perícias</button>
                 </div>
-                <div className="grid gap-2 border-b border-line px-2 pb-2 text-[11px] uppercase tracking-wider text-muted" style={{ gridTemplateColumns: "minmax(0,1fr) 56px 64px 56px 52px 44px" }}>
+                <div className="grid gap-2 border-b border-line px-2 pb-2 text-[11px] uppercase tracking-wider text-muted" style={{ gridTemplateColumns: "minmax(0,1fr) 56px 76px 64px 64px 44px" }}>
                   <span>Perícia</span><span>Dados</span><span>Treino</span><span>Outros</span><span>Bônus</span><span />
                 </div>
                 {c.skills.map((k) => {
                   const profI: number = k.name === "Profissão" ? 0 : k.name === "Profissão 2" ? 1 : -1;
                   return (
-                    <div key={k.name} className="grid items-center gap-2 border-b border-[#2A2925] px-2 py-1" style={{ gridTemplateColumns: "minmax(0,1fr) 56px 64px 56px 52px 44px", background: k.treino ? "rgba(217,167,20,.12)" : undefined }}>
+                    <div key={k.name} className="grid items-center gap-2 border-b border-[#2A2925] px-2 py-1" style={{ gridTemplateColumns: "minmax(0,1fr) 56px 76px 64px 64px 44px", background: k.treino ? "rgba(217,167,20,.12)" : undefined }}>
                       <span className="flex items-center gap-1 text-sm text-title">
                         {profI >= 0 ? <>Profissão <input aria-label="Qual profissão" placeholder="qual?" value={s.prof[profI]} onChange={(e) => up((cur) => { const p: string[] = [...cur.prof]; p[profI] = e.target.value; return { prof: [p[0], p[1]] }; })} className="min-w-0 flex-1 rounded border border-line bg-bg px-1.5 py-0.5 text-sm text-text" /></> : k.name}
                         <span className="font-bold text-accent">{k.mark}</span>
                       </span>
-                      <span className="rounded-md border border-line py-1 text-center text-xs font-semibold text-muted">{k.dice} {k.attr}</span>
+                      <span className="text-[13px] text-muted">{k.attr}</span>
                       <button aria-label={"Mudar treino de " + k.label} onClick={() => up((cur) => ({ treino: { ...cur.treino, [k.name]: [0, 5, 10, 15][([0, 5, 10, 15].indexOf(k.treino) + 1) % 4] } }))} className={"min-h-9 cursor-pointer rounded-md text-sm font-semibold " + (k.treino ? "border-0 bg-gold text-bg" : "border border-line bg-bg text-text")}>+{k.treino}</button>
                       <input aria-label={"Outros bônus de " + k.label} inputMode="numeric" value={s.outros[k.name] ?? 0} onChange={(e) => up((cur) => ({ outros: { ...cur.outros, [k.name]: num(e.target.value) } }))} className="min-h-9 w-full rounded-md border border-line bg-bg text-center text-sm text-text" />
                       <span className="text-center text-base font-bold text-title">{signed(k.bonus)}</span>
                       <button aria-label={"Rolar " + k.label} disabled={k.blocked} title={k.blocked ? "Somente treinada" : "Rolar " + k.expr} onClick={() => doRoll(k.label, k.expr)} className="no-print flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border-0 bg-gold text-bg">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M12 2l9 5v10l-9 5-9-5V7z" /><path d="M12 7l5 8H7z" /></svg>
+                        <D20 />
                       </button>
                     </div>
                   );
@@ -245,7 +241,7 @@ export function FichaClient({ id, initial, back }: { id: number; initial: Sheet;
                 {c.attacks.map((k, i) => (
                   <div key={i} className="grid items-center gap-2.5 border-b border-line px-2 py-2 text-sm" style={{ gridTemplateColumns: "2fr 1.1fr .6fr 1fr .9fr 1.4fr 96px 96px 40px" }}>
                     <input className={cell + " font-semibold !text-title"} placeholder="Nome da arma" value={k.nome} onChange={(e) => listSet("attacks", i, { nome: e.target.value })} />
-                    <select className={cell} value={k.pericia} onChange={(e) => listSet("attacks", i, { pericia: e.target.value as "Luta" | "Pontaria" })}><option>Luta</option><option>Pontaria</option></select>
+                    <GlideSelect label="Perícia do ataque" options={["Luta", "Pontaria"]} value={k.pericia} onChange={(v) => listSet("attacks", i, { pericia: v as "Luta" | "Pontaria" })} />
                     <input className={cell + " text-center"} inputMode="numeric" aria-label="Bônus extra" value={k.bonus} onChange={(e) => listSet("attacks", i, { bonus: num(e.target.value) })} />
                     <span className="font-semibold text-title">{k.expr}</span>
                     <input className={cell} aria-label="Dano" placeholder="1d6+2" value={k.dano} onChange={(e) => listSet("attacks", i, { dano: e.target.value })} />
@@ -276,7 +272,7 @@ export function FichaClient({ id, initial, back }: { id: number; initial: Sheet;
                   <div key={i} className="flex flex-col gap-2 rounded-[10px] border border-line bg-bg p-3.5">
                     <div className="flex gap-2">
                       <input className={cell + " flex-1 font-semibold !text-title"} placeholder="Nome da habilidade" value={h.nome} onChange={(e) => listSet("habs", i, { nome: e.target.value })} />
-                      <select className={cell + " !w-32"} value={h.tipo} onChange={(e) => listSet("habs", i, { tipo: e.target.value })}>{HAB_TIPOS.map((t) => <option key={t}>{t}</option>)}</select>
+                      <span className="w-36 flex-none"><GlideSelect label="Tipo de habilidade" options={HAB_TIPOS} value={h.tipo} onChange={(v) => listSet("habs", i, { tipo: v })} /></span>
                       <button aria-label="Remover habilidade" onClick={() => listDel("habs", i)} className="h-9 w-9 flex-none cursor-pointer rounded-lg border border-line bg-card text-text">×</button>
                     </div>
                     <textarea className={cell + " min-h-16 py-2"} placeholder="Custo em PE e descrição curta" value={h.desc} onChange={(e) => listSet("habs", i, { desc: e.target.value })} />
@@ -291,7 +287,7 @@ export function FichaClient({ id, initial, back }: { id: number; initial: Sheet;
               <h2 className="h2">Inventário</h2>
               <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-6">
                 <label className="lb md:col-span-2">Pontos de prestígio<input className="f" inputMode="numeric" value={s.prestigio} onChange={(e) => up({ prestigio: Math.max(0, num(e.target.value)) })} /></label>
-                <label className="lb md:col-span-4">Patente<select className="f" value={s.patente} onChange={(e) => up({ patente: e.target.value })}>{PATENTES.map((p) => <option key={p.nome} value={p.nome}>{p.nome} ({p.pp}+ PP)</option>)}</select></label>
+                <div className="lb md:col-span-4"><span>Patente</span><GlideSelect label="Patente" options={PATENTES.map((p) => ({ value: p.nome, label: `${p.nome} (${p.pp}+ PP)` }))} value={s.patente} onChange={(v) => up({ patente: v })} /></div>
                 <div className="lb col-span-2 md:col-span-3">Limite de itens
                   <div className="grid grid-cols-4 gap-1.5">
                     {c.patente.itens.map((n, i) => <span key={i} className="f calc !flex-col !items-center justify-center !p-1 text-[11px]" style={c.porCat[i] > n ? { borderColor: "#E06A4E" } : undefined}>{CATEGORIAS[i + 1]}<b className="text-[15px]">{c.porCat[i]} / {n}</b></span>)}
@@ -304,7 +300,7 @@ export function FichaClient({ id, initial, back }: { id: number; initial: Sheet;
               {s.itens.map((it, i) => (
                 <div key={i} className="grid items-center gap-2.5 border-b border-line px-2 py-2" style={{ gridTemplateColumns: "minmax(0,1fr) 90px 80px 44px" }}>
                   <input className={cell + " !text-title"} placeholder="Nome do item" value={it.nome} onChange={(e) => listSet("itens", i, { nome: e.target.value })} />
-                  <select className={cell} aria-label="Categoria" value={it.cat} onChange={(e) => listSet("itens", i, { cat: e.target.value })}>{CATEGORIAS.map((x) => <option key={x}>{x}</option>)}</select>
+                  <GlideSelect label="Categoria" options={CATEGORIAS} value={it.cat} onChange={(v) => listSet("itens", i, { cat: v })} />
                   <input className={cell + " text-center"} aria-label="Espaços" inputMode="numeric" value={it.esp} onChange={(e) => listSet("itens", i, { esp: Math.max(0, num(e.target.value)) })} />
                   <button aria-label={"Remover " + (it.nome || "item")} onClick={() => listDel("itens", i)} className="h-10 w-10 cursor-pointer rounded-lg border border-line bg-bg text-text">×</button>
                 </div>
@@ -347,8 +343,8 @@ export function FichaClient({ id, initial, back }: { id: number; initial: Sheet;
                       <span className="ml-auto font-semibold text-title">Custo: {RITUAL_COST[r.circ - 1]} PE</span>
                     </div>
                     <div className="grid grid-cols-2 gap-2.5">
-                      <label className="lb">Execução<select className="f !bg-card" value={r.exec} onChange={(e) => listSet("rituais", i, { exec: e.target.value })}>{EXECUCAO.map((x) => <option key={x}>{x}</option>)}</select></label>
-                      <label className="lb">Alcance<select className="f !bg-card" value={r.alcance} onChange={(e) => listSet("rituais", i, { alcance: e.target.value })}>{ALCANCE.map((x) => <option key={x}>{x}</option>)}</select></label>
+                      <div className="lb"><span>Execução</span><GlideSelect label="Execução" bg="#1A1A16" options={EXECUCAO} value={r.exec} onChange={(v) => listSet("rituais", i, { exec: v })} /></div>
+                      <div className="lb"><span>Alcance</span><GlideSelect label="Alcance" bg="#1A1A16" options={ALCANCE} value={r.alcance} onChange={(v) => listSet("rituais", i, { alcance: v })} /></div>
                       <label className="lb">Alvo<input className="f !bg-card" value={r.alvo} onChange={(e) => listSet("rituais", i, { alvo: e.target.value })} /></label>
                       <label className="lb">Duração<input className="f !bg-card" value={r.dur} onChange={(e) => listSet("rituais", i, { dur: e.target.value })} /></label>
                       <label className="lb col-span-2">Resistência<input className="f !bg-card" placeholder="Teste de resistência" value={r.resist} onChange={(e) => listSet("rituais", i, { resist: e.target.value })} /></label>

@@ -1,120 +1,185 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { ATTRS, ATTR_FULL, compute, EL_COLOR, RITUAL_COST, signed, type Sheet } from "@/lib/rules";
+import { useEffect, useMemo, useState } from "react";
+import { ATTRS, ATTR_FULL, compute, EL_COLOR, RITUAL_COST, signed, type RollResult, type Sheet } from "@/lib/rules";
 import { ElementIcon } from "@/components/ElementIcon";
+import { D20Mini } from "@/components/Icons";
+import { FONT, SHADOW } from "./ui";
 
 const BARS = [["pv", "PV", "#E9C25A"], ["pe", "PE", "#D9A714"], ["san", "SAN", "#F5F0E1"]] as const;
 const TABS = [["status", "Status"], ["pericias", "Perícias"], ["combate", "Combate e itens"], ["rituais", "Rituais"]] as const;
+const box: React.CSSProperties = { padding: 10, borderRadius: 10, background: "#0D0D0B", border: "1px solid #3A3830" };
+const step: React.CSSProperties = { width: 32, height: 32, borderRadius: 8, border: "1px solid #3A3830", background: "#0D0D0B", color: "#F5F0E1", cursor: "pointer" };
 
 type Props = {
-  sheet: Sheet; sheetId: number; own: boolean; mesaId: number;
-  onClose: () => void; onRoll: (label: string, expr: string, kind: "test" | "sum") => void;
+  sheet: Sheet; sheetId: number; own: boolean; mesaId: number; history: RollResult[];
+  onClose: () => void; onRoll: (label: string, expr: string, kind: "test" | "sum") => Promise<RollResult | null>;
   onRes: (k: "pv" | "pe" | "san", v: number) => void; onCast: (nome: string, circ: number, el: string) => void;
 };
 
-/** Ficha resumida dentro da sessão: tudo aqui é clicável para rolar. */
-export function SheetDrawer({ sheet: s, sheetId, own, mesaId, onClose, onRoll, onRes, onCast }: Props) {
+/** Gaveta da ficha dentro da sessão: tudo é clicável para rolar e o d20 rola aqui mesmo. */
+export function SheetDrawer({ sheet: s, sheetId, own, mesaId, history, onClose, onRoll, onRes, onCast }: Props) {
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("status");
+  const [roll, setRoll] = useState<RollResult | null>(null);
+  const [rolling, setRolling] = useState(false);
+  const [face, setFace] = useState(20);
   const c = useMemo(() => compute(s), [s]);
   const name = s.name || "Agente sem nome";
+
+  const doRoll = async (label: string, expr: string, kind: "test" | "sum") => {
+    if (rolling) return;
+    const r = await onRoll(label, expr, kind);
+    if (!r) return;
+    setRoll(r); setRolling(true);
+  };
+  // o dado "gira" por 14 faces antes de pousar no resultado
+  useEffect(() => {
+    if (!roll || !rolling) return;
+    let n = 0;
+    const iv = setInterval(() => { n++; if (n >= 14) { clearInterval(iv); setRolling(false); } else setFace(1 + Math.floor(Math.random() * roll.faces)); }, 65);
+    return () => clearInterval(iv);
+  }, [roll, rolling]);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key !== "Escape") return; if (roll) { if (!rolling) setRoll(null); } else onClose(); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [roll, rolling, onClose]);
+
+  const test = roll?.kind === "test";
+  const keptIdx = roll && test ? roll.dice.indexOf(roll.kept!) : -1;
+  const shown = roll ? (rolling ? face : test ? roll.kept : roll.total) : "";
+  const tone = roll && !rolling ? (roll.crit ? "#E9C25A" : roll.nat1 ? "#E06A4E" : "#FFFAEB") : "#FFFAEB";
+
   return (
     <>
-      <div onClick={onClose} className="fixed inset-0 z-[60] bg-black/55" style={{ animation: "fadeIn .2s ease-out" }} />
-      <aside role="dialog" aria-label={(own ? "Sua ficha: " : "Ficha de ") + name} className="fixed bottom-0 right-0 top-0 z-[61] flex w-[min(440px,100vw)] flex-col border-l border-line bg-[#141410] shadow-[-18px_0_44px_rgba(0,0,0,.6)]" style={{ animation: "slideIn .2s ease-out" }}>
-        <div className="flex items-center gap-3.5 border-b border-line p-[18px]" style={{ background: "linear-gradient(135deg, rgba(217,167,20,.14) 0%, #1A1A16 70%)" }}>
-          <span className="ph h-16 w-16 flex-none rounded-full border-2 border-gold" style={s.portrait ? { background: `url(/api/files/${s.portrait}) center/cover` } : undefined} />
-          <div className="min-w-0 flex-1">
-            <p className="m-0 mb-0.5 text-xs uppercase tracking-[.08em] text-accent">{own ? "Sua ficha" : "Ficha do jogador"}</p>
-            <p className="m-0 truncate text-[22px] font-bold text-title">{name}</p>
-            <p className="m-0 mt-0.5 text-[13px] text-muted">{s.classe || "Sem classe"} · NEX {s.nex}%{s.origem ? " · " + s.origem : ""}</p>
+      <div onClick={onClose} aria-hidden="true" style={{ position: "fixed", inset: 0, zIndex: 60, background: "rgba(0,0,0,.55)", animation: "shFade .2s ease-out" }} />
+      <aside role="dialog" aria-modal="true" aria-label={(own ? "Sua ficha: " : "Ficha de ") + name} style={{ position: "fixed", top: 0, right: 0, bottom: 0, zIndex: 61, width: "min(440px, 100vw)", boxSizing: "border-box", display: "flex", flexDirection: "column", background: "#141410", borderLeft: "1px solid #3A3830", boxShadow: "-24px 0 48px rgba(0,0,0,.6)", color: "#F5F0E1", animation: "shIn .28s cubic-bezier(.23,1,.32,1)" }}>
+        <div style={{ display: "flex", gap: 14, alignItems: "center", padding: 18, borderBottom: "1px solid #3A3830", background: "linear-gradient(135deg, rgba(217,167,20,.14), transparent 70%)" }}>
+          <span aria-hidden="true" className={s.portrait ? undefined : "ph"} style={{ width: 64, height: 64, borderRadius: "50%", flex: "none", border: "2px solid #D9A714", boxShadow: "0 0 0 4px #141410, 0 0 0 5px #3A3830", ...(s.portrait ? { background: `url(/api/files/${s.portrait}) center 20%/cover` } : {}) }} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <p style={{ margin: "0 0 2px", fontSize: 12, letterSpacing: ".08em", textTransform: "uppercase", color: "#E9C25A" }}>{own ? "Sua ficha" : "Ficha do jogador"}</p>
+            <p style={{ margin: 0, fontSize: 22, fontWeight: 700, color: "#FFFAEB", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</p>
+            <p style={{ margin: "2px 0 0", fontSize: 13, color: "#C9C3B0" }}>{s.classe || "Sem classe"} · NEX {s.nex}%{s.origem ? " · " + s.origem : ""}</p>
           </div>
-          <button onClick={onClose} aria-label="Fechar ficha" className="h-10 w-10 cursor-pointer rounded-lg border border-line bg-transparent text-lg text-text">×</button>
+          <button type="button" onClick={onClose} aria-label="Fechar ficha" style={{ width: 44, height: 44, flex: "none", borderRadius: 10, border: "1px solid #3A3830", background: "#1A1A16", color: "#F5F0E1", cursor: "pointer", fontSize: 20 }}>×</button>
         </div>
-        <div className="flex flex-col gap-2.5 border-b border-line px-[18px] py-3.5">
-          {BARS.map(([k, l, color]) => {
-            const max = c.max[k], v = Math.min(s.cur[k], max);
-            return (
-              <div key={k} className="flex items-center gap-2.5">
-                <span className="w-9 text-sm font-bold text-title">{l}</span>
-                <button aria-label={"Diminuir " + l} onClick={() => onRes(k, v - 1)} className="h-8 w-8 cursor-pointer rounded-lg border border-line bg-bg text-text">−</button>
-                <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-bg"><div className="h-full rounded-full transition-[width]" style={{ width: (max ? Math.round((v / max) * 100) : 0) + "%", background: color }} /></div>
-                <button aria-label={"Aumentar " + l} onClick={() => onRes(k, v + 1)} className="h-8 w-8 cursor-pointer rounded-lg border border-line bg-bg text-text">+</button>
-                <span className="w-[62px] text-right text-sm text-title">{v} / {max}</span>
-              </div>
-            );
-          })}
-        </div>
-        <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-line px-3">
-          {TABS.map(([id, l]) => <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className="min-h-10 cursor-pointer whitespace-nowrap border-0 bg-transparent px-3 text-sm" style={tab === id ? { color: "#E9C25A", borderBottom: "2px solid #D9A714" } : { color: "#C9C3B0", borderBottom: "2px solid transparent" }}>{l}</button>)}
-        </div>
-        <div className="flex flex-1 flex-col gap-3.5 overflow-y-auto p-[18px]">
+        <div style={{ flex: 1, overflowY: "auto", padding: "16px 18px", display: "flex", flexDirection: "column", gap: 14 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            {BARS.map(([k, l, color]) => {
+              const max = c.max[k], v = Math.min(s.cur[k], max);
+              return (
+                <div key={k} style={{ display: "grid", gridTemplateColumns: "40px 1fr auto", gap: 10, alignItems: "center" }}>
+                  <span style={{ fontSize: 13, color: "#C9C3B0" }}>{l}</span>
+                  <span style={{ height: 8, borderRadius: 99, background: "#26251F", overflow: "hidden" }}><span style={{ display: "block", height: "100%", borderRadius: 99, width: (max ? Math.round((v / max) * 100) : 0) + "%", background: color, transition: "width .2s" }} /></span>
+                  <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    <button type="button" onClick={() => onRes(k, v - 1)} aria-label={"Diminuir " + l} style={step}>−</button>
+                    <span style={{ minWidth: 58, textAlign: "center", fontSize: 15, color: "#FFFAEB" }}>{v} / {max}</span>
+                    <button type="button" onClick={() => onRes(k, v + 1)} aria-label={"Aumentar " + l} style={step}>+</button>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+          <div role="tablist" aria-label="Seções da ficha" style={{ display: "flex", gap: 2, overflowX: "auto", borderBottom: "1px solid #3A3830", flex: "none" }}>
+            {TABS.map(([id, l]) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} style={{ minHeight: 40, padding: "0 12px", border: 0, background: "transparent", font: `14px ${FONT}`, cursor: "pointer", whiteSpace: "nowrap", ...(tab === id ? { color: "#E9C25A", borderBottom: "2px solid #D9A714" } : { color: "#C9C3B0", borderBottom: "2px solid transparent" }) }}>{l}</button>)}
+          </div>
           {tab === "status" && (
             <>
-              <div className="grid grid-cols-5 gap-1.5 text-center">
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 6, textAlign: "center" }}>
                 {ATTRS.map((a) => (
-                  <button key={a} onClick={() => onRoll(ATTR_FULL[a], s.attrs[a] + "d20", "test")} aria-label={"Rolar " + ATTR_FULL[a]} className="cursor-pointer rounded-[10px] border border-line bg-bg py-2 text-text hover:border-gold">
-                    <span className="block text-[11px] text-muted">{a}</span><span className="text-xl text-title">{s.attrs[a]}</span>
+                  <button key={a} type="button" className="rollbtn" onClick={() => doRoll(ATTR_FULL[a], s.attrs[a] + "d20", "test")} aria-label={"Rolar " + ATTR_FULL[a]} title={"Rolar " + ATTR_FULL[a]} style={{ padding: "10px 0", borderRadius: 10, background: "#0D0D0B", border: "1px solid #3A3830", color: "#F5F0E1", cursor: "pointer", fontFamily: FONT }}>
+                    <span style={{ display: "block", fontSize: 11, color: "#C9C3B0" }}>{a}</span><span style={{ fontSize: 22, color: "#FFFAEB" }}>{s.attrs[a]}</span>
                   </button>
                 ))}
               </div>
-              <div className="grid grid-cols-3 gap-1.5 text-center">
-                <div className="rounded-[10px] border border-line bg-bg p-2"><span className="block text-[11px] text-muted">DEFESA</span><span className="text-lg">{c.defesa}</span></div>
-                <div className="rounded-[10px] border border-line bg-bg p-2"><span className="block text-[11px] text-muted">DESLOCAMENTO</span><span className="text-lg">{s.desloc}</span></div>
-                <div className="rounded-[10px] border border-line bg-bg p-2"><span className="block text-[11px] text-muted">PE / RODADA</span><span className="text-lg">{c.peRodada}</span></div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, textAlign: "center" }}>
+                <div style={box}><span style={{ display: "block", fontSize: 11, color: "#C9C3B0" }}>DEFESA</span><span style={{ fontSize: 20 }}>{c.defesa}</span></div>
+                <div style={box}><span style={{ display: "block", fontSize: 11, color: "#C9C3B0" }}>DESLOCAMENTO</span><span style={{ fontSize: 20 }}>{s.desloc}</span></div>
               </div>
-              {(s.protecao || s.resist) && <p className="m-0 text-sm text-muted">{s.protecao && <>Proteção: <span className="text-text">{s.protecao}</span><br /></>}{s.resist && <>Resistências: <span className="text-text">{s.resist}</span></>}</p>}
-              {s.habs.length > 0 && <div><p className="mb-1.5 mt-0 text-[13px] text-accent">Habilidades</p>{s.habs.map((h, i) => <div key={i} className="mb-1.5 rounded-[10px] border border-line bg-bg p-2.5 text-sm"><span className="font-semibold text-title">{h.nome || "Habilidade"}</span> <span className="text-xs text-muted">· {h.tipo}</span>{h.desc && <p className="m-0 mt-1 text-[13px] text-muted">{h.desc}</p>}</div>)}</div>}
-              <p className="m-0 text-xs text-off">Clique em um atributo, perícia ou ataque para rolar. O resultado vai para o chat da mesa.</p>
+              {(s.protecao || s.resist) && <p style={{ margin: 0, fontSize: 13, color: "#C9C3B0" }}>{s.protecao && <>Proteção: <span style={{ color: "#F5F0E1" }}>{s.protecao}</span><br /></>}{s.resist && <>Resistências: <span style={{ color: "#F5F0E1" }}>{s.resist}</span></>}</p>}
             </>
           )}
           {tab === "pericias" && (
             <div>
               {c.skills.map((k) => (
-                <button key={k.name} disabled={k.blocked} title={k.blocked ? "Somente treinada" : undefined} onClick={() => onRoll(k.label, k.expr, "test")} className="flex w-full cursor-pointer items-center justify-between gap-2 border-0 border-b border-[#26251F] px-1 py-2 text-left text-sm text-text hover:bg-high" style={{ background: k.treino ? "rgba(217,167,20,.1)" : "transparent" }}>
-                  <span>{k.label}<span className="font-bold text-accent"> {k.mark}</span></span>
-                  <span className="text-muted">{k.dice}d20 <b className="text-title">{signed(k.bonus)}</b></span>
+                <button key={k.name} type="button" className="rollbtn" disabled={k.blocked} title={k.blocked ? "Somente treinada" : undefined} onClick={() => doRoll(k.label, k.expr, "test")} aria-label={"Rolar " + k.label + " " + k.expr}
+                  style={{ width: "100%", display: "flex", alignItems: "center", gap: 10, minHeight: 44, padding: "0 10px", marginBottom: 4, borderRadius: 8, border: "1px solid #26251F", background: "transparent", color: "#F5F0E1", font: `15px ${FONT}`, cursor: k.blocked ? "not-allowed" : "pointer", textAlign: "left", opacity: k.blocked ? 0.5 : 1 }}>
+                  <span style={{ flex: 1, color: k.treino ? "#F5F0E1" : "#C9C3B0" }}>{k.label}</span><span>{k.dice}d20{k.bonus ? signed(k.bonus) : ""}</span><D20Mini />
                 </button>
               ))}
             </div>
           )}
           {tab === "combate" && (
             <>
-              <p className="m-0 text-[13px] text-accent">Ataques</p>
+              <p style={{ margin: 0, fontSize: 13, color: "#E9C25A" }}>Ataques</p>
               {c.attacks.map((k, i) => (
-                <div key={i} className="flex flex-wrap items-center gap-2 rounded-[10px] border border-line bg-bg p-2.5">
-                  <div className="min-w-0 flex-1"><p className="m-0 truncate font-semibold text-title">{k.nome || "Ataque"}</p><p className="m-0 text-xs text-muted">Ataque {k.expr} · Dano {k.dano}{k.crit ? " · " + k.crit : ""}{k.alcance ? " · " + k.alcance : ""}</p></div>
-                  <button onClick={() => onRoll((k.nome || "Ataque") + " · ataque", k.expr, "test")} className="btn btn-gold btn-sm">Atacar</button>
-                  <button onClick={() => onRoll((k.nome || "Ataque") + " · dano", k.dano, "sum")} className="btn btn-line btn-sm">Dano</button>
+                <div key={i} style={{ display: "grid", gridTemplateColumns: "1fr auto auto", gap: 8, alignItems: "center", padding: "8px 10px 8px 12px", borderRadius: 10, background: "#0D0D0B", border: "1px solid #3A3830", fontSize: 14 }}>
+                  <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{k.nome || "Ataque"}</span>
+                  <button type="button" className="rollbtn" onClick={() => doRoll((k.nome || "Ataque") + " · ataque", k.expr, "test")} style={{ minHeight: 36, padding: "0 10px", borderRadius: 8, border: "1px solid #3A3830", background: "#141410", color: "#F5F0E1", font: `13px ${FONT}`, cursor: "pointer" }}>Ataque {k.expr}</button>
+                  <button type="button" className="rollbtn" onClick={() => doRoll((k.nome || "Ataque") + " · dano", k.dano, "sum")} style={{ minHeight: 36, padding: "0 10px", borderRadius: 8, border: "1px solid #7D6212", background: "#141410", color: "#E9C25A", font: `13px ${FONT}`, cursor: "pointer" }}>Dano {k.dano}</button>
                 </div>
               ))}
-              {!c.attacks.length && <p className="m-0 text-sm text-muted">Nenhum ataque cadastrado.</p>}
-              <p className="m-0 mt-2 text-[13px] text-accent">Inventário · carga {c.carga}/{c.cargaMax}</p>
-              {s.itens.length ? s.itens.map((it, i) => <div key={i} className="flex justify-between border-b border-[#26251F] px-1 py-1.5 text-sm"><span>{it.nome || "Item"}</span><span className="text-muted">cat. {it.cat} · {it.esp} esp.</span></div>) : <p className="m-0 text-sm text-muted">Inventário vazio.</p>}
+              {!c.attacks.length && <p style={{ margin: 0, fontSize: 14, color: "#C9C3B0" }}>Nenhum ataque cadastrado.</p>}
+              <p style={{ margin: "6px 0 0", fontSize: 13, color: "#E9C25A" }}>Inventário</p>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                {s.itens.length ? s.itens.map((it, i) => <span key={i} style={{ padding: "6px 12px", borderRadius: 99, border: "1px solid #3A3830", fontSize: 13 }}>{it.nome || "Item"}</span>) : <span style={{ fontSize: 14, color: "#C9C3B0" }}>Inventário vazio.</span>}
+              </div>
             </>
           )}
           {tab === "rituais" && (
             <>
-              <p className="m-0 text-sm text-muted">DT dos rituais: <b className="text-title">{c.dtRitual}</b></p>
-              {s.rituais.length ? s.rituais.map((r, i) => {
+              {!s.rituais.length && <p style={{ margin: 0, fontSize: 14, color: "#C9C3B0" }}>Nenhum ritual conhecido.</p>}
+              {s.rituais.map((r, i) => {
                 const ec = EL_COLOR[r.el]?.c || "#C9C3B0", cost = RITUAL_COST[r.circ - 1];
+                const can = Math.min(s.cur.pe, c.max.pe) >= cost;
                 return (
-                  <div key={i} className="flex flex-col gap-1.5 rounded-[10px] bg-bg p-2.5" style={{ border: "1px solid " + ec + "99" }}>
-                    <div className="flex items-center gap-2">
-                      {r.el && <ElementIcon el={r.el} size={18} style={{ color: ec }} />}
-                      <span className="flex-1 font-semibold text-title">{r.nome || "Ritual"}</span>
-                      <span className="text-xs text-muted">{r.circ}º círculo · {cost} PE</span>
-                    </div>
-                    <span className="sig text-lg" aria-hidden="true" style={{ color: ec }}>{r.nome || "ritual"}</span>
-                    {r.efeito && <p className="m-0 text-[13px] text-muted">{r.efeito}</p>}
-                    <button disabled={Math.min(s.cur.pe, c.max.pe) < cost} onClick={() => onCast(r.nome || "um ritual", r.circ, r.el)} className="btn btn-gold btn-sm self-start">Conjurar (−{cost} PE)</button>
-                  </div>
+                  <button key={i} type="button" className="rollbtn" disabled={!can} onClick={() => onCast(r.nome || "um ritual", r.circ, r.el)} title={can ? "Conjurar (gasta " + cost + " PE)" : "PE insuficiente"} aria-label={`Conjurar ${r.nome || "ritual"}: ${cost} PE`}
+                    style={{ display: "flex", gap: 10, alignItems: "center", padding: "10px 12px", borderRadius: 10, background: "#0D0D0B", border: "1px solid #3A3830", fontSize: 14, color: "#F5F0E1", fontFamily: FONT, textAlign: "left", cursor: can ? "pointer" : "not-allowed", opacity: can ? 1 : 0.6 }}>
+                    <span style={{ display: "inline-flex", color: ec, filter: `drop-shadow(0 0 4px ${ec}80)` }}><ElementIcon el={r.el || "Realidade"} size={18} /></span>
+                    <span style={{ flex: 1 }}>{r.nome || "Ritual"}</span><span style={{ color: "#C9C3B0" }}>{cost} PE</span>
+                  </button>
                 );
-              }) : <p className="m-0 text-sm text-muted">Nenhum ritual conhecido.</p>}
+              })}
             </>
           )}
+          {history.length > 0 && (
+            <div style={{ marginTop: 4, paddingTop: 12, borderTop: "1px dashed #3A3830" }}>
+              <p style={{ margin: "0 0 8px", fontSize: 13, color: "#E9C25A" }}>Rolagens recentes</p>
+              {history.map((h, i) => <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 2px", fontSize: 13, borderBottom: "1px solid #26251F" }}><span style={{ flex: 1 }}>{h.label}</span><span style={{ color: "#8C8775" }}>[{h.dice.join(", ")}]</span><span style={{ minWidth: 32, textAlign: "right", fontSize: 16, color: "#FFFAEB" }}>{h.total}</span></div>)}
+            </div>
+          )}
         </div>
-        {own && <div className="border-t border-line p-3.5"><Link href={`/fichas/${sheetId}?mesa=${mesaId}`} className="btn btn-line w-full">Abrir ficha completa</Link></div>}
+        <div style={{ padding: "14px 18px", borderTop: "1px solid #3A3830" }}>
+          <p style={{ margin: "0 0 10px", fontSize: 12, color: "#8C8775", textAlign: "center" }}>Clique em um atributo, perícia ou ataque para rolar</p>
+          {own && <Link href={`/fichas/${sheetId}?mesa=${mesaId}`} style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 44, borderRadius: 10, background: "#D9A714", color: "#0D0D0B", fontWeight: 600, boxShadow: SHADOW }}>Abrir ficha completa</Link>}
+        </div>
+
+        {roll && (
+          <div onClick={() => !rolling && setRoll(null)} role="status" aria-live="polite" style={{ position: "absolute", inset: 0, zIndex: 5, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, padding: 24, background: "rgba(13,13,11,.88)", backdropFilter: "blur(2px)", cursor: "pointer", textAlign: "center" }}>
+            <p style={{ margin: 0, fontSize: 13, letterSpacing: ".1em", textTransform: "uppercase", color: "#C9C3B0" }}>{roll.label} · {roll.expr}</p>
+            <div style={{ position: "relative", width: 132, height: 132, perspective: 600 }}>
+              <div key={rolling ? "spin" : "land"} className={rolling ? "d20-spin" : "d20-land"} style={{ position: "absolute", inset: 0, transformStyle: "preserve-3d" }}>
+                <svg viewBox="0 0 100 100" width="132" height="132" aria-hidden="true" style={{ overflow: "visible" }}>
+                  <polygon points="50,4 90,27 90,73 50,96 10,73 10,27" fill="#1A1A16" stroke="#D9A714" strokeWidth="3" strokeLinejoin="round" />
+                  <polygon points="50,24 75,66 25,66" fill="#241F10" stroke="#D9A714" strokeWidth="2.2" strokeLinejoin="round" />
+                  <path d="M50 24L10 27M50 24L90 27M50 24L50 4M75 66L90 27M75 66L90 73M75 66L50 96M25 66L10 27M25 66L10 73M25 66L50 96" stroke="#7D6212" strokeWidth="1.6" fill="none" />
+                </svg>
+              </div>
+              <span style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", paddingTop: 6, font: `700 30px ${FONT}`, color: tone, textShadow: "0 2px 6px rgba(0,0,0,.8)" }}>{shown}</span>
+            </div>
+            {!rolling && (
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, animation: "rollIn .3s ease-out" }}>
+                <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 6 }}>
+                  {roll.dice.map((v, i) => { const kept = !test || i === keptIdx; return <span key={i} style={{ minWidth: 34, height: 34, padding: "0 6px", boxSizing: "border-box", borderRadius: 8, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 15, ...(kept ? { background: "#D9A714", color: "#0D0D0B", fontWeight: 700 } : { background: "#1A1A16", color: "#8C8775", border: "1px solid #3A3830", textDecoration: "line-through" }) }}>{v}</span>; })}
+                  {roll.bonus !== 0 && <span style={{ alignSelf: "center", fontSize: 18, color: "#C9C3B0" }}>{roll.bonus > 0 ? "+ " : "− "}{Math.abs(roll.bonus)}</span>}
+                </div>
+                <p style={{ margin: 0, fontSize: 46, lineHeight: 1, fontWeight: 700, color: "#FFFAEB" }}>{roll.total}</p>
+                <p style={{ margin: 0, fontSize: 13, letterSpacing: ".08em", textTransform: "uppercase", color: roll.crit ? "#E9C25A" : roll.nat1 ? "#E06A4E" : "#C9C3B0" }}>{roll.crit ? "20 natural!" : roll.nat1 ? "1 natural…" : test ? "Teste" : "Dano"}</p>
+                <p style={{ margin: "4px 0 0", fontSize: 12, color: "#8C8775" }}>Clique para fechar</p>
+              </div>
+            )}
+          </div>
+        )}
       </aside>
     </>
   );
