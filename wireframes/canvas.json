@@ -1,0 +1,162 @@
+{
+  "artboards": [
+    {
+      "file": "Ficha.dc.html",
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 2300,
+      "title": "02 · Ficha do agente",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Sessao.dc.html",
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "03 · Sessão (jogador)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Mestre.dc.html",
+      "x": 4560,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "04 · Sessão (mestre)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Home-Carvao-Capa3-uk4p-gl28.dc.html",
+      "x": -266,
+      "y": 53,
+      "w": 1440,
+      "h": 1420,
+      "title": "Ouro sobre carvão · Capa 3 copy 2",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "GlideSelect.dc.html",
+      "x": 6080,
+      "y": 0,
+      "w": 320,
+      "h": 220,
+      "title": "Componente · Glide Select",
+      "is_interactive": true
+    },
+    {
+      "file": "Paleta-Carvao-0D0D0B.dc.html",
+      "x": 6080,
+      "y": 340,
+      "w": 1440,
+      "h": 1720,
+      "title": "Paleta · Ouro sobre carvão"
+    },
+    {
+      "file": "CriarCampanha.dc.html",
+      "x": 7600,
+      "y": 0,
+      "w": 1440,
+      "h": 1400,
+      "title": "05 · Criar campanha",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "DatePicker.dc.html",
+      "x": 9120,
+      "y": 0,
+      "w": 320,
+      "h": 440,
+      "title": "Componente · Date Picker",
+      "is_interactive": true
+    },
+    {
+      "file": "TimePicker.dc.html",
+      "x": 9120,
+      "y": 560,
+      "w": 380,
+      "h": 380,
+      "title": "Componente · Time Picker",
+      "is_interactive": true
+    },
+    {
+      "file": "Tema-Conhecimento-qbph.dc.html",
+      "x": -763,
+      "y": 2800,
+      "w": 1440,
+      "h": 2000,
+      "title": "Tema · Conhecimento copy",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Tema-Sangue-wvi8.dc.html",
+      "x": 757,
+      "y": 2800,
+      "w": 1440,
+      "h": 1500,
+      "title": "Tema · Sangue copy",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Tema-Morte-t5to.dc.html",
+      "x": 2277,
+      "y": 2800,
+      "w": 1440,
+      "h": 1500,
+      "title": "Tema · Morte copy",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Tema-Energia-asmz.dc.html",
+      "x": 3797,
+      "y": 2800,
+      "w": 1440,
+      "h": 1500,
+      "title": "Tema · Energia copy",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Tema-Medo-re7i.dc.html",
+      "x": 5317,
+      "y": 2800,
+      "w": 1440,
+      "h": 1500,
+      "title": "Tema · Medo copy",
+      "expand": "fill",
+      "is_interactive": true
+    }
+  ],
+  "annotations": [
+    {
+      "id": "t1",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 6000,
+      "text": "Nexus — fluxo principal",
+      "kind": "title1"
+    },
+    {
+      "id": "note-xtgtyv",
+      "x": -763,
+      "y": 2520,
+      "w": 240,
+      "maxW": 7520,
+      "text": "Temas por elemento — Home",
+      "kind": "title1"
+    }
+  ],
+  "launch": {
+    "view": "canvas"
+  }
+}

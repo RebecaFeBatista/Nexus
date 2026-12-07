@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Time Picker</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Girassol&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="position: relative; display: block; width: 100%; font-family: 'Girassol', serif; color: #F5F0E1; text-transform: none; letter-spacing: 0">
+<button type="button" aria-haspopup="dialog" aria-expanded="{{expanded}}" aria-label="{{fieldLabel}}" onClick="{{toggle}}" onBlur="{{blur}}" onKeyDown="{{onKey}}" style="{{triggerStyle}}">
+<span aria-hidden="true" style="display: inline-flex; color: #E9C25A"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></span>
+<span style="flex: 1; font-size: 16px; letter-spacing: 0.04em">{{labelText}}</span>
+<span aria-hidden="true" style="{{chevStyle}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg></span>
+</button>
+<div role="dialog" aria-label="{{fieldLabel}}" style="{{popStyle}}" onPointerDown="{{keepFocus}}">
+<div style="display: flex; align-items: baseline; justify-content: center; gap: 4px; margin-bottom: 12px; font-size: 32px; color: #FFFAEB">
+<span style="{{hBig}}">{{hh}}</span><span style="color: #8A8577">:</span><span style="{{mBig}}">{{mm}}</span>
+</div>
+<div style="display: flex; gap: 14px">
+<div style="flex: 6; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 12px; color: #8A8577; text-transform: uppercase; letter-spacing: 0.06em">Hora</span>
+<div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px">
+<sc-for list="{{hours}}" as="h" hint-placeholder-count="24">
+<button type="button" aria-pressed="{{h.sel}}" onClick="{{h.pick}}" style="{{h.style}}">{{h.label}}</button>
+</sc-for>
+</div>
+</div>
+<div style="width: 1px; background: #3A3830"></div>
+<div style="flex: 3; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 12px; color: #8A8577; text-transform: uppercase; letter-spacing: 0.06em">Minuto</span>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px">
+<sc-for list="{{mins}}" as="m" hint-placeholder-count="12">
+<button type="button" aria-pressed="{{m.sel}}" onClick="{{m.pick}}" style="{{m.style}}">{{m.label}}</button>
+</sc-for>
+</div>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #3A3830">
+<sc-for list="{{presets}}" as="p" hint-placeholder-count="4">
+<button type="button" onClick="{{p.pick}}" style="{{p.style}}">{{p.label}}</button>
+</sc-for>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"value":{"editor":"text","default":"20:00"},"fieldLabel":{"editor":"text","default":"Horário"},"bg":{"editor":"color","default":"#0D0D0B"},"$preview":{"width":380,"height":380}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    const pr = this.props || p || {};
+    const m = /^(\d{1,2}):(\d{2})$/.exec(pr.value || '20:00') || [0, 20, 0];
+    this.state = { open: false, h: Number(m[1]), m: Number(m[2]) };
+  }
+  renderVals() {
+    const st = this.state;
+    const EASE = 'cubic-bezier(0.23,1,0.32,1)';
+    const pad = (n) => String(n).padStart(2, '0');
+    const close = () => this.setState({ open: false });
+    const cell = (on) => 'height:34px;border-radius:8px;cursor:pointer;font:14px "Girassol",serif;transition:background-color 120ms ease;' +
+      (on ? 'background:#D9A714;color:#0D0D0B;font-weight:700;border:0;box-shadow:4px 5px 7px -4px rgba(102,80,15,.5)' : 'background:#0D0D0B;color:#F5F0E1;border:1px solid #2A2925');
+    const hours = Array.from({ length: 24 }, (_, i) => ({ label: pad(i), sel: i === st.h, pick: () => this.setState({ h: i }), style: cell(i === st.h) }));
+    const mins = Array.from({ length: 12 }, (_, i) => i * 5).map((v) => ({ label: pad(v), sel: v === st.m, pick: () => this.setState({ m: v, open: false }), style: cell(v === st.m) }));
+    const presets = [[19, 0], [19, 30], [20, 0], [21, 0]].map(([h, m]) => ({ label: pad(h) + ':' + pad(m), pick: () => this.setState({ h, m, open: false }),
+      style: 'min-height:32px;padding:0 12px;border-radius:99px;cursor:pointer;font:13px "Girassol",serif;' + (h === st.h && m === st.m ? 'background:rgba(217,167,20,0.18);color:#FFFAEB;border:1px solid #D9A714' : 'background:transparent;color:#C9C3B0;border:1px solid #3A3830') }));
+    const onKey = (e) => {
+      const k = e.key;
+      if (!st.open) { if (k === 'Enter' || k === ' ' || k === 'ArrowDown') { e.preventDefault(); this.setState({ open: true }); } return; }
+      if (k === 'ArrowUp') { e.preventDefault(); this.setState({ h: (st.h + 1) % 24 }); }
+      else if (k === 'ArrowDown') { e.preventDefault(); this.setState({ h: (st.h + 23) % 24 }); }
+      else if (k === 'ArrowRight') { e.preventDefault(); this.setState({ m: (st.m + 5) % 60 }); }
+      else if (k === 'ArrowLeft') { e.preventDefault(); this.setState({ m: (st.m + 55) % 60 }); }
+      else if (k === 'Enter' || k === 'Escape') { e.preventDefault(); close(); } else if (k === 'Tab') close();
+    };
+    const bg = this.props.bg || '#0D0D0B';
+    return {
+      expanded: st.open,
+      fieldLabel: this.props.fieldLabel || 'Horário',
+      labelText: pad(st.h) + ':' + pad(st.m),
+      hh: pad(st.h), mm: pad(st.m),
+      hBig: 'padding:0 8px;border-radius:8px;background:rgba(217,167,20,0.12)',
+      mBig: 'padding:0 8px;border-radius:8px;background:rgba(217,167,20,0.12)',
+      hours, mins, presets,
+      toggle: () => this.setState({ open: !st.open }),
+      blur: close, onKey,
+      keepFocus: (e) => e.preventDefault(),
+      triggerStyle: 'display:flex;align-items:center;gap:10px;width:100%;min-height:44px;box-sizing:border-box;padding:0 12px;border-radius:8px;border:1px solid ' + (st.open ? '#D9A714' : '#3A3830') + ';background:' + (st.open ? '#1A1A16' : bg) + ';color:#F5F0E1;font:15px "Girassol",serif;text-align:left;cursor:pointer;transition:background-color 100ms ease,border-color 150ms ease',
+      chevStyle: 'display:inline-flex;color:#C9C3B0;transition:transform 200ms ' + EASE + ';transform:' + (st.open ? 'rotate(180deg)' : 'none'),
+      popStyle: 'position:absolute;z-index:40;left:0;top:calc(100% + 6px);width:360px;max-width:90vw;box-sizing:border-box;padding:14px;border-radius:12px;background:#1A1A16;border:1px solid #3A3830;box-shadow:0 12px 32px rgba(0,0,0,.5),4px 5px 7px -4px rgba(102,80,15,.5);transform-origin:top left;' +
+        (st.open ? 'opacity:1;transform:none;visibility:visible;transition:opacity 180ms ' + EASE + ',transform 180ms ' + EASE
+          : 'opacity:0;transform:scale(0.95);visibility:hidden;pointer-events:none;transition:opacity 120ms ' + EASE + ',transform 120ms ' + EASE + ',visibility 0s linear 120ms')
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Date Picker</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Girassol&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="position: relative; display: block; width: 100%; font-family: 'Girassol', serif; color: #F5F0E1; text-transform: none; letter-spacing: 0">
+<button type="button" aria-haspopup="dialog" aria-expanded="{{expanded}}" aria-label="{{fieldLabel}}" onClick="{{toggle}}" onBlur="{{blur}}" onKeyDown="{{onKey}}" style="{{triggerStyle}}">
+<span aria-hidden="true" style="display: inline-flex; color: #E9C25A"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 10h18"></path></svg></span>
+<span style="{{labelStyle}}">{{labelText}}</span>
+<span aria-hidden="true" style="{{chevStyle}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg></span>
+</button>
+<div role="dialog" aria-label="{{fieldLabel}}" style="{{popStyle}}" onPointerDown="{{keepFocus}}">
+<div style="display: flex; align-items: center; gap: 6px; margin-bottom: 10px">
+<button type="button" aria-label="Mês anterior" onClick="{{prev}}" style="{{navStyle}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
+<span style="flex: 1; text-align: center; font-size: 16px; color: #FFFAEB">{{monthLabel}}</span>
+<button type="button" aria-label="Próximo mês" onClick="{{next}}" style="{{navStyle}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"></path></svg></button>
+</div>
+<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; margin-bottom: 4px">
+<sc-for list="{{weekdays}}" as="w" hint-placeholder-count="7">
+<span style="height: 28px; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #8A8577">{{w}}</span>
+</sc-for>
+</div>
+<div role="grid" style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px">
+<sc-for list="{{days}}" as="d" hint-placeholder-count="42">
+<button type="button" aria-label="{{d.aria}}" aria-pressed="{{d.sel}}" onClick="{{d.pick}}" onPointerEnter="{{d.hover}}" style="{{d.style}}">{{d.n}}</button>
+</sc-for>
+</div>
+<div style="display: flex; justify-content: space-between; margin-top: 10px; padding-top: 10px; border-top: 1px solid #3A3830">
+<button type="button" onClick="{{clear}}" style="{{linkStyle}}">Limpar</button>
+<button type="button" onClick="{{today}}" style="{{todayStyle}}">Hoje</button>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"value":{"editor":"text","default":""},"placeholder":{"editor":"text","default":"Escolha uma data"},"fieldLabel":{"editor":"text","default":"Data"},"bg":{"editor":"color","default":"#0D0D0B"},"$preview":{"width":320,"height":440}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    const pr = this.props || p || {};
+    const now = new Date();
+    let sel = null;
+    if (pr.value && /^\d{4}-\d{2}-\d{2}$/.test(pr.value)) { const [y, m, d] = pr.value.split('-').map(Number); sel = { y, m: m - 1, d }; }
+    this.state = { open: false, sel, vy: sel ? sel.y : now.getFullYear(), vm: sel ? sel.m : now.getMonth(), hover: null };
+  }
+  renderVals() {
+    const st = this.state;
+    const EASE = 'cubic-bezier(0.23,1,0.32,1)';
+    const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+    const WD = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+    const now = new Date();
+    const T = { y: now.getFullYear(), m: now.getMonth(), d: now.getDate() };
+    const same = (a, b) => a && b && a.y === b.y && a.m === b.m && a.d === b.d;
+    const shift = (dm) => { const dt = new Date(st.vy, st.vm + dm, 1); this.setState({ vy: dt.getFullYear(), vm: dt.getMonth() }); };
+    const pick = (o) => this.setState({ sel: o, vy: o.y, vm: o.m, open: false });
+    const first = new Date(st.vy, st.vm, 1);
+    const start = new Date(st.vy, st.vm, 1 - first.getDay());
+    const days = [];
+    for (let i = 0; i < 42; i++) {
+      const dt = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+      const o = { y: dt.getFullYear(), m: dt.getMonth(), d: dt.getDate() };
+      const inMonth = o.m === st.vm, isSel = same(o, st.sel), isToday = same(o, T), isHover = same(o, st.hover);
+      days.push({
+        n: o.d, sel: !!isSel,
+        aria: o.d + ' de ' + MONTHS[o.m] + ' de ' + o.y,
+        pick: () => pick(o),
+        hover: () => this.setState({ hover: o }),
+        style: 'height:36px;border-radius:8px;border:' + (isToday && !isSel ? '1px solid #D9A714' : '1px solid transparent') + ';cursor:pointer;font:15px "Girassol",serif;transition:background-color 120ms ease,color 120ms ease;' +
+          (isSel ? 'background:#D9A714;color:#0D0D0B;font-weight:700;box-shadow:4px 5px 7px -4px rgba(102,80,15,.5)'
+            : 'background:' + (isHover ? 'rgba(217,167,20,0.18)' : 'transparent') + ';color:' + (inMonth ? '#F5F0E1' : '#5E5A50'))
+      });
+    }
+    const sel = st.sel;
+    const close = () => this.setState({ open: false, hover: null });
+    const onKey = (e) => {
+      const k = e.key;
+      if (!st.open) { if (k === 'Enter' || k === ' ' || k === 'ArrowDown') { e.preventDefault(); this.setState({ open: true }); } return; }
+      const base = st.hover || sel || T;
+      const mv = (n) => { e.preventDefault(); const dt = new Date(base.y, base.m, base.d + n); const o = { y: dt.getFullYear(), m: dt.getMonth(), d: dt.getDate() }; this.setState({ hover: o, vy: o.y, vm: o.m }); };
+      if (k === 'ArrowRight') mv(1); else if (k === 'ArrowLeft') mv(-1); else if (k === 'ArrowDown') mv(7); else if (k === 'ArrowUp') mv(-7);
+      else if (k === 'Enter' || k === ' ') { e.preventDefault(); pick(base); }
+      else if (k === 'Escape') { e.preventDefault(); close(); } else if (k === 'Tab') close();
+    };
+    const bg = this.props.bg || '#0D0D0B';
+    const label = sel ? WD[new Date(sel.y, sel.m, sel.d).getDay()] + ', ' + sel.d + ' de ' + MONTHS[sel.m] + ' de ' + sel.y : (this.props.placeholder || 'Escolha uma data');
+    return {
+      expanded: st.open,
+      fieldLabel: this.props.fieldLabel || 'Data',
+      labelText: label,
+      labelStyle: 'flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;' + (sel ? '' : 'color:#C9C3B0'),
+      toggle: () => (st.open ? close() : this.setState({ open: true })),
+      blur: close, onKey,
+      keepFocus: (e) => e.preventDefault(),
+      prev: () => shift(-1), next: () => shift(1),
+      clear: () => this.setState({ sel: null, open: false }),
+      today: () => pick(T),
+      monthLabel: MONTHS[st.vm].charAt(0).toUpperCase() + MONTHS[st.vm].slice(1) + ' de ' + st.vy,
+      weekdays: ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'],
+      days,
+      triggerStyle: 'display:flex;align-items:center;gap:10px;width:100%;min-height:44px;box-sizing:border-box;padding:0 12px;border-radius:8px;border:1px solid ' + (st.open ? '#D9A714' : '#3A3830') + ';background:' + (st.open ? '#1A1A16' : bg) + ';color:#F5F0E1;font:15px "Girassol",serif;text-align:left;cursor:pointer;transition:background-color 100ms ease,border-color 150ms ease',
+      chevStyle: 'display:inline-flex;color:#C9C3B0;transition:transform 200ms ' + EASE + ';transform:' + (st.open ? 'rotate(180deg)' : 'none'),
+      navStyle: 'width:36px;height:36px;border-radius:8px;border:1px solid #3A3830;background:#0D0D0B;color:#F5F0E1;cursor:pointer;display:flex;align-items:center;justify-content:center',
+      linkStyle: 'min-height:36px;padding:0 10px;border-radius:8px;border:0;background:transparent;color:#C9C3B0;font:14px "Girassol",serif;cursor:pointer',
+      todayStyle: 'min-height:36px;padding:0 14px;border-radius:8px;border:1px solid #E9C25A;background:transparent;color:#F5F0E1;font:14px "Girassol",serif;cursor:pointer',
+      popStyle: 'position:absolute;z-index:40;left:0;top:calc(100% + 6px);width:300px;box-sizing:border-box;padding:12px;border-radius:12px;background:#1A1A16;border:1px solid #3A3830;box-shadow:0 12px 32px rgba(0,0,0,.5),4px 5px 7px -4px rgba(102,80,15,.5);transform-origin:top left;' +
+        (st.open ? 'opacity:1;transform:none;visibility:visible;transition:opacity 180ms ' + EASE + ',transform 180ms ' + EASE
+          : 'opacity:0;transform:scale(0.95);visibility:hidden;pointer-events:none;transition:opacity 120ms ' + EASE + ',transform 120ms ' + EASE + ',visibility 0s linear 120ms')
+    };
+  }
+}
+</script>
+</body>
+</html>
