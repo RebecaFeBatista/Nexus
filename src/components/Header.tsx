@@ -7,7 +7,7 @@ import { Icon, I, Logo } from "./Icons";
 import { ThemePicker } from "./ThemePicker";
 
 type Invite = { campaignId: number; name: string; master: string };
-const NAV = [["/", "Home"], ["/jogar", "Jogar"], ["/comunidade", "Comunidade"], ["/ameacas", "Ameaças"]];
+const NAV = [["/", "Home"], ["/jogar", "Jogar"], ["/comunidade", "Comunidade"], ["/ameacas", "Ameaças"], ["/acervo", "Acervo"]];
 
 /** Cabeçalho do wireframe "Home": marca, navegação, sino (convites) e usuário. */
 export function Header({ username }: { username: string }) {

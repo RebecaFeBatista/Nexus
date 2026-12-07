@@ -3,6 +3,8 @@ import { THREAT_DATA, THREAT_IMG } from "./threatData";
 export type Threat = {
   name: string; slug: string; img: string | null; el: string; sec: string[]; vd: number; kind: string; size: string;
   imun: string[]; pp: string; skills: string[]; sense: string; def: number; pv: number; res: string[]; vul: string[]; attrs: number[]; mov: string;
+  /** Só nas ameaças personalizadas (acervo do mestre): id no acervo e textos escritos pelo mestre. */
+  custom?: number; desc?: string; combat?: string; notes?: string;
 };
 
 const CAP = (x: string) => (x ? x.charAt(0).toUpperCase() + x.slice(1) : x);

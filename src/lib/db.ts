@@ -97,7 +97,20 @@ function open() {
       vis TEXT NOT NULL DEFAULT 'gm',  -- 'gm' (oculto) | 'all' | 'user'
       peer INTEGER
     );
+    CREATE TABLE IF NOT EXISTS vault (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL,           -- 'npc' | 'ameaca' | 'item' | 'pista' | 'mapa'
+      name TEXT NOT NULL,
+      data TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_vault_user ON vault(user_id, kind);
   `);
+  // colunas que entraram depois da primeira versão
+  const cols = (db.prepare("PRAGMA table_info(library)").all() as { name: string }[]).map((c) => c.name);
+  if (!cols.includes("img")) db.exec("ALTER TABLE library ADD COLUMN img TEXT");
+  if (!cols.includes("notes")) db.exec("ALTER TABLE library ADD COLUMN notes TEXT NOT NULL DEFAULT ''");
   return db;
 }
 

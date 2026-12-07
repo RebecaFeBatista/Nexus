@@ -3,7 +3,9 @@ import { randomBytes } from "node:crypto";
 import { db } from "./db";
 import { online, publish } from "./bus";
 import { compute, currentRes, normalizeSheet, rollDice, rollText, type RollResult, type Sheet } from "./rules";
-import { CUTOUT, findThreat, SIZE_TOKEN, threatExpr } from "./threats";
+import { CUTOUT, findThreat, SIZE_TOKEN, threatExpr, type Threat } from "./threats";
+import { customKey, fileUrl, resolveThreat } from "./acervo";
+import { customThreats } from "./vault";
 import type { User } from "./auth";
 
 export type Ring = { t: "buff" | "debuff"; l: string };
@@ -23,7 +25,8 @@ export type Crop = { l: number; t: number; r: number; b: number };
 export type Sound = { name: string; url: string };
 /** Som da mesa, controlado pelo mestre e tocado no navegador de todos. */
 export type Media = { track: number; on: boolean; at: number; pos: number; loop: boolean; fade: boolean; vol: number; amb: Record<string, { on: boolean; vol: number }>; tracks: Sound[]; sfx: Sound[] };
-export type LibItem = { id: number; tab: "npcs" | "itens"; name: string; meta: string; el: string | null; vis: "gm" | "all" | "user"; peer: number | null };
+/** NPC ou item da campanha. `notes` são observações só do mestre (nunca vão para os jogadores). */
+export type LibItem = { id: number; tab: "npcs" | "itens"; name: string; meta: string; el: string | null; vis: "gm" | "all" | "user"; peer: number | null; img: string | null; notes: string };
 export type CampData = {
   synopsis: string; cover: number | null; tags: string[]; format: "serie" | "missao" | "avulso"; nex: number; maxPlayers: number; rating: string;
   firstMission: string; rules: { approval: boolean; autoRoll: boolean; publicRolls: boolean; showBars: boolean; voice: boolean; optional: boolean }; optional: string; els: string[];
@@ -38,6 +41,8 @@ export type MemberView = {
 export type TableView = {
   id: number; name: string; code: string; data: CampData; isMaster: boolean; me: User; ownerId: number; ownerName: string;
   members: MemberView[]; state: TableState; messages: Msg[]; clues: Clue[]; hiddenClues: number; threats: string[]; onlineIds: number[]; library: LibItem[];
+  /** Ameaças personalizadas do acervo do mestre (vazio para jogadores). */
+  custom: Threat[];
 };
 
 export const defaultState = (): TableState => ({
@@ -110,7 +115,10 @@ function cluesFor(cid: number, userId: number, isMaster: boolean) {
   return { clues, hiddenClues: all.filter((c) => c.kind !== "nota").length - clues.filter((c) => c.kind !== "nota").length };
 }
 
-const libraryOf = (cid: number) => db().prepare("SELECT id, tab, name, meta, el, vis, peer FROM library WHERE campaign_id = ? ORDER BY id").all(cid) as LibItem[];
+const libraryOf = (cid: number) => db().prepare("SELECT id, tab, name, meta, el, vis, peer, img, notes FROM library WHERE campaign_id = ? ORDER BY id").all(cid) as LibItem[];
+/** O mestre vê tudo; o jogador só o que foi mostrado/entregue a ele, sem as observações do mestre. */
+const libraryFor = (lib: LibItem[], userId: number, isMaster: boolean): LibItem[] =>
+  isMaster ? lib : lib.filter((l) => l.vis === "all" || (l.vis === "user" && l.peer === userId)).map((l) => ({ ...l, notes: "" }));
 
 export function tableView(cid: number, user: User): TableView {
   const { row, data, state } = loadCampaign(cid);
@@ -120,14 +128,14 @@ export function tableView(cid: number, user: User): TableView {
     .map(toMsg).filter((m) => canSeeMsg(m, user.id, isMaster));
   const threats = (db().prepare("SELECT threat FROM campaign_threats WHERE campaign_id = ?").all(cid) as { threat: string }[]).map((t) => t.threat);
   return { id: row.id, name: row.name, code: row.code, data, isMaster, me: user, ownerId: row.owner_id, ownerName: owner.username,
-    members: membersFor(cid, data, user.id, isMaster), state: stateFor(state, isMaster), messages: msgs, ...cluesFor(cid, user.id, isMaster), threats, onlineIds: online(cid), library: isMaster ? libraryOf(cid) : [] };
+    members: membersFor(cid, data, user.id, isMaster), state: stateFor(state, isMaster), messages: msgs, ...cluesFor(cid, user.id, isMaster), threats, onlineIds: online(cid), library: libraryFor(libraryOf(cid), user.id, isMaster), custom: isMaster ? customThreats(row.owner_id) : [] };
 }
 
 // ---------- Eventos ----------
 export function pushState(cid: number, state: TableState) { publish(cid, "state", (s) => stateFor(state, s.isMaster)); }
 export function pushMembers(cid: number) { const { data } = loadCampaign(cid); publish(cid, "members", (s) => membersFor(cid, data, s.userId, s.isMaster)); }
 export function pushClues(cid: number) { publish(cid, "clues", (s) => cluesFor(cid, s.userId, s.isMaster)); }
-export function pushLibrary(cid: number) { const lib = libraryOf(cid); publish(cid, "library", (s) => (s.isMaster ? lib : null)); }
+export function pushLibrary(cid: number) { const lib = libraryOf(cid); publish(cid, "library", (s) => libraryFor(lib, s.userId, s.isMaster)); }
 export function pushPresence(cid: number) { const ids = online(cid); publish(cid, "presence", () => ids); }
 
 function addMsg(cid: number, m: Omit<Msg, "id" | "at">) {
@@ -155,6 +163,8 @@ export function runAction(cid: number, user: User, a: any): unknown {
   const commit = () => { saveState(cid, state); pushState(cid, state); };
   const token = (id: string) => { const t = state.tokens.find((x) => x.id === id); if (!t) throw new HttpError(404, "Token não encontrado."); return t; };
   const canEdit = (t: Token) => isMaster || (t.kind === "pc" && t.userId === user.id);
+  let customs: Threat[] | null = null;
+  const custom = () => (customs ??= customThreats(row.owner_id));
 
   switch (a?.type) {
     case "chat": {
@@ -180,10 +190,14 @@ export function runAction(cid: number, user: User, a: any): unknown {
     case "token.add": {
       if (a.kind === "npc") {
         master();
-        const th = a.threat ? findThreat(String(a.threat)) : null;
-        const n = state.tokens.filter((t) => t.threat && t.threat === th?.name).length;
-        state.tokens.push({ id: newId(), kind: "npc", name: th ? th.name + (n ? " " + (n + 1) : "") : str(a.name, 40) || "NPC", threat: th?.name, el: th?.el, img: th?.img ?? null,
-          shape: th && CUTOUT.has(th.slug) ? "free" : "circle", cut: !!th && CUTOUT.has(th.slug), size: (th && (SIZE_TOKEN[th.size] as Token["size"])) || "m", x: 60 + Math.random() * 20, y: 30 + Math.random() * 30, rings: [], pv: th?.pv, pvMax: th?.pv, def: th?.def });
+        // ameaça do livro (nome), ameaça do acervo do mestre (id) ou NPC solto (nome + imagem enviada)
+        const th = a.custom ? customThreats(row.owner_id).find((c) => c.custom === Number(a.custom)) ?? null : a.threat ? findThreat(String(a.threat)) : null;
+        if ((a.custom || a.threat) && !th) throw new HttpError(404, "Ameaça não encontrada.");
+        const key = th ? (th.custom ? customKey(th.custom) : th.name) : undefined;
+        const n = state.tokens.filter((t) => t.threat && t.threat === key).length;
+        const cut = !!th && !th.custom && CUTOUT.has(th.slug);
+        state.tokens.push({ id: newId(), kind: "npc", name: th ? th.name + (n ? " " + (n + 1) : "") : str(a.name, 40) || "NPC", threat: key, el: th?.el, img: th ? th.img : fileUrl(a.img),
+          shape: cut ? "free" : "circle", cut, size: (th && (SIZE_TOKEN[th.size] as Token["size"])) || "m", x: 60 + Math.random() * 20, y: 30 + Math.random() * 30, rings: [], pv: th?.pv, pvMax: th?.pv, def: th?.def });
       } else {
         if (isMaster) throw new HttpError(400, "O mestre não tem token de agente.");
         if (state.tokens.some((t) => t.kind === "pc" && t.userId === user.id)) throw new HttpError(400, "Seu token já está no mapa.");
@@ -226,7 +240,7 @@ export function runAction(cid: number, user: User, a: any): unknown {
       state.combat.order = state.tokens.map((t) => {
         let expr: string | null = "1d20";
         if (t.kind === "pc") { const m = members.find((x) => x.user_id === t.userId); if (m?.sdata) expr = compute(normalizeSheet(JSON.parse(m.sdata))).skill("Iniciativa").expr; }
-        else if (t.threat) expr = threatExpr(findThreat(t.threat)?.skills[1] || "") || "1d20";
+        else if (t.threat) expr = threatExpr(resolveThreat(t.threat, custom())?.skills[1] || "") || "1d20";
         const r = rollDice("Iniciativa", expr!, "test")!;
         if (t.kind === "pc") lines.push(`${t.name} ${r.total}`);
         return { tokenId: t.id, name: t.name, init: r.total, kind: t.kind };
@@ -290,7 +304,15 @@ export function runAction(cid: number, user: User, a: any): unknown {
       const tab = a.tab === "itens" ? "itens" : "npcs";
       const name = str(a.name, 60);
       if (!name) throw new HttpError(400, "Dê um nome.");
-      db().prepare("INSERT INTO library (campaign_id, tab, name, meta, el) VALUES (?,?,?,?,?)").run(cid, tab, name, str(a.meta, 200), a.el ? str(a.el, 20) : null);
+      db().prepare("INSERT INTO library (campaign_id, tab, name, meta, el, img, notes) VALUES (?,?,?,?,?,?,?)").run(cid, tab, name, str(a.meta, 2000), a.el ? str(a.el, 20) : null, fileUrl(a.img), str(a.notes, 4000));
+      return pushLibrary(cid);
+    }
+    case "lib.update": {
+      master();
+      const name = str(a.name, 60);
+      if (!name) throw new HttpError(400, "Dê um nome.");
+      const info = db().prepare("UPDATE library SET name = ?, meta = ?, img = ?, notes = ? WHERE id = ? AND campaign_id = ?").run(name, str(a.meta, 2000), fileUrl(a.img), str(a.notes, 4000), Number(a.id), cid);
+      if (!info.changes) throw new HttpError(404, "Não encontrado.");
       return pushLibrary(cid);
     }
     case "lib.show": {

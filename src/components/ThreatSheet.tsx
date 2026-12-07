@@ -7,7 +7,7 @@ import { ElementBadge } from "./ElementIcon";
 /** Ficha de uma ameaça (bestiário e mesa do mestre). `onRoll` deixa as perícias clicáveis. */
 export function ThreatSheet({ t, onClose, onRoll, footer, pv }: { t: Threat; onClose: () => void; onRoll?: (label: string, expr: string) => void; footer?: React.ReactNode; pv?: React.ReactNode }) {
   const [tab, setTab] = useState("status");
-  const c = EL_COLOR[t.el].c;
+  const c = (EL_COLOR[t.el] || EL_COLOR.Realidade).c;
   const lists: [string, string[]][] = ([["Presença perturbadora", t.pp ? [t.pp] : []], ["Sentidos", t.sense ? [t.sense] : []], ["Imunidades", t.imun], ["Resistências", t.res], ["Vulnerabilidades", t.vul]] as [string, string[]][]).filter(([, i]) => i.length);
   return (
     <aside aria-label={t.name} className="overflow-hidden rounded-2xl border border-line bg-card shadow-gold">
@@ -62,9 +62,11 @@ export function ThreatSheet({ t, onClose, onRoll, footer, pv }: { t: Threat; onC
               </div>
             ))}
           </>
+        ) : (t.custom ? (tab === "combate" ? t.combat : [t.desc, t.notes && "Observações do mestre:\n" + t.notes].filter(Boolean).join("\n\n")) : "") ? (
+          <p className="m-0 whitespace-pre-wrap text-sm leading-relaxed" style={{ overflowWrap: "anywhere" }}>{tab === "combate" ? t.combat : [t.desc, t.notes && "Observações do mestre:\n" + t.notes].filter(Boolean).join("\n\n")}</p>
         ) : (
           <div className="ph flex min-h-[180px] items-center justify-center rounded-xl p-4 text-center text-sm text-muted">
-            {tab === "combate" ? "Ações, ataques e dano: texto do livro, cadastrado pelo mestre (fora do MVP)." : "Descrição e habilidades: texto do livro, cadastrado pelo mestre (fora do MVP)."}
+            {t.custom ? (tab === "combate" ? "Nenhuma ação cadastrada. Edite esta ameaça no seu acervo." : "Sem descrição. Edite esta ameaça no seu acervo.") : tab === "combate" ? "Ações, ataques e dano: texto do livro, cadastrado pelo mestre (fora do MVP)." : "Descrição e habilidades: texto do livro, cadastrado pelo mestre (fora do MVP)."}
           </div>
         )}
         {footer}

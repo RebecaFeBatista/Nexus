@@ -1,0 +1,58 @@
+// Acervo do mestre: coisas personalizadas (NPCs, ameaças, itens, pistas, mapas) guardadas na conta
+// e reaproveitadas em qualquer campanha. Este arquivo roda no servidor e no navegador (sem banco).
+import { ELEMENTS } from "./rules";
+import { findThreat, slugOf, type Threat } from "./threats";
+
+export const VAULT_KINDS = ["npc", "ameaca", "item", "pista", "mapa"] as const;
+export type VaultKind = (typeof VAULT_KINDS)[number];
+/** Ficha de ameaça personalizada. Perícias na ordem de THREAT_SKILLS; cada uma é [dados, bônus]. */
+export type ThreatStats = {
+  vd: number; kind: string; size: string; pv: number; def: number; mov: number; attrs: number[]; skills: [number, number][];
+  sense: string; pp: string; imun: string; res: string; vul: string; combat: string;
+};
+export type VaultData = { desc: string; notes: string; img: string | null; el: string | null; clue: "principal" | "complementar"; stats: ThreatStats | null };
+export type VaultItem = { id: number; kind: VaultKind; name: string; data: VaultData };
+
+export const THREAT_KINDS = ["Criatura", "Pessoa", "Animal", "Relíquia"] as const;
+export const THREAT_SIZES = ["Minúsculo", "Pequeno", "Médio", "Grande", "Enorme", "Colossal"] as const;
+export const emptyStats = (): ThreatStats => ({ vd: 20, kind: "Criatura", size: "Médio", pv: 30, def: 15, mov: 9, attrs: [1, 1, 1, 1, 1], skills: [[1, 0], [1, 0], [1, 0], [1, 0], [1, 0]], sense: "", pp: "", imun: "", res: "", vul: "", combat: "" });
+export const emptyData = (kind: VaultKind): VaultData => ({ desc: "", notes: "", img: null, el: null, clue: "complementar", stats: kind === "ameaca" ? emptyStats() : null });
+
+const FILE = /^\/api\/files\/\d+$/;
+/** Só aceita imagens enviadas para o próprio Nexus. */
+export const fileUrl = (v: unknown): string | null => (typeof v === "string" && FILE.test(v) ? v : null);
+const str = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
+const int = (v: unknown, a: number, b: number) => Math.max(a, Math.min(b, Math.round(Number(v)) || 0));
+
+/** Limpa o que veio do navegador antes de gravar. */
+export function cleanData(kind: VaultKind, raw: unknown): VaultData {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const d: VaultData = { desc: str(r.desc, 2000), notes: str(r.notes, 4000), img: fileUrl(r.img), el: (ELEMENTS as readonly string[]).includes(String(r.el)) ? String(r.el) : null, clue: r.clue === "principal" ? "principal" : "complementar", stats: null };
+  if (kind === "ameaca") {
+    const s = (r.stats && typeof r.stats === "object" ? r.stats : {}) as Record<string, unknown>, e = emptyStats();
+    const arr = (v: unknown) => (Array.isArray(v) ? v : []);
+    d.stats = {
+      vd: int(s.vd, 0, 999), kind: (THREAT_KINDS as readonly string[]).includes(String(s.kind)) ? String(s.kind) : e.kind, size: (THREAT_SIZES as readonly string[]).includes(String(s.size)) ? String(s.size) : e.size,
+      pv: int(s.pv, 1, 99999), def: int(s.def, 0, 999), mov: int(s.mov, 0, 99),
+      attrs: e.attrs.map((_, i) => int(arr(s.attrs)[i], 0, 20)), skills: e.skills.map((_, i) => { const p = arr(arr(s.skills)[i]); return [int(p[0], 0, 20), int(p[1], 0, 99)] as [number, number]; }),
+      sense: str(s.sense, 120), pp: str(s.pp, 160), imun: str(s.imun, 200), res: str(s.res, 200), vul: str(s.vul, 200), combat: str(s.combat, 4000),
+    };
+  }
+  return d;
+}
+
+const list = (s: string) => s.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
+/** Chave gravada no token para apontar para uma ameaça do acervo. */
+export const customKey = (id: number) => "@" + id;
+/** Ameaça do acervo no mesmo formato das ameaças do livro (ficha, token, iniciativa). */
+export function toThreat(it: VaultItem): Threat {
+  const s = it.data.stats ?? emptyStats();
+  return {
+    name: it.name, slug: slugOf(it.name), img: it.data.img, el: it.data.el || "Realidade", sec: [], vd: s.vd, kind: s.kind, size: s.size,
+    imun: list(s.imun), pp: s.pp, skills: s.skills.map(([n, b]) => (n ? n + "d" + b : "-")), sense: s.sense, def: s.def, pv: s.pv, res: list(s.res), vul: list(s.vul),
+    attrs: s.attrs, mov: s.mov + "m / " + Math.round(s.mov / 1.5) + "q", custom: it.id, desc: it.data.desc, combat: s.combat, notes: it.data.notes,
+  };
+}
+/** Acha a ameaça de um token: do livro (pelo nome) ou do acervo do mestre (chave "@id"). */
+export const resolveThreat = (key: string | undefined, custom: Threat[]): Threat | null =>
+  !key ? null : key.startsWith("@") ? custom.find((c) => c.custom === Number(key.slice(1))) ?? null : findThreat(key);

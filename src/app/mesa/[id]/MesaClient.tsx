@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { call } from "@/lib/client";
 import type { Clue, LibItem, MemberView, Msg, TableState, TableView, Token } from "@/lib/mesa";
 import { EL_COLOR, type RollResult } from "@/lib/rules";
-import { findThreat, THREATS } from "@/lib/threats";
+import { THREATS } from "@/lib/threats";
+import { resolveThreat } from "@/lib/acervo";
 import { ElementBadge, ElementIcon } from "@/components/ElementIcon";
 import { GlideSelect } from "@/components/GlideSelect";
 import { Icon, I } from "@/components/Icons";
@@ -167,9 +168,10 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
   // ---------- seletor de criaturas (mestre) ----------
   const monsters = useMemo(() => {
     const q = monQ.trim().toLowerCase();
-    const savedFirst = [...THREATS].sort((a, b) => Number(v.threats.includes(b.name)) - Number(v.threats.includes(a.name)));
+    // primeiro as ameaças do acervo do mestre, depois as salvas na campanha, depois o resto do livro
+    const savedFirst = [...v.custom, ...[...THREATS].sort((a, b) => Number(v.threats.includes(b.name)) - Number(v.threats.includes(a.name)))];
     return (q ? savedFirst.filter((t) => (t.name + " " + t.el).toLowerCase().includes(q)) : savedFirst).slice(0, 40);
-  }, [monQ, v.threats]);
+  }, [monQ, v.threats, v.custom]);
   const creatureTools = isMaster && (
     <div style={{ position: "absolute", top: 12, left: 12, zIndex: 17, display: "flex", flexDirection: "column", gap: 8, maxWidth: "calc(100% - 24px)" }}>
       <div style={{ display: "flex", gap: 6 }}>
@@ -181,9 +183,9 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
           <input autoFocus value={monQ} onChange={(e) => setMonQ(e.target.value)} placeholder="Buscar ameaça" aria-label="Buscar ameaça" autoComplete="off" style={{ ...field, minHeight: 38, padding: "0 10px", font: `14px ${FONT}` }} />
           <div style={{ maxHeight: 320, overflow: "auto", display: "flex", flexDirection: "column", gap: 4, paddingRight: 4 }}>
             {monsters.map((t) => { const c = EL_COLOR[t.el]?.c || "var(--color-muted)"; return (
-              <button key={t.name} type="button" className="rollbtn" onClick={() => act("token.add", { kind: "npc", threat: t.name })} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44, padding: "4px 8px", borderRadius: 8, border: "1px solid var(--color-line)", background: "#0D0D0B", color: "var(--color-text)", fontFamily: FONT, textAlign: "left", cursor: "pointer" }}>
+              <button key={t.custom ? "@" + t.custom : t.name} type="button" className="rollbtn" onClick={() => act("token.add", t.custom ? { kind: "npc", custom: t.custom } : { kind: "npc", threat: t.name })} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44, padding: "4px 8px", borderRadius: 8, border: "1px solid var(--color-line)", background: "#0D0D0B", color: "var(--color-text)", fontFamily: FONT, textAlign: "left", cursor: "pointer" }}>
                 {t.img ? <span style={{ width: 34, height: 34, flex: "none", borderRadius: 8, border: "1px solid " + c, background: `var(--color-card) url(${t.img}) center 10%/cover no-repeat` }} /> : <ElementBadge el={t.el} size={34} round={false} />}
-                <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 1 }}><span style={{ fontSize: 13, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t.name}</span><span style={{ fontSize: 11, color: c }}>VD {t.vd} · {t.el}</span></span>
+                <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 1 }}><span style={{ fontSize: 13, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t.name}</span><span style={{ fontSize: 11, color: c }}>VD {t.vd} · {t.el}{t.custom ? " · do seu acervo" : ""}</span></span>
               </button>
             ); })}
             {!monsters.length && <span style={{ fontSize: 13, color: "var(--color-muted)", padding: 6 }}>Nenhuma ameaça encontrada.</span>}
@@ -358,11 +360,11 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
           onCast={(nome) => { const idx = openMember.sheet!.full!.rituais.findIndex((r) => (r.nome || "um ritual") === nome); void act("cast", { sheetId: openMember.sheetId, idx }); }}
         />
       )}
-      {threatToken?.threat && findThreat(threatToken.threat) && (
+      {threatToken?.threat && resolveThreat(threatToken.threat, v.custom) && (
         <>
           <div onClick={() => setThreatTk(null)} aria-hidden="true" style={{ position: "fixed", inset: 0, zIndex: 60, background: "rgba(0,0,0,.55)", animation: "shFade .2s ease-out" }} />
           <div style={{ position: "fixed", top: 0, right: 0, bottom: 0, zIndex: 61, width: "min(440px, 100vw)", overflowY: "auto", padding: 12, boxSizing: "border-box", animation: "shIn .28s cubic-bezier(.23,1,.32,1)" }}>
-            <ThreatSheet t={findThreat(threatToken.threat)!} onClose={() => setThreatTk(null)} onRoll={(label, ex) => void doRoll(label, ex, "test", threatToken.name)}
+            <ThreatSheet t={resolveThreat(threatToken.threat, v.custom)!} onClose={() => setThreatTk(null)} onRoll={(label, ex) => void doRoll(label, ex, "test", threatToken.name)}
               pv={<span style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 {([[-5, "−5"], [-1, "−"]] as const).map(([d, l]) => <button key={l} type="button" aria-label={"Tirar " + -d + " PV"} onClick={() => act("token.update", { id: threatToken.id, patch: { pv: (threatToken.pv ?? 0) + d } })} style={{ ...BTN, minHeight: 32, padding: "0 10px" }}>{l}</button>)}
                 <span style={{ fontSize: 18, color: "var(--color-title)" }}>{threatToken.pv} / {threatToken.pvMax}</span>

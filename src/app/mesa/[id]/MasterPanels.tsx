@@ -1,8 +1,9 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { TableView, Token } from "@/lib/mesa";
 import { EL_COLOR, ELEMENTS } from "@/lib/rules";
-import { upload } from "@/lib/client";
+import { call, upload } from "@/lib/client";
+import type { VaultItem } from "@/lib/acervo";
 import { ElementIcon } from "@/components/ElementIcon";
 import { Icon, I } from "@/components/Icons";
 import { Avatar, DASHED, FONT, panel, railBtn, SHADOW, useSize, vertical } from "./ui";
@@ -95,6 +96,8 @@ export function MediaTray({ v, act, pos, dur, current, say }: { v: TableView; ac
   const file = useRef<HTMLInputElement>(null);
   const want = useRef<"map" | "track" | "sfx">("map");
   const [busy, setBusy] = useState(false);
+  const [vmaps, setVmaps] = useState<VaultItem[]>([]);
+  useEffect(() => { if (open && tab === "mapa") call<VaultItem[]>("/api/vault?kind=mapa").then(setVmaps).catch(() => {}); }, [open, tab]);
   const m = v.state.media, scene = v.state.scene;
   const maps = mapsOf(v), tracks = tracksOf(m);
   const ambOn = AMBS.filter(([id]) => m.amb[id]?.on).map(([, n]) => n);
@@ -141,12 +144,19 @@ export function MediaTray({ v, act, pos, dur, current, say }: { v: TableView; ac
                     </button>
                   );
                 })}
+                {vmaps.filter((x) => x.data.img && !maps.some((mp) => mp.src === x.data.img)).map((x) => (
+                  <button key={"v" + x.id} type="button" title="Trazer do acervo para esta campanha" onClick={() => act("scene", { addMap: { src: x.data.img, name: x.name } })} style={{ display: "flex", flexDirection: "column", gap: 6, padding: 6, borderRadius: 10, cursor: "pointer", background: "#0D0D0B", fontFamily: FONT, textAlign: "left", border: "1px dashed var(--color-accent)" }}>
+                    <span style={{ display: "block", aspectRatio: "4/3", borderRadius: 6, background: `#050505 url(${x.data.img}) center/cover no-repeat`, opacity: 0.75 }} />
+                    <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, fontSize: 13, color: "var(--color-text)" }}><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{x.name}</span><span style={{ fontSize: 11, color: "var(--color-accent)", whiteSpace: "nowrap" }}>Do acervo</span></span>
+                  </button>
+                ))}
                 <button type="button" aria-label="Enviar mapa" disabled={busy} onClick={() => pick("map")} style={{ ...DASHED, minHeight: 120 }}>{busy ? "Enviando…" : "+ Enviar mapa"}</button>
               </div>
               <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
                 <span style={{ fontSize: 13, color: "var(--color-muted)", marginRight: 4 }}>Presença paranormal</span>
                 <button type="button" aria-pressed={!scene.presence} onClick={() => act("scene", { presence: null })} style={chipBtn(!scene.presence)}>Nenhuma</button>
                 {ELEMENTS.map((e) => { const on = scene.presence === e, c = EL_COLOR[e].c; return <button key={e} type="button" aria-pressed={on} onClick={() => act("scene", { presence: e })} style={{ ...chipBtn(false), display: "flex", alignItems: "center", gap: 6, ...(on ? { background: c + "26", border: "1px solid " + c, color: "var(--color-title)", boxShadow: `0 0 12px ${c}40` } : {}) }}><ElementIcon el={e} size={14} style={{ color: c }} />{e}</button>; })}
+                {scene.map && /^\/api\/files\/\d+$/.test(scene.map) && !vmaps.some((x) => x.data.img === scene.map) && <button type="button" onClick={async () => { try { const it = await call<VaultItem>("/api/vault", "POST", { kind: "mapa", name: maps.find((x) => x.src === scene.map)?.name || "Mapa", data: { img: scene.map } }); setVmaps([...vmaps, it]); say("Mapa salvo no seu acervo."); } catch (e) { say((e as Error).message); } }} style={{ ...chipBtn(false), marginLeft: "auto" }}>Salvar mapa no acervo</button>}
                 {scene.map && <button type="button" onClick={() => act("scene", { map: null })} style={{ ...chipBtn(false), marginLeft: "auto" }}>Tirar mapa da mesa</button>}
               </div>
             </>

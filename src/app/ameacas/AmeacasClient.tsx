@@ -53,7 +53,7 @@ export function AmeacasClient({ camps, initialSaved }: { camps: { id: number; na
       <section aria-labelledby="ameacas-h" className="flex flex-col gap-[18px]">
         <div><p className="sig mb-1.5 mt-0 text-xl text-accent" aria-hidden="true">ameacas</p><h1 id="ameacas-h" className="m-0 text-[40px] text-title">Ameaças</h1></div>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="m-0 text-sm text-muted">Bestiário de Ordem Paranormal · {THREATS.length} ameaças. Salve na campanha para usar como token e ficha na sessão.</p>
+          <p className="m-0 text-sm text-muted">Bestiário de Ordem Paranormal · {THREATS.length} ameaças. Salve na campanha para usar como token e ficha na sessão. <a href="/acervo?aba=ameaca" className="text-accent underline">Criar ameaça personalizada</a></p>
           <span className="text-[13px] text-accent">{savedN ? savedN + (savedN === 1 ? " ameaça salva" : " ameaças salvas") + " em campanhas" : ""}</span>
         </div>
         <div role="tablist" aria-label="Filtrar por elemento" className="flex flex-wrap gap-1.5 border-b border-line pb-2.5">
