@@ -123,6 +123,7 @@ export function FichaClient({ id, initial, back }: { id: number; initial: Sheet;
               <label className="btn btn-dash btn-sm cursor-pointer">{s.portrait ? "Trocar imagem" : "Enviar imagem"}
                 <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" onChange={(e) => { void portrait(e.target.files?.[0]); e.target.value = ""; }} />
               </label>
+              <Link href={"/tokens?ficha=" + id} className="btn btn-ghost btn-sm flex items-center">Criar token</Link>
             </div>
             <PresetImagePicker value={portraitUrl(s.portrait)} onChange={(portrait) => up({ portrait })} />
           </div>
