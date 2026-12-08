@@ -1,4 +1,7 @@
 // Lógica de servidor da mesa: o que cada participante enxerga e as ações em tempo real.
+import { cleanOp, fogShows, FOG_MAX, rotateOp, type FogOp } from "./fog";
+import { cleanGrid, rotateGrid, type Grid } from "./grid";
+import { applyObjOp, objectsFor, rotateObj, type MapObj } from "./objects";
 import { randomBytes } from "node:crypto";
 import { all, get, run } from "./db";
 import { compute, currentRes, normalizeSheet, portraitUrl, rollDice, rollText, type Portrait, type RollResult, type Sheet } from "./rules";
@@ -21,30 +24,17 @@ export type TableState = {
     /** Giro de cada mapa em graus (0, 90, 180, 270). Tokens, névoa e recorte são guardados já na posição girada. */
     rots?: Record<string, number>;
     /** Névoa por mapa: se o mapa tem entrada aqui, começa todo coberto e cada operação revela (ou cobre de novo) um retângulo. */
-    fog: Record<string, FogOp[]> };
+    fog: Record<string, FogOp[]>;
+    /** Grade por mapa (só existe se estiver ligada). */
+    grids?: Record<string, Grid>;
+    /** Objetos do mestre por mapa (imagens, notas, desenhos). Os jogadores só recebem os visíveis. */
+    objects?: Record<string, MapObj[]>;
+    /** Último ponto marcado no mapa: `n` sobe a cada ping para os clientes notarem um novo. */
+    ping?: { x: number; y: number; by: string; n: number } };
   ep: { serie: number; missao: number; episodio: number };
   media: Media;
 };
-/** Retângulo da névoa em % do mapa. Sem `hide` revela; com `hide` cobre de novo. */
-export type FogOp = { x: number; y: number; w: number; h: number; hide?: boolean;
-  /** Formato: retângulo (padrão), "c" = círculo/elipse inscrito na caixa, "p" = traço livre (polígono em `pts`: x0,y0,x1,y1…). */
-  s?: "c" | "p"; pts?: number[] };
-const inFog = (o: FogOp, x: number, y: number) => {
-  if (x < o.x || x > o.x + o.w || y < o.y || y > o.y + o.h) return false;
-  if (o.s === "c") { const rx = o.w / 2, ry = o.h / 2; return rx > 0 && ry > 0 && ((x - o.x - rx) / rx) ** 2 + ((y - o.y - ry) / ry) ** 2 <= 1; }
-  if (o.s === "p" && o.pts) {
-    let inside = false; const p = o.pts;
-    for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > y) !== (p[j + 1] > y) && x < ((p[j] - p[i]) * (y - p[i + 1])) / (p[j + 1] - p[i + 1]) + p[i]) inside = !inside;
-    return inside;
-  }
-  return true;
-};
-/** O ponto está visível para os jogadores? Vale a última operação que o contém; sem nenhuma, está coberto. */
-export function fogShows(ops: FogOp[] | undefined, x: number, y: number) {
-  if (!ops) return true;
-  for (let i = ops.length - 1; i >= 0; i--) { const o = ops[i]; if (inFog(o, x, y)) return !o.hide; }
-  return false;
-}
+export { fogShows, type FogOp } from "./fog";
 /** Recorte do mapa em % de cada borda. */
 export type Crop = { l: number; t: number; r: number; b: number };
 export type Sound = { name: string; url: string };
@@ -145,13 +135,13 @@ async function membersFor(cid: number, data: CampData, viewerId: number, isMaste
 
 function stateFor(state: TableState, isMaster: boolean): TableState {
   if (isMaster) return state;
-  if (state.scene.hidden) return { ...state, tokens: [], scene: { ...state.scene, map: null, maps: [], crops: {}, fog: {} }, combat: { ...state.combat, order: [] } };
+  if (state.scene.hidden) return { ...state, tokens: [], scene: { ...state.scene, map: null, maps: [], crops: {}, fog: {}, grids: undefined, ping: undefined, objects: undefined }, combat: { ...state.combat, order: [] } };
   // sob a névoa o jogador não recebe os NPCs/ameaças (nem na iniciativa); os agentes sempre aparecem
   const ops = state.scene.map ? state.scene.fog[state.scene.map] : undefined;
   const tokens = state.tokens.filter((t) => t.kind === "pc" || fogShows(ops, t.x, t.y));
   const seen = new Set(tokens.map((t) => t.id));
   return { ...state, tokens: tokens.map((t) => (t.kind === "npc" ? { ...t, pv: undefined, pvMax: undefined, def: undefined } : t)),
-    combat: { ...state.combat, order: state.combat.order.filter((o) => seen.has(o.tokenId)) }, scene: { ...state.scene, fog: ops && state.scene.map ? { [state.scene.map]: ops } : {} } };
+    combat: { ...state.combat, order: state.combat.order.filter((o) => seen.has(o.tokenId)) }, scene: { ...state.scene, fog: ops && state.scene.map ? { [state.scene.map]: ops } : {}, objects: state.scene.map && state.scene.objects?.[state.scene.map] ? { [state.scene.map]: objectsFor(state.scene.objects[state.scene.map], false) } : undefined } };
 }
 
 type MsgRow = { id: number; user_id: number | null; who: string; scope: Msg["scope"]; peer: number | null; kind: Msg["kind"]; text: string; payload: string | null; created_at: string };
@@ -353,19 +343,15 @@ export async function runAction(cid: number, user: User, a: any): Promise<unknow
         if (f.on === false) delete state.scene.fog[key];
         if (f.clear) state.scene.fog[key] = [];
         if (f.undo && cur) state.scene.fog[key] = cur.slice(0, -1);
+        if (f.all) state.scene.fog[key] = [{ x: 0, y: 0, w: 100, h: 100 }];
         if (f.add) {
-          const r1 = (n: unknown, lo: number, hi: number) => Math.round(clamp(n, lo, hi) * 10) / 10;
-          let o: FogOp | null = null;
-          if (f.add.s === "p" && Array.isArray(f.add.pts) && f.add.pts.length >= 6) {
-            const pts = (f.add.pts as unknown[]).slice(0, 400).map((n) => r1(n, 0, 100));
-            if (pts.length % 2) pts.pop();
-            const xs = pts.filter((_, i) => i % 2 === 0), ys = pts.filter((_, i) => i % 2 === 1);
-            const x = Math.min(...xs), y = Math.min(...ys);
-            o = { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y, s: "p", pts };
-          } else o = { x: r1(f.add.x, -100, 100), y: r1(f.add.y, -100, 100), w: r1(f.add.w, 0, 300), h: r1(f.add.h, 0, 300), ...(f.add.s === "c" ? { s: "c" as const } : {}) };
-          if (f.add.hide) o.hide = true;
-          if (o.w >= 0.5 && o.h >= 0.5) state.scene.fog[key] = [...(state.scene.fog[key] || []), o].slice(-120);
+          const o = cleanOp(f.add);
+          if (o) state.scene.fog[key] = [...(state.scene.fog[key] || []), o].slice(-FOG_MAX);
         }
+      }
+      if (a.grid !== undefined && state.scene.map) {
+        const key = state.scene.map, grids = (state.scene.grids ??= {}), g = a.grid === null ? null : cleanGrid(a.grid);
+        if (g) grids[key] = g; else if (a.grid === null) delete grids[key];
       }
       if (a.rotate && state.scene.map) {
         // gira 90° no sentido horário: o ponto (x, y) vai para (100 − y, x); tokens, névoa e recorte acompanham o mapa
@@ -374,7 +360,11 @@ export async function runAction(cid: number, user: User, a: any): Promise<unknow
         if (!rots[key]) delete rots[key];
         for (const t of state.tokens) { const x = t.x; t.x = 100 - t.y; t.y = x; }
         const fog = state.scene.fog[key];
-        if (fog) state.scene.fog[key] = fog.map((o) => ({ ...o, x: 100 - o.y - o.h, y: o.x, w: o.h, h: o.w, ...(o.pts ? { pts: o.pts.map((v, i, p) => (i % 2 === 0 ? 100 - p[i + 1] : p[i - 1])) } : {}) }));
+        if (fog) state.scene.fog[key] = fog.map(rotateOp);
+        const grid = state.scene.grids?.[key];
+        if (grid) state.scene.grids![key] = rotateGrid(grid);
+        const objs = state.scene.objects?.[key];
+        if (objs) state.scene.objects![key] = objs.map(rotateObj);
         const c = state.scene.crops[key];
         if (c) state.scene.crops[key] = { t: c.l, r: c.t, b: c.r, l: c.b };
       }
@@ -491,6 +481,27 @@ export async function runAction(cid: number, user: User, a: any): Promise<unknow
       if (!isMaster && !(c.kind === "nota" && c.by_name === myName)) throw new HttpError(403, "Você não pode apagar isto.");
       await run("DELETE FROM clues WHERE id = ?", Number(a.id));
       return await pushClues(cid);
+    }
+    case "obj": {
+      // Objetos do mapa atual: pôr, mover, redimensionar, mostrar/ocultar, apagar (só o mestre)
+      master();
+      const key = state.scene.map;
+      if (!key) return;
+      const all = (state.scene.objects ??= {}), cur = all[key] || [];
+      const next = applyObjOp(cur, a.op, () => randomBytes(4).toString("hex"));
+      if (next === cur) return;
+      if (next.length) all[key] = next; else delete all[key];
+      await commit();
+      return;
+    }
+    case "ping": {
+      // Marca um ponto do mapa para todos (qualquer participante).
+      if (!isMaster && !mine) throw new HttpError(403, "Você não está nesta mesa.");
+      if (state.scene.hidden && !isMaster) return;
+      const r1 = (v: unknown) => Math.round(clamp(v, 0, 100) * 10) / 10;
+      state.scene.ping = { x: r1(a.x), y: r1(a.y), by: str(myName, 40), n: (state.scene.ping?.n ?? 0) + 1 };
+      await commit();
+      return;
     }
     case "res": {
       // Altera PV/PE/SAN atuais de uma ficha da mesa (dono ou mestre).

@@ -394,7 +394,7 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
       </header>
 
       <div className="mesa-body" style={{ flex: 1, minHeight: 0, display: "flex" }}>
-        {isMaster ? <CombatPanel v={v} act={act} open={left} setOpen={setLeft} onSheet={openToken} onPicker={() => { setPicker(true); setSel(null); }} onNpc={addNpc} onSelect={select} /> : agents}
+        {isMaster ? <CombatPanel v={v} act={act} open={left} setOpen={setLeft} onSheet={openToken} onPicker={() => { setPicker(true); setSel(null); }} onNpc={addNpc} onSelect={select} onMemberSheet={setSheetOf} /> : agents}
 
         <main className="mesa-main" style={{ flex: isMaster ? "999 1 520px" : "999 1 560px", minWidth: 0, minHeight: 0, padding: 20, boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 16, overflowY: "auto" }}>
           {isMaster && (
@@ -408,7 +408,7 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
             <div className="ph" style={{ flex: 1, minHeight: 340, borderRadius: 16, border: "1px solid var(--color-line)", display: "flex", alignItems: "center", justifyContent: "center", padding: 24, textAlign: "center", color: "var(--color-muted)" }}>O mestre ocultou a cena. Aguarde a próxima revelação…</div>
           ) : (
             <MapBoard state={state} isMaster={isMaster} meId={me.id} selected={sel} turnToken={turn?.tokenId ?? null} onSelect={select} onEdit={edit || !(isMaster || (selTk?.kind === "pc" && selTk.userId === me.id)) ? undefined : () => setEdit(true)} onMove={moveToken}
-              onRemove={(tid) => { void act("token.remove", { id: tid }); select(null); }} onCrop={isMaster ? (c) => void act("scene", { crop: c }) : undefined} onRotate={isMaster ? () => void act("scene", { rotate: true }) : undefined} onFog={isMaster ? (f) => void act("scene", { fog: f }) : undefined} onBackground={() => setPicker(false)}
+              onRemove={(tid) => { void act("token.remove", { id: tid }); select(null); }} onCrop={isMaster ? (c) => void act("scene", { crop: c }) : undefined} onRotate={isMaster ? () => void act("scene", { rotate: true }) : undefined} onFog={isMaster ? (f) => void act("scene", { fog: f }) : undefined} onGrid={isMaster ? (g) => void act("scene", { grid: g }) : undefined} onPing={(x, y) => void act("ping", { x, y })} onObj={isMaster ? (op) => void act("obj", { op }) : undefined} onBackground={() => setPicker(false)}
               border={isMaster ? "2px solid var(--color-gold)" : "1px solid " + (pc || "var(--color-line)")} glow={pc ? `inset 0 0 90px ${pc}47` : undefined}>
               {presence && !(isMaster && picker) && (
                 <span style={{ position: "absolute", top: isMaster ? 58 : 14, left: 14, zIndex: 15, display: "flex", alignItems: "center", gap: 8, padding: "6px 12px 6px 6px", borderRadius: 99, background: "rgb(var(--bg-rgb) / 0.85)", fontSize: 13, pointerEvents: "none" }}><ElementBadge el={presence} size={28} />Presença paranormal: {presence}</span>

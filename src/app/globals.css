@@ -134,6 +134,7 @@ input[type="checkbox"]:checked { animation: springBox .55s cubic-bezier(.3, 1.4,
 @keyframes d20spin { 0% { transform: rotateX(0) rotateY(0) rotateZ(0) scale(.6); } 35% { transform: rotateX(300deg) rotateY(160deg) rotateZ(120deg) scale(1.12); } 70% { transform: rotateX(560deg) rotateY(300deg) rotateZ(250deg) scale(.95); } 100% { transform: rotateX(720deg) rotateY(360deg) rotateZ(360deg) scale(1); } }
 @keyframes d20land { 0% { transform: scale(1.25); } 45% { transform: scale(.9); } 75% { transform: scale(1.06); } 100% { transform: scale(1); } }
 @keyframes d20glow { 0%, 100% { filter: drop-shadow(0 0 6px rgb(var(--gold-rgb) / .35)); } 50% { filter: drop-shadow(0 0 18px rgb(var(--gold-rgb) / .8)); } }
+@keyframes mapPing { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
 @keyframes rollIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .d20-spin { animation: d20spin .95s cubic-bezier(.2, .65, .3, 1) both, d20glow .5s ease-in-out infinite; }
 .d20-land { animation: d20land .5s cubic-bezier(.3, 1.5, .5, 1) both; }

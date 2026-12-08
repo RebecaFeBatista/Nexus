@@ -1,4 +1,5 @@
 // Copia o material de uma missão pronta para o acervo do usuário e, se pedido, para dentro de uma campanha. Só no servidor.
+import { randomFileId } from "@/lib/files";
 import { all, batch, run } from "../db";
 import { HttpError, type TableState } from "../mesa";
 import { cleanData, type VaultKind } from "../acervo";
@@ -49,6 +50,8 @@ export async function missionCover(userId: number, m: Mission, origin: string): 
   try {
     const res = await fetch(origin + m.dir + (m.cover ?? m.maps[0][0]) + ".webp");
     if (!res.ok) return null;
-    return (await run("INSERT INTO files (user_id, mime, data) VALUES (?,?,?)", userId, "image/webp", new Uint8Array(await res.arrayBuffer()))).lastId;
+    const id = randomFileId();
+    await run("INSERT INTO files (id, user_id, mime, data) VALUES (?,?,?,?)", id, userId, "image/webp", new Uint8Array(await res.arrayBuffer()));
+    return id;
   } catch { return null; }
 }
