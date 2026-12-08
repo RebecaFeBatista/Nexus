@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { setDiceAnim, useDiceAnim } from "@/components/Die3D";
 import { useRouter } from "next/navigation";
 import { call, upload } from "@/lib/client";
 import { ask } from "@/components/Confirm";
@@ -13,6 +14,7 @@ export function ContaClient({ user, counts }: { user: Me; counts: { camps: numbe
   const [pass, setPass] = useState({ current: "", next: "", again: "" });
   const [del, setDel] = useState("");
   const [busy, setBusy] = useState("");
+  const diceAnim = useDiceAnim();
   const [msg, setMsg] = useState<{ where: string; ok: boolean; text: string } | null>(null);
 
   /** Roda uma ação da conta mostrando o resultado no bloco em que ela foi disparada. */
@@ -67,6 +69,14 @@ export function ContaClient({ user, counts }: { user: Me; counts: { camps: numbe
         {note("senha")}
         <button className="btn btn-gold self-start" disabled={!!busy || !pass.current || pass.next.length < 6 || !pass.again}>Trocar senha</button>
       </form>
+
+      <section className="card flex flex-col gap-3" aria-labelledby="c-pref">
+        <h2 id="c-pref" className="h2 !mb-0">Preferências</h2>
+        <label className="flex cursor-pointer items-center gap-3 text-sm">
+          <input type="checkbox" checked={diceAnim} onChange={(e) => setDiceAnim(e.target.checked)} className="h-5 w-5" style={{ accentColor: "var(--color-gold)" }} />
+          <span>Animação dos dados 3D nas rolagens<span className="block text-muted">Desligada, o resultado aparece direto. Vale só para este aparelho.</span></span>
+        </label>
+      </section>
 
       <section className="card flex flex-col gap-3" style={{ borderColor: "var(--color-err)" }} aria-labelledby="c-apagar">
         <h2 id="c-apagar" className="h2 !mb-0" style={{ color: "var(--color-err)" }}>Apagar conta</h2>

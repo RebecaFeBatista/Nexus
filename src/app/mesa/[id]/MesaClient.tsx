@@ -14,6 +14,7 @@ import { ThreatSheet } from "@/components/ThreatSheet";
 import { ThemeButton } from "@/components/ThemePicker";
 import { MapBoard } from "./MapBoard";
 import { RollShow } from "./RollShow";
+import { DiceRoller } from "./DiceRoller";
 import { SheetDrawer } from "./SheetDrawer";
 import { RightPanel, type RightTab } from "./RightPanel";
 import { CombatPanel, MediaTray } from "./MasterPanels";
@@ -38,6 +39,7 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
   const [left, setLeft] = useState(false);
   const [right, setRight] = useState(false);
   const [tray, setTray] = useState(false);
+  const [roller, setRoller] = useState(false);
   const [sel, setSel] = useState<string | null>(null);
   const [menu, setMenu] = useState<"buff" | "debuff" | null>(null);
   /** Painel do token: fechado por padrão (só o lápis aparece); abre pelo lápis. */
@@ -252,9 +254,11 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
   const creatureTools = isMaster && (
     <div style={{ position: "absolute", top: 12, left: 12, zIndex: 17, display: "flex", flexDirection: "column", gap: 8, maxWidth: "calc(100% - 24px)" }}>
       <div style={{ display: "flex", gap: 6 }}>
-        <button type="button" aria-expanded={picker} onClick={() => { setPicker(!picker); setSel(null); }} style={{ ...GOLD, minHeight: 36, padding: "0 12px", borderRadius: 8, fontSize: 13 }}>+ Token de criatura</button>
+        <button type="button" aria-expanded={picker} onClick={() => { setPicker(!picker); setRoller(false); setSel(null); }} style={{ ...GOLD, minHeight: 36, padding: "0 12px", borderRadius: 8, fontSize: 13 }}>+ Token de criatura</button>
         <button type="button" onClick={addNpc} style={{ ...OUTLINE, minHeight: 36, padding: "0 12px", borderRadius: 8, fontSize: 13, background: "rgb(var(--bg-rgb) / .85)" }}>+ NPC</button>
+        <button type="button" aria-expanded={roller} onClick={() => { setRoller(!roller); setPicker(false); }} style={{ ...OUTLINE, minHeight: 36, padding: "0 12px", borderRadius: 8, fontSize: 13, background: "rgb(var(--bg-rgb) / .85)" }}>Rolar dados</button>
       </div>
+      {roller && <DiceRoller hidden={hiddenRoll} setHidden={setHiddenRoll} onRoll={(ex) => void doRoll("Rolagem " + ex, ex, /^\d+d20(?!\d)/.test(ex) ? "test" : "sum")} />}
       {picker && (
         <div style={{ width: 290, maxWidth: "100%", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 8, padding: 10, borderRadius: 12, background: "rgb(var(--card-rgb) / 0.97)", border: "1px solid var(--color-accent)", boxShadow: "0 12px 28px rgba(0,0,0,.6)" }}>
           <input autoFocus value={monQ} onChange={(e) => setMonQ(e.target.value)} placeholder="Buscar ameaça" aria-label="Buscar ameaça" autoComplete="off" style={{ ...field, minHeight: 38, padding: "0 10px", font: `14px ${FONT}` }} />

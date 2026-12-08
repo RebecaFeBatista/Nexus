@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { RollResult } from "@/lib/rules";
 
 // Dados poliédricos em 3D feitos só com CSS: cada face é um SVG posicionado com matrix3d (sem WebGL).
@@ -74,6 +74,14 @@ function solid(faces: number): Face[] {
 const r2 = (x: number) => Math.round(x * 100) / 100;
 const m3d = (cols: number[]) => `matrix3d(${cols.map((x) => +x.toFixed(5)).join(",")})`;
 export const ROLL_MS = 1300;
+
+// preferência do aparelho: animação dos dados ligada ou não (em Minha conta)
+const PREF = "nexus_dados3d", subs = new Set<() => void>();
+const readPref = () => { try { return localStorage.getItem(PREF) !== "0"; } catch { return true; } };
+export function setDiceAnim(on: boolean) { try { localStorage.setItem(PREF, on ? "1" : "0"); } catch { /* sem armazenamento: vale só nesta visita */ } subs.forEach((f) => f()); }
+export function useDiceAnim() {
+  return useSyncExternalStore((cb) => { subs.add(cb); window.addEventListener("storage", cb); return () => { subs.delete(cb); window.removeEventListener("storage", cb); }; }, readPref, () => true);
+}
 /** Tipos de dado que têm modelo 3D. O d100 usa o corpo do d10. */
 export const has3D = (faces: number) => faces === 100 || faces in SOLIDS;
 
@@ -126,9 +134,10 @@ export function Die({ faces, value, roll = 0, size = 120, dim = false, tone, onD
   );
 }
 
-/** Os dados de uma rolagem, lado a lado. Num teste, só o dado que valeu fica aceso. Sem modelo 3D para o tipo de dado, não desenha nada. */
+/** Os dados de uma rolagem, lado a lado. Num teste, só o dado que valeu fica aceso. Sem modelo 3D para o tipo de dado, ou com a animação desligada, não desenha nada. */
 export function DiceRow({ roll, onDone }: { roll: RollResult; onDone?: () => void }) {
-  const ok = has3D(roll.faces), list = roll.dice.slice(0, 8);
+  const anim = useDiceAnim();
+  const ok = anim && has3D(roll.faces), list = roll.dice.slice(0, 8);
   const done = useRef(onDone); done.current = onDone;
   useEffect(() => { if (!ok) { const t = setTimeout(() => done.current?.(), 250); return () => clearTimeout(t); } }, [ok, roll]);
   if (!ok) return null;
