@@ -2,7 +2,7 @@
 import { ask } from "@/components/Confirm";
 import Link from "next/link";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { call } from "@/lib/client";
 import { portraitUrl, type Portrait } from "@/lib/rules";
 import { DatePicker } from "@/components/DatePicker";
@@ -15,7 +15,10 @@ const FMT: Record<string, string> = { serie: "Série", missao: "Missão", avulso
 
 export function HomeClient({ games, sheets, initialTab, joinOpen = false }: { games: Game[]; sheets: SheetCard[]; initialTab: "games" | "sheets"; joinOpen?: boolean }) {
   const router = useRouter();
-  const [tab, setTab] = useState(initialTab);
+  // A aba vem da URL: assim o link "Minhas fichas" do menu funciona mesmo com a Home já aberta.
+  const aba = useSearchParams().get("aba");
+  const tab = aba === null ? initialTab : aba === "fichas" ? "sheets" : "games";
+  const setTab = (id: "games" | "sheets") => window.history.replaceState(null, "", id === "sheets" ? "/?aba=fichas" : "/?aba=jogos");
   const [joining, setJoining] = useState(joinOpen);
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
