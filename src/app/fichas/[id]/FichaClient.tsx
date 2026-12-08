@@ -15,11 +15,12 @@ import {
   skillAllowance,
 } from "@/lib/rules";
 import { PresetImagePicker } from "@/components/PresetImagePicker";
+import { HAB_TIPOS, toEntry } from "@/lib/homebrew";
+import { HomebrewPicker, SaveHomebrew } from "./HomebrewPicker";
 
 const POS: Record<Attr, [number, number]> = { AGI: [124, 2], FOR: [10, 84], INT: [238, 84], PRE: [54, 216], VIG: [194, 216] };
 const TABS = [["agente", "Agente"], ["inv", "Habilidades e inventário"], ["rituais", "Rituais"], ["desc", "Descrição"]] as const;
 const RES = [["pv", "PV", "Pontos de vida", "var(--color-accent)"], ["pe", "PE", "Pontos de esforço", "var(--color-gold)"], ["san", "SAN", "Sanidade", "var(--color-text)"]] as const;
-const HAB_TIPOS = ["Origem", "Classe", "Trilha", "Paranormal", "Outro"];
 const num = (v: string) => (v === "" || v === "-" ? 0 : Math.round(Number(v)) || 0);
 
 export function FichaClient({ id, initial, back }: { id: number; initial: Sheet; back: string }) {
@@ -309,10 +310,14 @@ export function FichaClient({ id, initial, back }: { id: number; initial: Sheet;
                       <button aria-label="Remover habilidade" onClick={() => listDel("habs", i)} className="h-9 w-9 flex-none cursor-pointer rounded-lg border border-line bg-card text-text">×</button>
                     </div>
                     <textarea className={cell + " min-h-16 py-2"} placeholder="Custo em PE e descrição curta" value={h.desc} onChange={(e) => listSet("habs", i, { desc: e.target.value })} />
+                    <SaveHomebrew kind="habilidade" entry={h} />
                   </div>
                 ))}
                 {!s.habs.length && <p className="m-0 text-sm text-muted">Cadastre aqui o poder de origem, as habilidades de classe e de trilha.</p>}
-                <button onClick={() => up((cur) => ({ habs: [...cur.habs, { nome: "", tipo: cur.habs.length ? "Classe" : "Origem", desc: "" }] }))} className="btn btn-dash">+ Habilidade</button>
+                <div className="flex flex-wrap gap-2.5">
+                  <button onClick={() => up((cur) => ({ habs: [...cur.habs, { nome: "", tipo: cur.habs.length ? "Classe" : "Origem", desc: "" }] }))} className="btn btn-dash flex-1">+ Habilidade</button>
+                  <HomebrewPicker sheetId={id} kind="habilidade" onPick={(o) => up((cur) => ({ habs: [...cur.habs, toEntry("habilidade", o)] }))} />
+                </div>
               </div>
             </section>
 
@@ -335,10 +340,13 @@ export function FichaClient({ id, initial, back }: { id: number; initial: Sheet;
                   <input className={cell + " !text-title"} placeholder="Nome do item" value={it.nome} onChange={(e) => listSet("itens", i, { nome: e.target.value })} />
                   <GlideSelect label="Categoria" options={CATEGORIAS} value={it.cat} onChange={(v) => listSet("itens", i, { cat: v })} />
                   <input className={cell + " text-center"} aria-label="Espaços" inputMode="numeric" value={it.esp} onChange={(e) => listSet("itens", i, { esp: Math.max(0, num(e.target.value)) })} />
-                  <button aria-label={"Remover " + (it.nome || "item")} onClick={() => listDel("itens", i)} className="h-10 w-10 cursor-pointer rounded-lg border border-line bg-bg text-text">×</button>
+                  <span className="flex gap-1.5"><SaveHomebrew kind="equip" entry={it} compact /><button aria-label={"Remover " + (it.nome || "item")} onClick={() => listDel("itens", i)} className="h-10 w-10 cursor-pointer rounded-lg border border-line bg-bg text-text">×</button></span>
                 </div>
               ))}
-              <button onClick={() => up((cur) => ({ itens: [...cur.itens, { nome: "", cat: "0", esp: 1 }] }))} className="btn btn-dash mt-3 w-full">+ Item</button>
+              <div className="mt-3 flex flex-wrap gap-2.5">
+                <button onClick={() => up((cur) => ({ itens: [...cur.itens, { nome: "", cat: "0", esp: 1 }] }))} className="btn btn-dash flex-1">+ Item</button>
+                <HomebrewPicker sheetId={id} kind="equip" onPick={(o) => up((cur) => ({ itens: [...cur.itens, toEntry("equip", o)] }))} />
+              </div>
             </section>
           </div>
         )}
@@ -350,6 +358,7 @@ export function FichaClient({ id, initial, back }: { id: number; initial: Sheet;
               <span className="flex items-center gap-2 text-[13px] text-muted">DT dos rituais<span className="rounded-lg bg-gold px-3.5 py-1.5 text-lg font-bold text-bg shadow-gold" title="10 + limite de PE por rodada + Presença">{c.dtRitual}</span></span>
               <span className="rounded-lg border border-line px-3 py-2 text-[13px] text-muted">Custo por círculo: 1º 1 PE · 2º 3 PE · 3º 6 PE · 4º 10 PE</span>
               <button onClick={() => up((cur) => ({ rituais: [...cur.rituais, { nome: "", el: "", circ: 1, exec: EXECUCAO[0], alcance: ALCANCE[0], alvo: "", dur: "", resist: "", efeito: "" }] }))} className="btn btn-dash btn-sm">+ Ritual</button>
+              <HomebrewPicker sheetId={id} kind="ritual" className="btn btn-dash btn-sm" onPick={(o) => up((cur) => ({ rituais: [...cur.rituais, toEntry("ritual", o)] }))} />
             </div>
             {!s.rituais.length && <p className="m-0 text-sm text-muted">Nenhum ritual conhecido.</p>}
             <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(min(380px, 100%), 1fr))" }}>
@@ -383,6 +392,7 @@ export function FichaClient({ id, initial, back }: { id: number; initial: Sheet;
                       <label className="lb col-span-2">Resistência<input className="f !bg-card" placeholder="Teste de resistência" value={r.resist} onChange={(e) => listSet("rituais", i, { resist: e.target.value })} /></label>
                     </div>
                     <label className="lb">Efeito<textarea className="f !min-h-[90px] !bg-card" placeholder="Descrição do efeito" value={r.efeito} onChange={(e) => listSet("rituais", i, { efeito: e.target.value })} /></label>
+                    <SaveHomebrew kind="ritual" entry={r} />
                   </div>
                 );
               })}
