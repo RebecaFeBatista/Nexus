@@ -34,9 +34,9 @@ export function Header({ username }: { username: string }) {
   };
   const menu: React.CSSProperties = { position: "absolute", right: 0, top: "calc(100% + 8px)", zIndex: 50, background: "var(--color-card)", border: "1px solid var(--color-line)", borderRadius: 12, boxShadow: "0 12px 32px rgba(0,0,0,.5), 4px 5px 7px -4px var(--shadow-c)", padding: 12, animation: "fadeIn 150ms ease" };
   return (
-    <header style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "12px 32px", padding: "14px clamp(16px, 3vw, 40px)", borderBottom: "1px solid var(--color-line)", background: "var(--color-card)", position: "relative", zIndex: 20 }}>
+    <header className="site-header" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "12px 32px", padding: "14px clamp(16px, 3vw, 40px)", borderBottom: "1px solid var(--color-line)", background: "var(--color-card)", position: "relative", zIndex: 20 }}>
       <Link href="/" style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--color-text)" }}><Logo /></Link>
-      <nav style={{ display: "flex", gap: 4, flex: 1, flexWrap: "wrap" }}>
+      <nav className="site-nav" style={{ display: "flex", gap: 4, flex: 1, flexWrap: "wrap" }}>
         {NAV.map(([href, label]) => {
           const on = href === "/" ? path === "/" : path.startsWith(href);
           return <Link key={href} href={href} aria-current={on ? "page" : undefined} style={{ padding: "10px 14px", borderRadius: 8, fontWeight: 500, ...(on ? { background: "var(--color-gold)", color: "#0D0D0B" } : { color: "var(--color-text)" }) }}>{label}</Link>;
@@ -68,7 +68,7 @@ export function Header({ username }: { username: string }) {
       </div>
       <div style={{ position: "relative", zIndex: open === "user" ? 50 : undefined }}>
         <button type="button" aria-haspopup="menu" aria-expanded={open === "user"} onClick={() => setOpen(open === "user" ? "" : "user")} style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 44, background: "transparent", border: 0, color: "var(--color-text)", font: "inherit", cursor: "pointer", padding: 0 }}>
-          <span style={{ fontWeight: 500 }}>{username}</span>
+          <span className="user-name" style={{ fontWeight: 500 }}>{username}</span>
           <span aria-hidden="true" className="ph" style={{ width: 36, height: 36, borderRadius: "50%", border: "2px solid var(--color-accent)", boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, color: "var(--color-accent)" }}>{username.slice(0, 1).toUpperCase()}</span>
         </button>
         {open === "user" && (

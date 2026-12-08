@@ -146,7 +146,7 @@ export function FichaClient({ id, initial, back }: { id: number; initial: Sheet;
                     <span className="text-xs text-muted">{c.gastos}/{c.pontos} pontos</span>
                     <button onClick={() => setEditAttrs(!editAttrs)} className="btn btn-ghost btn-sm no-print">{editAttrs ? "Concluir" : "Editar"}</button>
                   </div>
-                  <div className="relative mx-auto h-80 w-[340px] max-w-full">
+                  <div className="attr-wheel relative mx-auto h-80 w-[340px]">
                     <svg viewBox="0 0 340 320" className="absolute inset-0 h-full w-full" aria-hidden="true"><polygon points="170,48 56,130 100,262 240,262 284,130" fill="none" stroke="var(--color-line)" strokeWidth="1.5" strokeDasharray="4 5" /><circle cx="170" cy="160" r="62" fill="#0D0D0B" stroke="var(--color-gold-dim)" /></svg>
                     <span className="absolute left-[112px] top-[150px] w-[116px] text-center text-[15px] font-bold tracking-[0.1em] text-title">ATRIBUTOS</span>
                     {ATTRS.map((a) => (
@@ -214,13 +214,13 @@ export function FichaClient({ id, initial, back }: { id: number; initial: Sheet;
                   <h2 className="h2 !mb-0 flex-1">Perícias</h2>
                   <button onClick={() => confirm("Zerar o treino de todas as perícias?") && up({ treino: {}, outros: {} })} className="btn btn-ghost btn-sm no-print">Limpar perícias</button>
                 </div>
-                <div className="grid gap-2 border-b border-line px-2 pb-2 text-[11px] uppercase tracking-wider text-muted" style={{ gridTemplateColumns: "minmax(0,1fr) 56px 76px 64px 64px 44px" }}>
+                <div className="skill-grid grid gap-2 border-b border-line px-2 pb-2 text-[11px] uppercase tracking-wider text-muted">
                   <span>Perícia</span><span>Dados</span><span>Treino</span><span>Outros</span><span>Bônus</span><span />
                 </div>
                 {c.skills.map((k) => {
                   const profI: number = k.name === "Profissão" ? 0 : k.name === "Profissão 2" ? 1 : -1;
                   return (
-                    <div key={k.name} className="grid items-center gap-2 border-b border-[#2A2925] px-2 py-1" style={{ gridTemplateColumns: "minmax(0,1fr) 56px 76px 64px 64px 44px", background: k.treino ? "rgb(var(--gold-rgb) / .12)" : undefined }}>
+                    <div key={k.name} className="skill-grid grid items-center gap-2 border-b border-[#2A2925] px-2 py-1" style={{ background: k.treino ? "rgb(var(--gold-rgb) / .12)" : undefined }}>
                       <span className="flex items-center gap-1 text-sm text-title">
                         {profI >= 0 ? <>Profissão <input aria-label="Qual profissão" placeholder="qual?" value={s.prof[profI]} onChange={(e) => up((cur) => { const p: string[] = [...cur.prof]; p[profI] = e.target.value; return { prof: [p[0], p[1]] }; })} className="min-w-0 flex-1 rounded border border-line bg-bg px-1.5 py-0.5 text-sm text-text" /></> : k.name}
                         <span className="font-bold text-accent">{k.mark}</span>
@@ -306,9 +306,9 @@ export function FichaClient({ id, initial, back }: { id: number; initial: Sheet;
                 <div className="lb md:col-span-2">Limite de crédito<span className="f calc">{c.patente.credito}</span></div>
                 <div className="lb">Carga<span className="f calc" style={c.sobrecarga ? { borderColor: "#E06A4E", color: "#E06A4E" } : undefined}>{c.carga} / {c.cargaMax}</span></div>
               </div>
-              <div className="grid gap-2.5 border-b border-line px-2 pb-2 text-[11px] uppercase tracking-wider text-muted" style={{ gridTemplateColumns: "minmax(0,1fr) 90px 80px 44px" }}><span>Item</span><span>Categoria</span><span>Espaços</span><span /></div>
+              <div className="inv-grid grid gap-2.5 border-b border-line px-2 pb-2 text-[11px] uppercase tracking-wider text-muted"><span>Item</span><span>Categoria</span><span>Espaços</span><span /></div>
               {s.itens.map((it, i) => (
-                <div key={i} className="grid items-center gap-2.5 border-b border-line px-2 py-2" style={{ gridTemplateColumns: "minmax(0,1fr) 90px 80px 44px" }}>
+                <div key={i} className="inv-grid grid items-center gap-2.5 border-b border-line px-2 py-2">
                   <input className={cell + " !text-title"} placeholder="Nome do item" value={it.nome} onChange={(e) => listSet("itens", i, { nome: e.target.value })} />
                   <GlideSelect label="Categoria" options={CATEGORIAS} value={it.cat} onChange={(v) => listSet("itens", i, { cat: v })} />
                   <input className={cell + " text-center"} aria-label="Espaços" inputMode="numeric" value={it.esp} onChange={(e) => listSet("itens", i, { esp: Math.max(0, num(e.target.value)) })} />
