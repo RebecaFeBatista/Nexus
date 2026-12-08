@@ -3,9 +3,9 @@
 import { ELEMENTS } from "./rules";
 import { findThreat, slugOf, type Threat } from "./threats";
 
-export const VAULT_KINDS = ["npc", "ameaca", "item", "pista", "mapa", "musica", "atmosfera"] as const;
+export const VAULT_KINDS = ["npc", "ameaca", "item", "pista", "mapa", "musica", "atmosfera", "efeito"] as const;
 /** Tipos do acervo que guardam um arquivo de áudio em vez de imagem. */
-export const isAudioKind = (k: string) => k === "musica" || k === "atmosfera";
+export const isAudioKind = (k: string) => k === "musica" || k === "atmosfera" || k === "efeito";
 export type VaultKind = (typeof VAULT_KINDS)[number];
 /** Ficha de ameaça personalizada. Perícias na ordem de THREAT_SKILLS; cada uma é [dados, bônus]. */
 export type ThreatStats = {

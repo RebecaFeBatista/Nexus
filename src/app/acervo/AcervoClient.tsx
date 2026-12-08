@@ -18,6 +18,7 @@ const TABS: { kind: VaultKind; label: string; one: string; icon: string; hint: s
   { kind: "pista", label: "Pistas", one: "pista", icon: I.search, hint: "Na mesa: aba Pistas → “Do meu acervo”. Entra oculta até você revelar." },
   { kind: "mapa", label: "Mapas", one: "mapa", icon: I.map, hint: "Na mesa: “Mapa e som” → Mapa. Seus mapas aparecem marcados como “Do acervo”." },
   { kind: "musica", label: "Músicas", one: "música", icon: I.music, hint: "Na mesa: “Mapa e som” → Música de fundo → “Do meu acervo”." },
+  { kind: "efeito", label: "Efeitos", one: "efeito", icon: I.sfx, hint: "Na mesa: “Mapa e som” → Efeitos sonoros → “Do meu acervo”. Toca uma vez, por cima de tudo." },
   { kind: "atmosfera", label: "Atmosferas", one: "atmosfera", icon: I.wind, hint: "Na mesa: “Mapa e som” → Atmosfera → “Do meu acervo”. Toca em loop, misturada com as outras." },
 ];
 const norm = (x: string) => x.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -51,7 +52,7 @@ export function AcervoClient({ initial }: { initial: VaultItem[] }) {
     try { const up = await upload(f); setDraft((d) => d && { ...d, name: d.name || f.name.replace(/\.[^.]+$/, "").slice(0, 60), data: { ...d.data, audio: up.url } }); } catch (e) { setError((e as Error).message); }
     setBusy(false);
   };
-  const fem = kind === "ameaca" || isAudioKind(kind);
+  const fem = kind === "ameaca" || kind === "musica" || kind === "atmosfera";
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!draft) return;
@@ -76,7 +77,7 @@ export function AcervoClient({ initial }: { initial: VaultItem[] }) {
     <main className="mx-auto max-w-[1360px] px-5 pb-16 pt-9 md:px-10">
       <section aria-labelledby="acervo-h" className="flex flex-col gap-[18px]">
         <div><p className="sig mb-1.5 mt-0 text-xl text-accent" aria-hidden="true">acervo</p><h1 id="acervo-h" className="m-0 text-[40px] text-title">Meu acervo</h1></div>
-        <p className="m-0 text-sm text-muted">Suas criações de mestre: NPCs, ameaças, itens, pistas, mapas, músicas e atmosferas. Ficam na sua conta e podem ser usadas em qualquer campanha que você mestrar.</p>
+        <p className="m-0 text-sm text-muted">Suas criações de mestre: NPCs, ameaças, itens, pistas, mapas, músicas, efeitos sonoros e atmosferas. Ficam na sua conta e podem ser usadas em qualquer campanha que você mestrar.</p>
         <div role="tablist" aria-label="Tipo" className="flex flex-wrap gap-1.5 border-b border-line pb-2.5">
           {TABS.map((t) => { const n = items.filter((i) => i.kind === t.kind).length, on = kind === t.kind; return (
             <button key={t.kind} role="tab" aria-selected={on} onClick={() => { setKind(t.kind); setDraft(null); setView(null); setQ(""); }} className={"flex min-h-10 cursor-pointer items-center gap-2 rounded-lg px-3.5 text-sm " + (on ? "border border-gold bg-gold text-bg" : "border border-line bg-transparent text-text")}>

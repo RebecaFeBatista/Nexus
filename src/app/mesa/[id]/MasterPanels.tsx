@@ -100,7 +100,7 @@ export function MediaTray({ v, act, pos, dur, current, say }: { v: TableView; ac
   const [vmaps, setVmaps] = useState<VaultItem[]>([]);
   useEffect(() => { if (open && tab === "mapa") call<VaultItem[]>("/api/vault?kind=mapa").then(setVmaps).catch(() => {}); }, [open, tab]);
   const [vsounds, setVsounds] = useState<VaultItem[]>([]);
-  useEffect(() => { if (open && (tab === "musica" || tab === "atmos")) call<VaultItem[]>("/api/vault?kind=" + (tab === "musica" ? "musica" : "atmosfera")).then(setVsounds).catch(() => {}); else setVsounds([]); }, [open, tab]);
+  useEffect(() => { if (open && tab !== "mapa") call<VaultItem[]>("/api/vault?kind=" + (tab === "musica" ? "musica" : tab === "efeitos" ? "efeito" : "atmosfera")).then(setVsounds).catch(() => {}); else setVsounds([]); }, [open, tab]);
   const m = v.state.media, scene = v.state.scene;
   const maps = mapsOf(v), tracks = tracksOf(m);
   const ambOn = [...AMBS.filter(([id]) => m.amb[id]?.on).map(([, n]) => n), ...(m.ambs ?? []).filter((s) => m.amb[ambKey(s.url)]?.on).map((s) => s.name)];
@@ -212,6 +212,7 @@ export function MediaTray({ v, act, pos, dur, current, say }: { v: TableView; ac
                 ))}
                 <button type="button" disabled={busy} onClick={() => pick("sfx")} style={{ ...DASHED, borderRadius: 8 }}>{busy ? "Enviando…" : "+ Efeito"}</button>
               </div>
+              {fromVault((url) => m.sfx.some((t) => t.url === url), (x) => void act("media", { addSfx: { url: x.data.audio, name: x.name } }))}
               {!m.sfx.length && <p style={{ margin: 0, fontSize: 13, color: "var(--color-muted)" }}>Nenhum efeito ainda. Envie arquivos curtos de áudio (porta rangendo, passos, tiro…) e toque com um clique.</p>}
               <p style={{ margin: 0, fontSize: 12, color: "var(--color-muted)" }}>Efeitos tocam uma vez, por cima da música e da atmosfera.</p>
             </>
