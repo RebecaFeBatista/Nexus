@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { TableView, Token } from "@/lib/mesa";
-import { EL_COLOR, ELEMENTS } from "@/lib/rules";
+import { compute, EL_COLOR, ELEMENTS, portraitUrl } from "@/lib/rules";
+import { applyInput, barState } from "@/lib/escudo";
 import { call, upload } from "@/lib/client";
 import { ambKey, type VaultItem } from "@/lib/acervo";
 import { ElementIcon } from "@/components/ElementIcon";
@@ -15,8 +16,9 @@ export const mapsOf = (v: TableView) => [...BASE_MAPS, ...v.state.scene.maps];
 const mmss = (s: number) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
 
 /** Painel esquerdo do mestre: ordem de combate. */
-export function CombatPanel({ v, act, open, setOpen, onSheet, onPicker, onNpc, onSelect }: { onNpc: () => void; v: TableView; act: Act; open: boolean; setOpen: (o: boolean) => void; onSheet: (t: Token) => void; onPicker: () => void; onSelect: (id: string) => void }) {
+export function CombatPanel({ v, act, open, setOpen, onSheet, onPicker, onNpc, onSelect, onMemberSheet }: { onMemberSheet: (userId: number) => void; onNpc: () => void; v: TableView; act: Act; open: boolean; setOpen: (o: boolean) => void; onSheet: (t: Token) => void; onPicker: () => void; onSelect: (id: string) => void }) {
   const sz = useSize(340, 220, 560);
+  const [mode, setMode] = useState<"combate" | "escudo">("combate");
   const { combat, tokens } = v.state;
   const rows = (combat.active ? combat.order.map((o) => ({ t: tokens.find((x) => x.id === o.tokenId), init: o.init as number | null })) : tokens.map((t) => ({ t, init: null as number | null }))).filter((r): r is { t: Token; init: number | null } => !!r.t);
   const info = (t: Token) => {
@@ -37,7 +39,8 @@ export function CombatPanel({ v, act, open, setOpen, onSheet, onPicker, onNpc, o
     <section aria-label="Controle de combate" className="mesa-side" data-open={open} style={panel(open, "l", sz.size, sz.dragging)}>
       {!open ? (
         <>
-          <button type="button" aria-label="Expandir combate" onClick={() => setOpen(true)} style={railBtn()}><Icon d={I.right} /></button>
+          <button type="button" aria-label="Expandir combate" onClick={() => { setMode("combate"); setOpen(true); }} style={railBtn()}><Icon d={I.right} /></button>
+          <button type="button" aria-label="Abrir escudo do mestre" title="Escudo do mestre: PV, PE e SAN de todos" onClick={() => { setMode("escudo"); setOpen(true); }} style={railBtn()}><Icon d={SHIELD} /></button>
           <span className="vert" style={vertical}>{combat.active ? "Combate · Rodada " + combat.round : "Combate"}</span>
           {rows.map(({ t }, i) => {
             const cur = combat.active && i === combat.turn, k = info(t);
@@ -53,10 +56,13 @@ export function CombatPanel({ v, act, open, setOpen, onSheet, onPicker, onNpc, o
           <div {...sz.handle("x", 1, "Redimensionar painel da esquerda")} />
           <div style={{ padding: 20, display: "flex", flexDirection: "column", gap: 12, overflowY: "auto" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <h2 style={{ margin: 0, flex: 1, font: `700 18px ${FONT}`, color: "var(--color-title)" }}>Combate</h2>
-              <span style={{ fontSize: 13, color: "var(--color-muted)" }}>{combat.active ? "Rodada " + combat.round : "Fora de combate"}</span>
+              <div role="tablist" aria-label="Painel do mestre" style={{ flex: 1, display: "flex", gap: 4, padding: 4, borderRadius: 10, background: "var(--color-card)", border: "1px solid var(--color-line)" }}>
+                {(["combate", "escudo"] as const).map((m) => <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)} style={{ flex: 1, minHeight: 36, borderRadius: 7, border: 0, cursor: "pointer", font: `600 14px ${FONT}`, background: mode === m ? "var(--color-gold)" : "transparent", color: mode === m ? "#0D0D0B" : "var(--color-text)" }}>{m === "combate" ? "Combate" : "Escudo"}</button>)}
+              </div>
+              {mode === "combate" && <span style={{ fontSize: 13, color: "var(--color-muted)" }}>{combat.active ? "Rodada " + combat.round : "Fora de combate"}</span>}
               <button type="button" aria-label="Minimizar combate" onClick={() => setOpen(false)} style={{ ...railBtn(), width: 40, height: 40 }}><Icon d={I.left} /></button>
             </div>
+            {mode === "escudo" ? <ShieldList v={v} act={act} onMemberSheet={onMemberSheet} /> : <>
             {!rows.length && <p style={{ margin: 0, fontSize: 14, color: "var(--color-muted)" }}>Nenhum token no mapa. Os jogadores colocam os próprios tokens; use “+ Criatura” para as ameaças.</p>}
             {rows.map(({ t, init }, i) => {
               const cur = combat.active && i === combat.turn, k = info(t);
@@ -80,10 +86,73 @@ export function CombatPanel({ v, act, open, setOpen, onSheet, onPicker, onNpc, o
             </div>
             <button type="button" onClick={() => act("combat.init")} style={{ minHeight: 44, borderRadius: 10, border: "1px solid var(--color-line)", background: "var(--color-card)", color: "var(--color-text)", font: `500 14px ${FONT}`, cursor: "pointer", boxShadow: SHADOW }}>Rolar iniciativa de todos</button>
             {combat.active && <button type="button" onClick={() => act("combat.end")} style={{ minHeight: 36, border: 0, background: "none", color: "var(--color-muted)", font: `13px ${FONT}`, cursor: "pointer", textDecoration: "underline" }}>Encerrar combate</button>}
+            </>}
           </div>
         </>
       )}
     </section>
+  );
+}
+
+const SHIELD = "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z";
+const RES = [["pv", "PV", "#c0483c"], ["pe", "PE", "#3f7fc4"], ["san", "SAN", "#8a5fc7"]] as const;
+const LOW = "#e2543f";
+const step: React.CSSProperties = { width: 32, height: 32, flex: "none", borderRadius: 8, border: "1px solid var(--color-line)", background: "var(--color-bg)", color: "var(--color-text)", font: `600 16px ${FONT}`, cursor: "pointer" };
+
+/** Escudo do mestre: PV, PE e SAN de todos os jogadores, com ajuste rápido. */
+function ShieldList({ v, act, onMemberSheet }: { v: TableView; act: Act; onMemberSheet: (userId: number) => void }) {
+  const [editing, setEditing] = useState<{ key: string; text: string } | null>(null);
+  if (!v.members.length) return <p style={{ margin: 0, fontSize: 14, color: "var(--color-muted)" }}>Nenhum jogador na mesa ainda.</p>;
+  return (
+    <>
+      {v.members.map((m) => {
+        const sh = m.sheet, bars = sh?.bars;
+        if (!sh || !bars || m.sheetId == null) return (
+          <div key={m.userId} style={{ padding: 12, borderRadius: 12, border: "1px dashed var(--color-line)", fontSize: 14, color: "var(--color-muted)", opacity: 0.8 }}>{m.username} · sem ficha</div>
+        );
+        const set = (k: "pv" | "pe" | "san", val: number) => { if (val !== bars[k]) void act("res", { sheetId: m.sheetId, k, v: val }); };
+        const rings = v.state.tokens.find((t) => t.kind === "pc" && t.userId === m.userId)?.rings ?? [];
+        const down = bars.max.pv > 0 && bars.pv <= 0;
+        return (
+          <div key={m.userId} style={{ display: "flex", flexDirection: "column", gap: 8, padding: 12, borderRadius: 12, background: "var(--color-card)", border: "1px solid " + (down ? LOW : "var(--color-line)"), boxShadow: SHADOW }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <Avatar img={portraitUrl(sh.portrait)} name={sh.name} size={36} ring="2px solid var(--color-gold)" />
+              <button type="button" onClick={() => onMemberSheet(m.userId)} aria-label={"Abrir ficha de " + sh.name} style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2, padding: 0, border: 0, background: "none", textAlign: "left", cursor: "pointer", fontFamily: FONT }}>
+                <span style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 600, fontSize: 14, color: "var(--color-title)" }}>
+                  <span title={m.online ? "Online" : "Offline"} style={{ width: 8, height: 8, flex: "none", borderRadius: "50%", background: m.online ? "#4caf6a" : "var(--color-line)" }} />
+                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sh.name}</span>
+                </span>
+                <span style={{ fontSize: 12, color: "var(--color-muted)" }}>{(sh.classe || "Sem classe") + " · NEX " + sh.nex + "%"}</span>
+              </button>
+              {down && <span style={{ padding: "2px 8px", borderRadius: 6, background: LOW, color: "#fff", font: `600 12px ${FONT}` }}>caído</span>}
+              {sh.full && <span title="Defesa" style={{ fontSize: 13, color: "var(--color-text)", whiteSpace: "nowrap" }}>DEF {compute(sh.full).defesa}</span>}
+            </div>
+            {RES.map(([k, label, color]) => {
+              const cur = bars[k], max = bars.max[k], st = barState(cur, max), key = m.userId + ":" + k, ed = editing?.key === key ? editing : null;
+              const commit = () => { if (ed) { const n = applyInput(ed.text, cur, max); if (n != null) set(k, n); } setEditing(null); };
+              return (
+                <div key={k} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <span style={{ width: 30, font: `600 12px ${FONT}`, color: "var(--color-muted)" }}>{label}</span>
+                  <span role="img" aria-label={label + " " + cur + " de " + max} style={{ flex: 1, height: 10, borderRadius: 5, background: "var(--color-bg)", border: "1px solid var(--color-line)", overflow: "hidden" }}>
+                    <span style={{ display: "block", height: "100%", width: st.pct + "%", background: st.low ? LOW : color, transition: "width 200ms" }} />
+                  </span>
+                  <button type="button" aria-label={"Tirar 1 de " + label + " de " + sh.name} disabled={cur <= 0} onClick={() => set(k, Math.max(0, cur - 1))} style={{ ...step, opacity: cur <= 0 ? 0.4 : 1 }}>−</button>
+                  {ed
+                    ? <input autoFocus className="f" aria-label={label + " de " + sh.name + ": valor ou ajuste (ex.: -7)"} value={ed.text} inputMode="text" onChange={(e) => setEditing({ key, text: e.target.value })} onBlur={() => setEditing(null)} onKeyDown={(e) => { if (e.key === "Enter") commit(); else if (e.key === "Escape") setEditing(null); }} style={{ width: 62, minHeight: 32, padding: "0 6px", textAlign: "center", fontSize: 13 }} />
+                    : <button type="button" title="Clique para digitar um valor ou um ajuste (ex.: -7, +3)" aria-label={"Editar " + label + " de " + sh.name + ", " + cur + " de " + max} onClick={() => setEditing({ key, text: "" })} style={{ width: 62, minHeight: 32, padding: 0, borderRadius: 8, border: "1px solid transparent", background: "none", cursor: "text", font: `600 13px ${FONT}`, color: st.low ? LOW : "var(--color-text)", whiteSpace: "nowrap" }}>{cur}/{max}</button>}
+                  <button type="button" aria-label={"Dar 1 de " + label + " para " + sh.name} disabled={cur >= max} onClick={() => set(k, Math.min(max, cur + 1))} style={{ ...step, opacity: cur >= max ? 0.4 : 1 }}>+</button>
+                </div>
+              );
+            })}
+            {!!rings.length && (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                {rings.map((r, i) => <span key={i} style={{ padding: "2px 8px", borderRadius: 6, fontSize: 12, border: "1px solid " + (r.t === "buff" ? "#4caf6a" : LOW), color: "var(--color-text)" }}>{r.l}</span>)}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </>
   );
 }
 

@@ -394,7 +394,7 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
       </header>
 
       <div className="mesa-body" style={{ flex: 1, minHeight: 0, display: "flex" }}>
-        {isMaster ? <CombatPanel v={v} act={act} open={left} setOpen={setLeft} onSheet={openToken} onPicker={() => { setPicker(true); setSel(null); }} onNpc={addNpc} onSelect={select} /> : agents}
+        {isMaster ? <CombatPanel v={v} act={act} open={left} setOpen={setLeft} onSheet={openToken} onPicker={() => { setPicker(true); setSel(null); }} onNpc={addNpc} onSelect={select} onMemberSheet={setSheetOf} /> : agents}
 
         <main className="mesa-main" style={{ flex: isMaster ? "999 1 520px" : "999 1 560px", minWidth: 0, minHeight: 0, padding: 20, boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 16, overflowY: "auto" }}>
           {isMaster && (
