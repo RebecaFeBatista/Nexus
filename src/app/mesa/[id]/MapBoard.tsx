@@ -7,20 +7,20 @@ import { clamp, FONT, initials } from "./ui";
 
 const SIZES = { s: 3, m: 4.5, l: 6.5, xl: 9 }; // largura do token em % da largura do mapa
 const RINGC = { buff: "#7FB069", debuff: "#E06A4E" };
-const ZB: React.CSSProperties = { width: 34, height: 34, borderRadius: 8, border: "1px solid var(--color-line)", background: "#0D0D0B", color: "var(--color-text)", cursor: "pointer", font: `600 16px ${FONT}` };
+const ZB: React.CSSProperties = { width: 34, height: 34, borderRadius: 8, border: "1px solid var(--color-line)", background: "var(--color-bg)", color: "var(--color-text)", cursor: "pointer", font: `600 16px ${FONT}` };
 const NOCROP: Crop = { l: 0, t: 0, r: 0, b: 0 };
 
 type Props = {
   state: TableState; isMaster: boolean; meId: number; selected: string | null; turnToken: string | null;
   onSelect: (id: string | null) => void; /** Abre o painel do token selecionado (lápis ao lado do token). Sem isto, o lápis não aparece. */ onEdit?: (id: string) => void; onMove: (id: string, x: number, y: number) => void; onRemove: (id: string) => void;
-  onCrop?: (c: Crop | null) => void; onBackground?: () => void;
+  onCrop?: (c: Crop | null) => void; onRotate?: () => void; onBackground?: () => void;
   /** Névoa (mestre): liga/desliga, revela ou cobre um retângulo, desfaz, cobre tudo. */
   onFog?: (f: { on?: boolean; add?: FogOp; undo?: boolean; clear?: boolean }) => void;
   border: string; glow?: string; children?: React.ReactNode;
 };
 
 /** Mapa da cena: tokens arrastáveis, zoom, pan e (para o mestre) recorte. Posições em % do mapa, iguais para todos. */
-export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect, onEdit, onMove, onRemove, onCrop, onBackground, onFog, border, glow, children }: Props) {
+export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect, onEdit, onMove, onRemove, onCrop, onRotate, onBackground, onFog, border, glow, children }: Props) {
   const layer = useRef<HTMLDivElement>(null);
   const view = useRef<HTMLDivElement>(null);
   const [ratio, setRatio] = useState(16 / 9);
@@ -37,6 +37,7 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
   const [fogDraft, setFogDraft] = useState<{ x0: number; y0: number; x1: number; y1: number; pts: number[] } | null>(null);
   const [fogShape, setFogShape] = useState<"r" | "c" | "p">("r");
   const map = state.scene.map;
+  const rot = (map && state.scene.rots?.[map]) || 0, side = rot % 180 !== 0;
   const saved = (map && state.scene.crops[map]) || NOCROP;
   const CR = cropDraft || saved;
   const cropped = !!(saved.l || saved.t || saved.r || saved.b);
@@ -66,9 +67,10 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
   useEffect(() => {
     if (!map) { setRatio(16 / 9); return; }
     const img = new Image();
-    img.onload = () => img.naturalHeight && setRatio(img.naturalWidth / img.naturalHeight);
+    // de lado (90° ou 270°) a área do mapa troca largura por altura
+    img.onload = () => img.naturalHeight && setRatio(side ? img.naturalHeight / img.naturalWidth : img.naturalWidth / img.naturalHeight);
     img.src = map;
-  }, [map]);
+  }, [map, side]);
   useEffect(() => { setCropDraft(null); }, [map, saved.l, saved.t, saved.r, saved.b]);
   // tamanho da área do mapa medido em JS: unidades cqh falham quando a altura vem só de min-height (layout de celular)
   const [box, setBox] = useState<{ w: number; h: number } | null>(null);
@@ -116,7 +118,7 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
         onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); cropRef.current = side; }} onPointerMove={cropMove}
         onPointerUp={() => { cropRef.current = null; if (cropDraft) onCrop?.(cropDraft); }} onPointerCancel={() => { cropRef.current = null; }}
         onKeyDown={(e) => { const d = horiz ? (e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0) : e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0; if (!d) return; e.preventDefault(); const c = { ...CR }; const sign = side === "l" || side === "t" ? d : -d; c[side] = clamp(c[side] + sign, 0, 90 - c[side === "l" ? "r" : side === "r" ? "l" : side === "t" ? "b" : "t"]); setCropDraft(c); onCrop?.(c); }}
-        style={{ position: "absolute", zIndex: 13, ...p, transform: "translate(-50%, -50%)", width: horiz ? 14 : 44, height: horiz ? 44 : 14, borderRadius: 7, border: "2px solid #0D0D0B", background: "var(--color-gold)", cursor: horiz ? "ew-resize" : "ns-resize", touchAction: "none", padding: 0 }} />
+        style={{ position: "absolute", zIndex: 13, ...p, transform: "translate(-50%, -50%)", width: horiz ? 14 : 44, height: horiz ? 44 : 14, borderRadius: 7, border: "2px solid var(--color-bg)", background: "var(--color-gold)", cursor: horiz ? "ew-resize" : "ns-resize", touchAction: "none", padding: 0 }} />
     );
   };
 
@@ -128,7 +130,7 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
         onPointerMove={(e) => { const p = panRef.current; if (p) setPan({ x: p.x + e.clientX - p.px, y: p.y + e.clientY - p.py }); }}
         onPointerUp={() => { panRef.current = null; setPanning(false); }} onPointerCancel={() => { panRef.current = null; setPanning(false); }}
         style={{ position: "absolute", left: "50%", top: "50%", containerType: "inline-size", aspectRatio: String(ratio), width: box ? Math.min(box.w, box.h * ratio) * zoom : `calc(min(100cqw, 100cqh * ${ratio}) * ${zoom})`, transform: `translate(calc(-50% + ${pan.x}px), calc(-50% + ${pan.y}px))`, touchAction: "none", cursor: panning ? "grabbing" : "grab", transition: panning || drag || cropDraft ? undefined : "width 160ms ease" }}>
-        <div data-bg="1" aria-hidden="true" style={{ position: "absolute", inset: 0, pointerEvents: "none", background: map ? `url(${map}) center/100% 100% no-repeat` : "repeating-linear-gradient(135deg, var(--color-card) 0 12px, #14140F 12px 24px)", clipPath: cropping ? undefined : `inset(${CR.t}% ${CR.r}% ${CR.b}% ${CR.l}%)`, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--color-muted)", fontSize: 14 }}>{map ? "" : "Cena ativa · sem mapa"}</div>
+        <div data-bg="1" aria-hidden="true" style={{ position: "absolute", inset: 0, pointerEvents: "none", background: map ? undefined : "repeating-linear-gradient(135deg, var(--color-card) 0 12px, var(--color-deep) 12px 24px)", clipPath: cropping ? undefined : `inset(${CR.t}% ${CR.r}% ${CR.b}% ${CR.l}%)`, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--color-muted)", fontSize: 14 }}>{map ? <span style={{ position: "absolute", left: "50%", top: "50%", width: side ? `${100 / ratio}cqw` : "100%", height: side ? "100cqw" : "100%", transform: `translate(-50%, -50%) rotate(${rot}deg)`, background: `url(${map}) center/100% 100% no-repeat` }} /> : "Cena ativa · sem mapa"}</div>
         {fog && (
           <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", opacity: isMaster ? 0.6 : 1 }}>
             <mask id="nexus-fog">
@@ -154,10 +156,10 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
             disc = { width: u + "cqw", height: u * 2 + "cqw", filter: f.join(" "), background: `url(${t.img}) center bottom/contain no-repeat`, ...(sel ? { outline: "2px dashed var(--color-accent)", outlineOffset: 4, borderRadius: 8 } : {}) };
           } else {
             const sh: string[] = [];
-            t.rings.forEach((r, i) => { sh.push(`0 0 0 ${2 + i * 6}px #0D0D0B`, `0 0 0 ${5 + i * 6}px ${RINGC[r.t]}`); });
+            t.rings.forEach((r, i) => { sh.push(`0 0 0 ${2 + i * 6}px var(--color-bg)`, `0 0 0 ${5 + i * 6}px ${RINGC[r.t]}`); });
             if (turn) sh.push(`0 0 14px ${4 + t.rings.length * 6}px rgb(var(--gold-rgb) / .75)`);
             sh.push("0 6px 14px rgba(0,0,0,.55)");
-            disc = { width: u + "cqw", height: u + "cqw", boxSizing: "border-box", borderRadius: t.shape === "square" ? "18%" : "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: `max(11px, ${(u * 0.32).toFixed(2)}cqw)`, fontWeight: 700, color: t.kind === "npc" ? col : "#0D0D0B",
+            disc = { width: u + "cqw", height: u + "cqw", boxSizing: "border-box", borderRadius: t.shape === "square" ? "18%" : "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: `max(11px, ${(u * 0.32).toFixed(2)}cqw)`, fontWeight: 700, color: t.kind === "npc" ? col : "var(--color-bg)",
               background: t.img ? `var(--color-card) url(${t.img}) center ${t.cut ? "8%" : "20%"}/cover no-repeat` : t.kind === "npc" ? `radial-gradient(circle, ${col}33, transparent 70%) var(--color-card)` : col,
               border: "2px solid " + col, boxShadow: sh.join(","), ...(sel ? { outline: "2px dashed var(--color-accent)", outlineOffset: 6 + t.rings.length * 6 } : {}) };
           }
@@ -165,7 +167,7 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
             <Fragment key={t.id}>
             {sel && onEdit && drag?.id !== t.id && (
               <button type="button" aria-label={"Editar " + t.name} title="Editar token: dano, cura, efeitos, dados" onPointerDown={(e) => e.stopPropagation()} onClick={() => onEdit(t.id)}
-                style={{ position: "absolute", left: `calc(${p.x}% + ${u / 2}cqw)`, top: `calc(${p.y}% - ${(free ? u : u / 2)}cqw - 12px)`, transform: "translate(-30%, -70%)", zIndex: 9, width: 30, height: 30, borderRadius: "50%", border: "2px solid #0D0D0B", background: "var(--color-gold)", color: "#0D0D0B", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 4px 10px rgba(0,0,0,.6)" }}>
+                style={{ position: "absolute", left: `calc(${p.x}% + ${u / 2}cqw)`, top: `calc(${p.y}% - ${(free ? u : u / 2)}cqw - 12px)`, transform: "translate(-30%, -70%)", zIndex: 9, width: 30, height: 30, borderRadius: "50%", border: "2px solid var(--color-bg)", background: "var(--color-gold)", color: "#0D0D0B", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 4px 10px rgba(0,0,0,.6)" }}>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
               </button>
             )}
@@ -182,7 +184,7 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
                 {!t.img && (t.kind === "npc" && t.el && EL_COLOR[t.el] ? <ElementIcon el={t.el} size={0} style={{ width: "58%", height: "58%" }} /> : initials(t.name))}
               </span>
               {mine && <span aria-hidden="true" style={{ position: "absolute", top: -26, left: "50%", transform: "translateX(-50%)", padding: "2px 8px", borderRadius: 6, background: "var(--color-gold)", color: "#0D0D0B", font: `700 11px ${FONT}`, letterSpacing: ".08em", whiteSpace: "nowrap", boxShadow: "0 4px 10px rgba(0,0,0,.5)" }}>VOCÊ ▾</span>}
-              <span style={{ fontSize: 12, lineHeight: 1.2, padding: "2px 8px", borderRadius: 99, whiteSpace: "nowrap", ...(mine ? { color: "#0D0D0B", background: "var(--color-gold)", fontWeight: 700, border: "1px solid var(--color-gold)" } : { color: "var(--color-text)", background: "rgba(13,13,11,.85)", border: "1px solid " + (sel ? "var(--color-accent)" : "var(--color-line)") }) }}>{mine ? "Você" : t.name}{isMaster && t.kind === "npc" && t.pvMax ? ` · ${t.pv}/${t.pvMax}` : ""}</span>
+              <span style={{ fontSize: 12, lineHeight: 1.2, padding: "2px 8px", borderRadius: 99, whiteSpace: "nowrap", ...(mine ? { color: "#0D0D0B", background: "var(--color-gold)", fontWeight: 700, border: "1px solid var(--color-gold)" } : { color: "var(--color-text)", background: "rgb(var(--bg-rgb) / .85)", border: "1px solid " + (sel ? "var(--color-accent)" : "var(--color-line)") }) }}>{mine ? "Você" : t.name}{isMaster && t.kind === "npc" && t.pvMax ? ` · ${t.pv}/${t.pvMax}` : ""}</span>
               {t.rings.length > 0 && <span style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 3, maxWidth: 140 }}>{t.rings.map((r, i) => <span key={i} style={{ fontSize: 10, padding: "1px 6px", borderRadius: 99, color: "#0D0D0B", background: RINGC[r.t] }}>{r.l}</span>)}</span>}
             </button>
             </Fragment>
@@ -209,6 +211,7 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
         {isMaster && onFog && map && !cropping && (
           <button type="button" aria-pressed={!!fogMode} title="Névoa: os jogadores só veem as áreas que você revelar" onClick={() => { if (fogMode) { setFogMode(null); return; } if (!fog) onFog({ on: true }); setFogMode("reveal"); onSelect(null); }} style={{ ...ZB, width: "auto", padding: "0 10px", fontSize: 13, ...(fogMode ? { background: "var(--color-gold)", color: "#0D0D0B", border: 0 } : fog ? { border: "1px solid var(--color-accent)" } : {}) }}>{fogMode ? "Concluir névoa" : fog ? "Névoa · editar" : "Névoa"}</button>
         )}
+        {isMaster && onRotate && map && !fogMode && !cropping && <button type="button" title="Gira o mapa 90°; tokens, névoa e recorte giram junto" onClick={onRotate} style={{ ...ZB, width: "auto", padding: "0 10px", fontSize: 13 }}>Girar</button>}
         {isMaster && onCrop && map && !fogMode && (
           <>
             <button type="button" aria-pressed={cropping} onClick={() => { setCropping(!cropping); onSelect(null); }} style={{ ...ZB, width: "auto", padding: "0 10px", fontSize: 13, ...(cropping ? { background: "var(--color-gold)", color: "#0D0D0B", border: 0 } : {}) }}>{cropping ? "Concluir recorte" : "Recortar"}</button>

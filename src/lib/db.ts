@@ -23,6 +23,8 @@ async function ensureSchema(client: Client) {
   const libraryCols = new Set(library.rows.map((row) => String(row.name)));
   if (!libraryCols.has("img")) await client.execute("ALTER TABLE library ADD COLUMN img TEXT");
   if (!libraryCols.has("notes")) await client.execute("ALTER TABLE library ADD COLUMN notes TEXT NOT NULL DEFAULT ''");
+  const users = await client.execute("PRAGMA table_info(users)");
+  if (!users.rows.some((row) => String(row.name) === "avatar")) await client.execute("ALTER TABLE users ADD COLUMN avatar TEXT");
   const campaigns = await client.execute("PRAGMA table_info(campaigns)");
   if (!campaigns.rows.some((row) => String(row.name) === "rev")) await client.execute("ALTER TABLE campaigns ADD COLUMN rev INTEGER NOT NULL DEFAULT 0");
 }

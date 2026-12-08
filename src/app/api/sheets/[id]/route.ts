@@ -1,5 +1,5 @@
 import { api, body } from "@/lib/http";
-import { all, get, run } from "@/lib/db";
+import { all, batch, get, run } from "@/lib/db";
 import { compute, normalizeSheet } from "@/lib/rules";
 import { HttpError, pushMembers } from "@/lib/mesa";
 
@@ -29,5 +29,7 @@ export const PUT = api<Ctx>(async (req, user, { params }) => {
 export const DELETE = api<Ctx>(async (_req, user, { params }) => {
   const id = Number((await params).id);
   await own(id, user.id);
-  await run("DELETE FROM sheets WHERE id = ?", id);
+  const camps = await all<{ campaign_id: number }>("SELECT campaign_id FROM members WHERE sheet_id = ?", id);
+  await batch([{ sql: "UPDATE members SET sheet_id = NULL WHERE sheet_id = ?", args: [id] }, { sql: "DELETE FROM sheets WHERE id = ?", args: [id] }]);
+  for (const m of camps) pushMembers(m.campaign_id);
 });

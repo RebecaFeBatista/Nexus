@@ -1,0 +1,448 @@
+{
+ "title": "O Voo da Morte",
+ "nex": 5,
+ "players": "Agentes de NEX 5% (ideal para grupos iniciantes e veteranos; adaptável para NEX 0%, 10% ou 15%)",
+ "synopsis": "Durante um voo comercial de rotina rumo ao interior, uma série de eventos estranhos e assustadores toma conta da cabine e obriga o avião a fazer um pouso forçado em um aeroporto abandonado. Sem sinal, sem resgate e cercados por uma noite que não termina, os agentes precisam investigar o lugar para descobrir o que os trouxe até ali e impedir que mais inocentes tenham o mesmo destino.",
+ "roteiro": [
+  {
+   "titulo": "Visão geral e adaptação",
+   "texto": "Missão em duas partes: a Parte 1 (A Caçada) é linear e se passa dentro do avião; a Parte 2 (O Abate) é uma exploração livre do Aeroporto Regional de Vista Verde. Por trás de tudo está um traumático de Energia nascido de um desastre aéreo em 1971, que a cada 13 anos atrai um novo avião. NEX 0%: malas causam 1d4, sem o 2º dissociado na Cena 4, 1 dissociado para cada 2 personagens no lobby, encontros mais fracos (1d3 dissociados; 1d8 eletricidade; 1d4 mental) e o traumático já começa com uma fraqueza do Enigma. NEX 10%: +1 dissociado em todo encontro. NEX 15%: idem, anárquico na 3ª rodada e dois dissociados na 5ª da Cena 5, encontros aleatórios com 1d8 e traumático atacando já na 1ª rodada."
+  },
+  {
+   "titulo": "Prólogo — Embarque",
+   "texto": "Os agentes embarcam (sugestão: de Viracopos para Cáceres, MT, para buscar uma relíquia). Cada jogador descreve seu personagem e escolhe a posição no avião: frente (poltronas 1-7), meio (8-13) ou fundos (14-20) — isso importa na Cena 4. Armas vão despachadas no compartimento de carga, inacessível em voo. Levar uma arma para a cabine exige um plano e teste com DT 20 ou mais (ex.: Diplomacia para policial; Crime DT 25 para esconder na mochila). Falha: constrangimento na sala da polícia e equipamento retido."
+  },
+  {
+   "titulo": "Parte 1, Cena 1 — Premonição",
+   "texto": "Tempo livre no voo para interagir com tripulantes e passageiros. Quem ler o cartão de segurança ganha +1 dado em um teste feito dentro do avião. Depois, role 1d10 na lista de passageiros: essa pessoa acorda aos gritos de um pesadelo. Vontade DT 15 ou perde 1 de Sanidade. Juliana tenta impedir conversas, mas cede a uma justificativa plausível; Diplomacia DT 15 (ou Medicina, Religião etc.) faz o passageiro contar o sonho: uma nuvem escura cheia de rostos gigantes rindo e batendo nas janelas — presságio do que vem."
+  },
+  {
+   "titulo": "Parte 1, Cena 2 — Turbulência",
+   "texto": "Turbulência forte abre os bagageiros e solta o carrinho de comida. Há 1d4+1 pessoas ameaçadas por malas mais um passageiro caído no caminho do carrinho (role 1d10 para cada). Alcançar alguém: Acrobacia DT 15; então proteger com o corpo (o agente sofre o dano) ou segurar o objeto (Força DT 15; falha atinge os dois). Dano: 1d6+1 impacto. Passageiro atingido morre se não receber primeiros socorros em uma rodada (Juliana cuida de um só). Quem ficar sentado rola 1d6: ímpar, leva uma mala (1d6+1, Reflexos DT 15 reduz à metade). Juliana fica furiosa com a companhia aérea."
+  },
+  {
+   "titulo": "Parte 1, Cena 3 — Pane",
+   "texto": "A copilota anuncia desvio para o aeroporto mais próximo e o avião entra em uma nuvem negra. As luzes se apagam e, num lampejo, surgem dezenas de vultos de bocas enormes entre as poltronas: Vontade DT 20 ou perde 1d6 de Sanidade. Em seguida ficam só as luzes de emergência avermelhadas e nenhum vulto. Os agentes podem investigar livremente; apenas Ocultismo DT 20 revela algo — as luzes piscam em rosa e roxo, sinal sutil de Energia. Os NPCs reagem conforme os agentes agiram na Cena 2 (heróis ou suspeitos)."
+  },
+  {
+   "titulo": "Parte 1, Cena 4 — Dissociação",
+   "texto": "Combate contra três dissociados no corredor estreito (só dois personagens adjacentes a cada criatura; pular poltronas: ação de movimento + Acrobacia ou Atletismo DT 10). 1ª rodada: o primeiro ataca Juliana (1d4: 2 ou 4 = mordida no ombro; 1 = pescoço, morre no fim da rodada seguinte sem primeiros socorros); agentes da frente estão a distância curta, os demais a média. 2ª rodada: surge o segundo, atacando um agente aleatório. 3ª rodada: quem tirar o menor d20 é atacado desprevenido por um terceiro, na poltrona ao lado. Convencer um passageiro a ajudar: ação padrão + Diplomacia/Intimidação DT 20. Depois, Diplomacia DT 20 acalma um passageiro por sucesso. Os pilotos não abrem a cabine."
+  },
+  {
+   "titulo": "Parte 1, Cena 5 — Caos",
+   "texto": "Uma sobrecarga mata o comandante e fere a copilota; o avião mergulha. Teste estendido de Pilotagem: 5 sucessos antes de 3 falhas, DT 20 subindo +2 a cada teste (20, 22, 24, 26, 28, 30, 32). Um copiloto pode ajudar com uma perícia diferente a cada teste. Catarina, se acordada (Medicina DT 20 ou cura de 1 PV), dá treinamento em Pilotagem ou +2. Eventos: 2ª rodada, Caroline pode ajudar (Diplomacia/Intimidação DT 20; +2 ou treinamento); 3ª, despressurização; 4ª, passageiro surtado; 5ª (opcional), o comandante vira um anárquico. Sucesso: 1d6 de dano em todos e um passageiro morto por falha acumulada. Fracasso: 4d6 impacto (Reflexos DT 20 metade) e 1d3+1 passageiros mortos. Três falhas sem nenhum sucesso: o avião explode e todos morrem."
+  },
+  {
+   "titulo": "Cena 5 — Detalhes dos eventos do pouso",
+   "texto": "Comandante: ação padrão para examinar; treinado em Medicina sabe que está morto, senão Percepção DT 15. Despressurização: pôr a máscara exige ação de movimento + Destreza DT 10; terminar o turno sem máscara pede Fortitude (DT 10 +5 por teste anterior) ou o agente cai inconsciente e perde 1d6 PV por rodada. 1d4+1 passageiros (1d10 cada) não conseguem pôr a máscara e morrem no pouso, a menos que um agente chegue até eles (movimento + Acrobacia/Atletismo DT 15) e coloque a máscara (movimento + Destreza DT 10), sem usar a própria no caminho. Passageiro surtado: ficha de Bandido do livro básico, dano desarmado 1d3+2; se ferir o piloto, este sofre –2 dados no próximo teste de Pilotagem. Ele não é dissociado e pode ser salvo."
+  },
+  {
+   "titulo": "Parte 2, Cena 1 — Recompondo-se",
+   "texto": "O avião para em um aeroporto pequeno e deserto; as luzes se apagam, o rádio está quebrado e não há sinal de celular. Os agentes podem fazer um interlúdio sem penalidade (água e snacks; não permite Alimentar-se, e dormir é precário). Cada interlúdio extra traz fome e sede e 1d6: ímpar, um passageiro aleatório morre. A noite nunca termina. Agora dá para pegar o equipamento despachado; na cabine há um kit de Medicina e dois cicatrizantes (Investigação DT 15 se nenhuma comissária estiver viva). Aliados: comissárias (socorristas), Catarina (guerrilheira, só após um interlúdio e cura de 1 PV) e passageiros (bônus individuais). Um aliado por agente; ele pode se sacrificar para absorver um dano (1d6: par fica inconsciente, ímpar morre)."
+  },
+  {
+   "titulo": "Parte 2, Cena 2 — Explorando o aeroporto",
+   "texto": "Exploração livre a partir da pista. Fora do prédio: avião, cerca, monomotor, jatinho e hangar. Dentro (áreas 2.7 em diante): a cada chegada role 1d10 na tabela de encontros, mesmo em locais já visitados. Sem fonte de luz, ataques têm 20% de chance de falha. As cinco pistas e as alucinações contam a história do desastre de 1971 e mostram que a criatura está na torre. Itens-chave: galão de gasolina (depósito), gerador (sala de máquinas, Tecnologia DT 20) e megafone (sala da direção, Crime DT 20 para abrir). Subir direto à torre sem preparo é quase suicídio. Fugir pela cerca ou pela entrada é possível, mas condena todos os que ficaram."
+  },
+  {
+   "titulo": "Encontros aleatórios (prédio principal)",
+   "texto": "1d10 ao chegar em qualquer área do prédio, exceto na primeira visita ao lobby e ao restaurante e na torre. 1: 1d3+1 dissociados atacam. 2: um aparelho ou fiação explode e um raio atinge um agente aleatório — 3d6 de eletricidade (Reflexos DT 20 reduz à metade). 3-4: vultos, sussurros e a sensação de alguém logo atrás; ao sair do local, Vontade DT 15 (+5 a cada vez que o resultado se repetir) ou perde 1d6 de Sanidade. Atitudes para reduzir o medo (iluminar, dar as mãos) baixam a DT em 5, mas cada ideia vale uma única vez. 5-10: nada."
+  },
+  {
+   "titulo": "O segredo do aeroporto",
+   "texto": "O traumático depende de recriar o acidente original e do clima de medo que fragiliza a Membrana. Tornar o aeroporto mais seguro e menos assustador o enfraquece (Enigma de Medo, até três ações). Se os jogadores não perceberem, use falas de NPCs acompanhantes como dica: impedir que a história se repita, deixar o lugar menos assustador. Cronologia: 1971 desastre e fechamento; 1984 avião de instrução; 1997 monomotor (Mascarenhas, Gonçalves e Peixoto); 2010 jatinho com dez pessoas; 2023 o voo dos agentes; em 2036 seria um voo internacional."
+  },
+  {
+   "titulo": "Parte 2, Cena 3 — Confronto final",
+   "texto": "Na torre de controle surge o traumático, uma esfera flutuante de cabeças humanas. Role Iniciativa: todos testam a Presença Perturbadora. Na 1ª rodada ele apenas recua e ilumina a escada, mandando o grupo embora para sofrer mais um pouco; não persegue quem fugir. A partir da 2ª rodada, ataca. Ações que o enfraquecem (cada uma o atordoa por uma rodada e aplica um passo do Enigma): ligar as luzes da pista (gerador funcionando; ação padrão + Tecnologia DT 15 na mesa de instrumentos); enviar um alerta pelo rádio (gerador; ação padrão + Tecnologia DT 15); acalmar as pessoas no avião com o megafone, junto a um janelão (ação completa + Diplomacia ou outra perícia justificável DT 20)."
+  },
+  {
+   "titulo": "Epílogo",
+   "texto": "Com o traumático destruído, todos os efeitos paranormais somem (luzes, ecos, tentáculos da cerca e da entrada) e o sol finalmente nasce. O rádio da torre volta a funcionar para chamar as autoridades, ou o grupo pode sair a pé. O resgate chega horas depois; o aeroporto será demolido e transformado em reserva ambiental. Civis de NEX 0% são convocados para a Ordo Realitas; agentes podem indicar tripulantes ou passageiros para a ordem."
+  }
+ ],
+ "npcs": [
+  {
+   "name": "Ricardo Castro",
+   "desc": "Comandante do voo. Homem de 55 anos, de bigode e voz grave; profissional experiente, simpático e bem-humorado, que espera pacientemente a aposentadoria em rotas tranquilas.",
+   "notes": "Na Cena 5 da Parte 1 empurra a copilota para o chão e morre atingido pelos raios do painel. Examinar o corpo: ação padrão; treinado em Medicina sabe que está morto, senão Percepção DT 15. Na 5ª rodada do pouso (encontro opcional) o corpo brilha, flutua e se ergue como um Anárquico (ficha do livro básico), agindo de forma aleatória."
+  },
+  {
+   "name": "Catarina Navarra",
+   "desc": "Primeira oficial (copilota). Mulher de 27 anos, alta, de cabelos castanhos e olhos azuis; exímia pilota, mas impaciente e ansiosa por rotas mais importantes.",
+   "notes": "É ela quem anuncia a mudança de rota (o texto às vezes grafa 'Navarro'). Fica gravemente ferida na Cena 5, avisa que há um aeroporto próximo com pouso autorizado e desmaia. Acordá-la: primeiros socorros (ação padrão, Medicina DT 20) ou qualquer cura de 1 PV; então dá treinamento em Pilotagem a um personagem ou +2 a quem já é treinado. Na Parte 2 tem treinamento antiterrorista e vale como aliada guerrilheira, mas só após um interlúdio e um efeito que recupere pelo menos 1 PV."
+  },
+  {
+   "name": "Juliana Harada",
+   "desc": "Chefe de cabine, 30 anos, de ascendência asiática; muito elegante, com vestido impecável e maquiagem combinando.",
+   "notes": "Protetora com os passageiros. Aplica primeiros socorros em uma vítima na Cena 2 e promete denunciar a companhia (ou a polícia, se alguém morrer). Na Cena 4 se interpõe entre o dissociado e Caroline: 1d4 — 2 ou 4 é mordida no ombro; 1 é no pescoço e ela morre no fim da rodada seguinte sem primeiros socorros. Se estiver de pé, age como aliada socorrista e depois oferece ajuda ao grupo. Na Parte 2 é aliada socorrista e mostra o kit de Medicina e os dois cicatrizantes."
+  },
+  {
+   "name": "Caroline Ruschel",
+   "desc": "Comissária novata, loira, 21 anos, recém-formada e em seus primeiros voos; empolgada e sorridente, sempre olha para Juliana antes de decidir qualquer coisa.",
+   "notes": "Chamada de Carol. Mais disposta a obedecer aos agentes do que Juliana. Fica apavorada demais para ajudar na Cena 4. Estuda aviação e já voou em simuladores: na 2ª rodada do pouso aparece na cabine, paralisada; motivá-la exige ação padrão e Diplomacia ou Intimidação DT 20. A partir da rodada seguinte dá +2 em Pilotagem (ou treinamento, se ninguém for treinado e a copilota não tiver sido acordada). Na Parte 2 é aliada socorrista."
+  },
+  {
+   "name": "Alex",
+   "desc": "Passageiro 1. Estudante e jogador de LoL, 16 anos, magrelo e cabeludo, entediado por ter sido mandado visitar o avô no interior.",
+   "notes": "Bônus como aliado: Tecnologia +2."
+  },
+  {
+   "name": "Anna",
+   "desc": "Passageira 2. Estudante de biologia, 22 anos, cabelo com undercut e mechas coloridas; viaja para um trabalho de campo com uma pilha de livros no colo.",
+   "notes": "Bônus como aliada: Ciências +2. Depois do ataque dos dissociados, defende a teoria de um vírus mutante."
+  },
+  {
+   "name": "Gabriel",
+   "desc": "Passageiro 3. Dono de oficina mecânica, 33 anos, de bigode fora de moda; volta para casa depois de um encontro de aplicativo que não deu certo.",
+   "notes": "Bônus como aliado: +2 em testes de ataque corpo a corpo. Se estiver com o grupo, liga o gerador da sala de máquinas automaticamente, sem teste."
+  },
+  {
+   "name": "Henrique",
+   "desc": "Passageiro 4. Executivo de uma empresa de implementos agrícolas, 37 anos, camiseta branca e relógio esportivo; orgulhoso dos braços musculosos e da barba cheia.",
+   "notes": "Bônus como aliado: +1d6 em rolagens de dano corpo a corpo. Acredita que tudo é um ataque terrorista."
+  },
+  {
+   "name": "Letícia",
+   "desc": "Passageira 5. Gerente de marketing, 29 anos, cabelos loiros compridos, sorriso muito branco, vestido leve e joias caras. Viaja com o marido Lorenzo e a bebê Larissa no colo.",
+   "notes": "Bônus como aliada: Percepção +2. Tudo o que acontecer com ela acontece também com a bebê Larissa. Se ela se ferir, Lorenzo entra em desespero. Acredita em ataque terrorista."
+  },
+  {
+   "name": "Lorenzo",
+   "desc": "Passageiro 6. Advogado de uma firma tradicional, 34 anos, de terno, gravata e relógio clássico; marido de Letícia.",
+   "notes": "Bônus como aliado: Intuição +2. Fica desesperado se Letícia ou a bebê se ferirem. Acredita em ataque terrorista."
+  },
+  {
+   "name": "Lúcia",
+   "desc": "Passageira 7. Professora, 29 anos, cabelo castanho em chanel discreto, jeans e blusa branca; volta de um simpósio lendo um suposto clássico literário.",
+   "notes": "Bônus como aliada: Vontade +2. O livro é na verdade um romance picante disfarçado com a capa de um clássico."
+  },
+  {
+   "name": "Nicholas",
+   "desc": "Passageiro 8. Contador, 45 anos, cabelos grisalhos bem curtos e camisa florida; viaja para visitar o irmão mais velho em sua cidade natal.",
+   "notes": "À noite se apresenta como a drag queen Lady Anastasia, uma princesa russa encrenqueira. Como aliado: no início de cada cena motiva um personagem, dando 1d4 pontos de esforço temporários que duram até o fim da cena."
+  },
+  {
+   "name": "Patrícia",
+   "desc": "Passageira 9. Analista financeira, 31 anos, terninho preto e óculos de aro fino dourado; vai visitar um cliente e está desolada por ficar sem internet durante o voo.",
+   "notes": "Bônus como aliada: Investigação +2. Acredita em ataque terrorista."
+  },
+  {
+   "name": "Dona Tereza",
+   "desc": "Passageira 10. Funcionária pública aposentada, 70 anos, bem magra, de cabelos grisalhos, querida e simpática; volta do aniversário de 1 ano da bisneta.",
+   "notes": "Como aliada: no início de cada cena conforta um personagem, recuperando 1 ponto de Sanidade dele. Depois do ataque passa a rezar, dizendo que Deus está punindo os pecadores."
+  }
+ ],
+ "ameacas": [
+  {
+   "name": "Dissociado",
+   "el": null,
+   "desc": "Pessoa cuja mente foi completamente quebrada pelo Outro Lado e que passou a servir de canal para o Medo. Quase irracional, tenta matar qualquer ser vivo que encontre; pode somatizar o trauma em garras, mandíbula distendida ou pele que repele a luz.",
+   "notes": "Ficha 'Pessoa Dissociada'. Não é exatamente uma criatura: está no limiar entre a Realidade e o Outro Lado, e a transformação é irreversível (treinados em Ocultismo sabem que já estão mortos). É impossível se comunicar. Aparecem: três na Cena 4 da Parte 1; um por personagem na primeira visita ao lobby; 1d3+1 no resultado 1 dos encontros aleatórios. Role a Somatização uma única vez por cena, valendo para todos. Machucado: 5 PV. A ficha traz dois valores de deslocamento: 9m | 6.",
+   "stats": {
+    "vd": 10,
+    "kind": "Pessoa",
+    "size": "Médio",
+    "pv": 10,
+    "def": 15,
+    "mov": 9,
+    "attrs": [
+     2,
+     1,
+     1,
+     1,
+     1
+    ],
+    "skills": [
+     [
+      1,
+      0
+     ],
+     [
+      2,
+      5
+     ],
+     [
+      1,
+      0
+     ],
+     [
+      2,
+      5
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "sense": "",
+    "pp": "",
+    "imun": "",
+    "res": "",
+    "vul": "",
+    "combat": "Pancada (padrão, agredir, corpo a corpo): teste 1O+5, dano 1d4+1 impacto.\nSomatização Paranormal: no início de cada cena com dissociados, role 1d6 (a lista vai até 8) uma vez para todos.\n1) Sem mutação.\n2) Garras: o ataque corpo a corpo causa um dado extra de dano (1d4+1 vira 2d4+1) e passa a ser de corte.\n3) Vulto: camuflagem (20% de chance de falha nos ataques contra ele); em ambiente escuro, camuflagem total (50%).\n4) Mandíbula Distendida: em acerto crítico corpo a corpo causa +1d8 de dano de corte.\n5) Silencioso: recebe Furtividade 2O+10; no início da cena faz teste oposto contra a Percepção dos personagens e, se vencer, começa adjacente a um personagem e o grupo começa surpreendido.\n6) Sem Dor: resistência a dano 5.\n7) Murmúrios: na primeira vez em cada cena que um personagem ficar em alcance curto, Vontade DT 15 ou perde 1 de Sanidade.\n8) Mutação Dupla: role 2d8, rolando de novo resultados 1, 8 ou repetidos."
+   }
+  },
+  {
+   "name": "Cão Dissociado",
+   "el": null,
+   "desc": "Cão de uma matilha que fez do hangar sua toca e, depois de anos sob a influência do Outro Lado, foi dissociado como as pessoas. Espreita nas sombras entre os caixotes.",
+   "notes": "Encontrados no hangar (2.6): Percepção DT 25 ao entrar percebe os vultos se movendo; atacam quando o grupo chega aos caixotes no fundo. O texto não informa quantos cães há na matilha — defina conforme o grupo. Machucado: 4 PV. A ficha traz dois valores de deslocamento: 12m | 8.",
+   "stats": {
+    "vd": 10,
+    "kind": "Animal",
+    "size": "Médio",
+    "pv": 8,
+    "def": 16,
+    "mov": 12,
+    "attrs": [
+     3,
+     1,
+     0,
+     1,
+     1
+    ],
+    "skills": [
+     [
+      1,
+      5
+     ],
+     [
+      3,
+      5
+     ],
+     [
+      1,
+      0
+     ],
+     [
+      3,
+      5
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "sense": "Visão na penumbra",
+    "pp": "",
+    "imun": "",
+    "res": "",
+    "vul": "",
+    "combat": "Mordida (padrão, agredir, corpo a corpo): teste 1O+5, dano 1d6+1 corte.\nSomatização Paranormal: como a pessoa dissociada — role uma vez por cena para todos (1 sem mutação; 2 garras, um dado extra de dano de corte; 3 vulto, camuflagem 20% ou total 50% no escuro; 4 mandíbula distendida, +1d8 de corte em crítico; 5 silencioso, Furtividade 2O+10 e chance de surpreender; 6 sem dor, resistência a dano 5; 7 murmúrios, Vontade DT 15 ou perde 1 de Sanidade; 8 mutação dupla)."
+   }
+  },
+  {
+   "name": "Traumático",
+   "el": "Energia",
+   "desc": "Esfera plasmática flutuante formada por dezenas de cabeças e pedaços de corpos das vítimas de um mesmo desastre, fundidos pela entidade de Energia. Fala com um coro de vozes dissonantes e alimenta-se de angústia.",
+   "notes": "Ficha 'Traumático (Enfraquecido)'. Nasceu do acidente aéreo de 1971 e habita a torre de controle, de onde contata aviões pelo rádio, altera a navegação e provoca panes; só absorve quem morre de forma parecida com o desastre original, e os corpos que o formam se desfazem com o tempo. Atrai vítimas de 13 em 13 anos. Na 1ª rodada do confronto só recua e manda o grupo embora; ataca da 2ª em diante e não persegue quem foge. É forte demais para NEX 5% sem o Enigma de Medo: luzes da pista, alerta pelo rádio e acalmar os passageiros com o megafone. Machucado: 35 PV. Deslocamento de voo: 12m | 8. Em NEX 0% já começa com uma fraqueza; em NEX 15% ataca desde a 1ª rodada.",
+   "stats": {
+    "vd": 40,
+    "kind": "Criatura",
+    "size": "Grande",
+    "pv": 70,
+    "def": 21,
+    "mov": 12,
+    "attrs": [
+     2,
+     2,
+     2,
+     2,
+     2
+    ],
+    "skills": [
+     [
+      2,
+      5
+     ],
+     [
+      2,
+      5
+     ],
+     [
+      2,
+      5
+     ],
+     [
+      2,
+      5
+     ],
+     [
+      2,
+      5
+     ]
+    ],
+    "sense": "Visão no escuro",
+    "pp": "DT 15 · 2d8 mental · imune com NEX 30%+",
+    "imun": "",
+    "res": "Balístico 5, Corte 5, Perfuração 5, Energia 10",
+    "vul": "Conhecimento",
+    "combat": "Deslocamento: voo 12m.\nPancada Energética (padrão, agredir, corpo a corpo x2): teste 2O+10, dano 2d6+2 impacto.\nInvocar Desastre (ação completa): gera um efeito destrutivo e improvável ligado ao desastre que o criou; o mestre escolhe um dos exemplos ou cria o seu.\n• Incêndio: cada personagem em alcance médio rola 1d4. Resultado 1: chamas onde ele está — 2d6 de fogo e fica em chamas (Reflexos DT 15 reduz o dano à metade e evita as chamas). Resultado 2: chamas a 1,5m — 1d6 de fogo pelo calor. Resultado 3 ou 4: nada.\n• Inundação: em lugar aberto, só molha o chão (terreno escorregadio, Acrobacia para se deslocar). Em lugar fechado a água acumula: 1ª rodada chão molhado; 2ª rodada água na cintura (terreno difícil); 3ª rodada acima da altura de uma pessoa (é preciso nadar); com teto, o lugar pode encher por completo (prender a respiração ou fugir).\n• Tremor: cada personagem em alcance médio cai no chão (Reflexos DT 15 evita) e rola 1d4; resultado 1: escombros causam 2d6 de impacto (Reflexos DT 15 reduz à metade).\nEnigma de Medo: o traumático precisa recriar o desastre que o trouxe à Realidade. Cada medida que diminua a chance de esse evento acontecer o deixa atordoado por uma rodada e aplica, até o fim da cena:\n1ª ação: –1 dado em testes de ataque e perde um dado nas rolagens de dano (2d6+2 vira 1d6+2).\n2ª ação: perde suas resistências a dano.\n3ª ação: –5 em Defesa e –1 dado em testes de resistência.\nAté três ações podem ser feitas."
+   }
+  }
+ ],
+ "pistas": [
+  {
+   "name": "Pista 1 — Diário do monomotor",
+   "desc": "Pequeno diário manuscrito caído em um buraco do painel do monomotor (2.4); Investigação DT 15. A última página, de 17 de junho de 1997, conta que Mascarenhas foi explorar o prédio e não voltou, que Peixoto morreu carbonizado ao escalar a cerca, que há suprimentos no hangar (mas é preciso estar armado para pegá-los) e sugere que o autor, faminto e sem esperança, tirou a própria vida com uma faca.",
+   "clue": "principal"
+  },
+  {
+   "name": "Pista 2 — Jornal 'Desastre em Vista Verde'",
+   "desc": "Jornal amarelado de 1971 atrás do balcão de atendimento (2.10); basta passar para trás do balcão, sem teste. Noticia que um avião vindo de São Paulo bateu durante o pouso no aeroporto regional, matando todos os ocupantes e o pessoal de solo (pelo menos 60 mortes); testemunhas apontam falhas na iluminação da pista.",
+   "clue": "principal"
+  },
+  {
+   "name": "Pista 3 — Agenda de Daniela Dreher",
+   "desc": "Agenda quase destruída pela água em uma cabine do banheiro feminino (2.12); Investigação DT 15. Pertencia a uma secretária executiva que veio no jatinho. Na última página, uma despedida para a mãe: desde o pouso ela via uma coisa pequena, luminosa e flutuante, que crescia a cada dia enquanto as pessoas sumiam; tentou chegar à torre para usar o rádio, mas a coisa estava lá.",
+   "clue": "principal"
+  },
+  {
+   "name": "Pista 4 — Caderninho da loja",
+   "desc": "Caderno de anotações de mais de 50 anos dentro do balcão da loja da companhia aérea (2.14); Investigação DT 15. Depois de lembretes de rotina, um relato pessoal: desde o acidente ninguém mais voa, fala-se em fechar o aeroporto, e os funcionários veem vultos e ouvem choros e gargalhadas, cada noite piores — menos na noite da festinha de despedida no restaurante Prato dos Céus, quando ninguém viu nem ouviu nada.",
+   "clue": "principal"
+  },
+  {
+   "name": "Pista 5 — Carta do diretor",
+   "desc": "Carta datilografada no topo de uma pilha de documentos na gaveta da mesa do diretor (2.19); Crime DT 20 para abrir a porta e Investigação DT 15. O diretor se culpa pela falha das lâmpadas da pista na noite do acidente, conta que trocou o gerador de emergência, relata as demissões em massa por barulhos e vultos e conclui que faltou serenidade ao lugar.",
+   "clue": "principal"
+  },
+  {
+   "name": "Relato do pesadelo",
+   "desc": "Parte 1, Cena 1: Diplomacia DT 15 (ou Medicina, Religião etc.) faz o passageiro que acordou gritando descrever o sonho — o avião entrando em uma nuvem escura cheia de rostos gigantes que riem e batem nas janelas.",
+   "clue": "complementar"
+  },
+  {
+   "name": "Luzes em rosa e roxo",
+   "desc": "Parte 1, Cena 3: Ocultismo DT 20 nota que as luzes de emergência às vezes piscam em tons de rosa e roxo, indicando influência sutil de Energia.",
+   "clue": "complementar"
+  },
+  {
+   "name": "Idade do abandono e dos aviões",
+   "desc": "Na pista (2.1), Ciências DT 20 estima que o aeroporto não recebe manutenção há cerca de 50 anos. Outro teste de Ciências DT 20 data os aviões pelo estado de conservação: o de instrução chegou há 39 anos, o monomotor há 26 e o jatinho há 13.",
+   "clue": "complementar"
+  },
+  {
+   "name": "Osso queimado e solo morto na cerca",
+   "desc": "Na cerca (2.3), Investigação DT 15 acha um fragmento de osso enegrecido (treinado em Medicina reconhece como humano). Sobrevivência DT 15 nota o solo escuro e a ausência de vegetação na cerca. Treinados em Ocultismo identificam os brilhos multicoloridos como manifestação de Energia.",
+   "clue": "complementar"
+  },
+  {
+   "name": "Mancha de sangue no monomotor",
+   "desc": "No monomotor (2.4), Investigação, Percepção ou Sobrevivência DT 20 encontra uma grande mancha de sangue quase apagada no piso, sem corpo. O autor do diário se matou e se ergueu como dissociado.",
+   "clue": "complementar"
+  },
+  {
+   "name": "Revista do jatinho",
+   "desc": "No jatinho (2.5), Investigação DT 15 encontra, embaixo de uma poltrona, uma revista de 15 de agosto de 2010 com uma mensagem à caneta perguntando por que está tão escuro, dizendo que a noite nunca acaba e as luzes não ligam, e que isso deveria ser resolvido antes de tudo.",
+   "clue": "complementar"
+  },
+  {
+   "name": "Letreiro do aeroporto",
+   "desc": "No lobby (2.8), o letreiro diz 'Aeroporto Regional de Vista Verde'. Atualidades DT 25 lembra que o lugar ficou famoso décadas atrás por um desastre no pouso de um avião comercial que matou todos a bordo, levou ao fechamento do aeroporto e ao declínio da região.",
+   "clue": "complementar"
+  },
+  {
+   "name": "Memórias presas pelo Medo",
+   "desc": "No restaurante (2.11), depois da visão do homem sem mãos, Ocultismo DT 25 revela que não foi bem uma alucinação, e sim um amálgama de acontecimentos passados cujas memórias ficaram presas ao lugar pelo Medo.",
+   "clue": "complementar"
+  },
+  {
+   "name": "Placa da escadaria",
+   "desc": "Ao pé da escadaria (2.17), uma placa enferrujada indica: 2º andar, Direção; 3º andar, Torre de Controle; acesso restrito. Aponta o caminho para a sala da direção e para o covil da criatura.",
+   "clue": "complementar"
+  },
+  {
+   "name": "Para que serve o gerador",
+   "desc": "Na sala de máquinas (2.18), ligar o gerador não muda nada visível. Uma tripulante que esteja com o grupo supõe que ele alimenta apenas os instrumentos da torre de controle e as luzes da pista, comandadas de lá.",
+   "clue": "complementar"
+  }
+ ],
+ "locais": [
+  {
+   "name": "Cabine do voo",
+   "desc": "Turboélice de médio porte para 80 passageiros (cerca de 50 a bordo), quatro fileiras de poltronas com corredor central estreito e dois toaletes no fundo. Palco de toda a Parte 1; no corredor só dois personagens ficam adjacentes a cada criatura."
+  },
+  {
+   "name": "2.1 Pista",
+   "desc": "Ponto de partida da exploração: asfalto rachado, lâmpadas quebradas e três aviões abandonados (um de instrução incendiado, um monomotor e um jatinho). Ciências DT 20 estima cerca de 50 anos de abandono."
+  },
+  {
+   "name": "2.2 Avião",
+   "desc": "O avião pousado serve de base: aqui o grupo descansa, troca de aliados e ouve as cobranças dos sobreviventes. Os suprimentos estão acabando."
+  },
+  {
+   "name": "2.3 Cerca",
+   "desc": "Cerca metálica enferrujada de três metros, protegida por uma barreira de Energia: quem fica adjacente dispara tentáculos plasmáticos que causam 4d12 de Energia por rodada em alcance curto (Reflexos DT 20 reduz à metade). Pular exige ação completa e Atletismo DT 20; depois, um dia e Sobrevivência DT 15 até uma fazenda — mas todos os que ficaram morrem."
+  },
+  {
+   "name": "2.4 Monomotor",
+   "desc": "Avião para quatro pessoas atraído em 1997, hoje um ferro-velho. Guarda o diário (Pista 1, Investigação DT 15) e uma mancha de sangue antiga (DT 20)."
+  },
+  {
+   "name": "2.5 Jatinho",
+   "desc": "Jato particular atraído em 2010, com maletas de viagem e uma revista anotada (Investigação DT 15). Abrir a cabine dos pilotos provoca uma visão: Vontade DT 20 ou perde 1d6 de Sanidade e sofre 1d6 de corte (Reflexos DT 15 reduz à metade). Há uma lanterna tática entre as poltronas da cabine."
+  },
+  {
+   "name": "2.6 Hangar",
+   "desc": "Galpão vazio e escuro, toca de cães dissociados. Percepção DT 15 nota os caixotes no fundo; DT 25 nota os cães. Vencê-los rende comida enlatada para mais dois interlúdios sem fome, para agentes e NPCs."
+  },
+  {
+   "name": "2.7 Sala de Desembarque",
+   "desc": "Entrada do prédio pela pista: porta de vidro quebrada, tablado de malas e dois banheiros pequenos e imundos. Vazia, mas a partir daqui valem os encontros aleatórios."
+  },
+  {
+   "name": "2.8 Lobby",
+   "desc": "Salão central de pé-direito alto, piso xadrez rachado, claraboias e o letreiro do aeroporto. Na primeira visita, em vez de encontro aleatório, um dissociado por personagem ataca. Dá acesso a quase todas as outras áreas."
+  },
+  {
+   "name": "2.9 Entrada",
+   "desc": "Hall com portas de vidro lacradas por tapumes (30 pontos de dano para derrubar) e protegidas pela mesma barreira da cerca: 4d12 de Energia por rodada em alcance curto (Reflexos DT 20 reduz à metade). Fugir por aqui tem as mesmas consequências de pular a cerca."
+  },
+  {
+   "name": "2.10 Balcão de Atendimento",
+   "desc": "Balcão de check-in apodrecido e tomado por insetos. Atrás dele está o jornal de 1971 (Pista 2), sem teste."
+  },
+  {
+   "name": "2.11 Restaurante",
+   "desc": "Restaurante Prato dos Céus, com letreiro néon, jukebox e cerca de 20 mesas. Na primeira visita, um homem de terno com as mãos devoradas avança sobre o grupo: quem reagir como se fosse real faz Vontade DT 20 e perde 2d6 de Sanidade (metade se passar)."
+  },
+  {
+   "name": "2.12 Banheiros",
+   "desc": "Som de água corrente (um eco paranormal) e lodo escorrendo. No feminino está a agenda de Daniela (Pista 3, Investigação DT 15). No masculino, os vultos atrás da grade são vassouras; a porta abre com Força ou Crime DT 15 e leva ao depósito."
+  },
+  {
+   "name": "2.13 Depósito",
+   "desc": "Depósito de material de limpeza. Guarda um galão de gasolina fechado (2 espaços), necessário para o gerador."
+  },
+  {
+   "name": "2.14 Loja da Companhia Aérea",
+   "desc": "Nicho de 3 x 3 metros fechado por um balcão, praticamente vazio. Dentro do balcão está o caderninho antigo (Pista 4, Investigação DT 15)."
+  },
+  {
+   "name": "2.15 Corredor de Acesso",
+   "desc": "Corredor escuro para a enfermaria e para o escritório administrativo, que desmoronou. O teto cai sobre quem entra: 2d6 de impacto (Reflexos DT 15 reduz à metade); um plano com teste de perícia DT 15 (ex.: Pontaria para atirar no teto) evita o perigo."
+  },
+  {
+   "name": "2.16 Enfermaria",
+   "desc": "Armário apodrecido e maca, com um cheiro de remédio que cresce até nausear. Quem ficar faz Fortitude DT 15 ou fica enjoado por 1d4+1 rodadas no próximo combate. Investigação DT 15 acha uma caixa com dois cicatrizantes; tentar de novo repete o teste de Fortitude."
+  },
+  {
+   "name": "2.17 Escadaria",
+   "desc": "Sobe para a direção (2º andar) e a torre (3º). Na subida, entre gritos, os degraus viram rampa: equilibrar-se (Reflexos DT 20; falha 3d6 de impacto), saltar (Atletismo DT 20; falha 4d6), rolar para baixo (Acrobacia DT 15; 1d6 ou 2d6 na falha) ou proteger um colega (Acrobacia ou Reflexos DT 20; o protetor sofre 4d6 e o colega 1d6). Um corredor ao lado leva à sala de máquinas."
+  },
+  {
+   "name": "2.18 Sala de Máquinas",
+   "desc": "Gerador a gasolina enferrujado. Ligar exige o galão do depósito e Tecnologia ou Profissão relevante DT 20 (Gabriel consegue automaticamente). Alimenta só os instrumentos da torre e as luzes da pista."
+  },
+  {
+   "name": "2.19 Sala da Direção",
+   "desc": "Sala ampla e trancada (Crime DT 20; não dá para arrombar), com mesas, estante vazia e um mapa do Brasil dos anos 1970. Investigação DT 15 acha a carta do diretor (Pista 5); DT 20 acha também a caixa com um megafone e baterias, ainda funcionando."
+  },
+  {
+   "name": "2.20 Torre de Controle",
+   "desc": "Sala circular de janelões com vista para todo o aeroporto e mesas de instrumentos antigos. Covil do traumático e palco do confronto final; daqui se ligam as luzes da pista e o rádio (com o gerador funcionando)."
+  }
+ ]
+}

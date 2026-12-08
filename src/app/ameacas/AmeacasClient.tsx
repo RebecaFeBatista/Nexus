@@ -59,7 +59,7 @@ export function AmeacasClient({ camps, initialSaved }: { camps: { id: number; na
         <div role="tablist" aria-label="Filtrar por elemento" className="flex flex-wrap gap-1.5 border-b border-line pb-2.5">
           {["Todos", "Conhecimento", "Energia", "Morte", "Sangue", "Medo", "Realidade"].map((e) => (
             <button key={e} role="tab" aria-selected={el === e} onClick={() => setEl(e)} className={chip(el === e)}>
-              {e !== "Todos" && <ElementIcon el={e} style={{ color: el === e ? "#0D0D0B" : EL_COLOR[e].c }} />}{e}
+              {e !== "Todos" && <ElementIcon el={e} style={{ color: el === e ? "var(--color-bg)" : EL_COLOR[e].c }} />}{e}
             </button>
           ))}
         </div>
@@ -84,7 +84,7 @@ export function AmeacasClient({ camps, initialSaved }: { camps: { id: number; na
                 return (
                   <article key={t.name} className="relative flex h-[124px] items-center gap-3.5 rounded-[14px] bg-card p-3.5 shadow-gold" style={{ border: "1px solid " + (open === t.name ? "var(--color-gold)" : "var(--color-line)") }}>
                     {inC.length > 0 && <span title={"Salva em " + inC.length + " campanha(s)"} className="absolute left-2 top-2 z-[2] rounded-full bg-gold px-2 py-0.5 text-xs font-bold text-bg">✓ {inC.length}</span>}
-                    {t.img ? <span role="img" aria-label={"Ilustração: " + t.name} className="h-[76px] w-16 flex-none rounded-[10px]" style={{ background: `#0D0D0B url(${t.img}) center 20%/cover no-repeat`, border: "1px solid " + EL_COLOR[t.el].c + "99" }} /> : <ElementBadge el={t.el} size={52} round={false} />}
+                    {t.img ? <span role="img" aria-label={"Ilustração: " + t.name} className="h-[76px] w-16 flex-none rounded-[10px]" style={{ background: `var(--color-bg) url(${t.img}) center 20%/cover no-repeat`, border: "1px solid " + EL_COLOR[t.el].c + "99" }} /> : <ElementBadge el={t.el} size={52} round={false} />}
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
                       <span className="line-clamp-2 text-base font-bold leading-[1.15] text-title [overflow-wrap:anywhere]">{t.name}</span>
                       <span className="line-clamp-2 text-[13px] text-muted">VD {t.vd} · {t.kind} · {t.size}</span>

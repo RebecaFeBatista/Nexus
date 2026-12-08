@@ -9,7 +9,7 @@ export default async function Page() {
   const user = await requireUser("/comunidade");
   return (
     <>
-      <Header username={user.username} />
+      <Header username={user.username} avatar={user.avatar} />
       <Comunidade tables={await publicCampaigns(user.id)} />
     </>
   );

@@ -2,7 +2,7 @@
 export const THEMES = [
   { id: "conhecimento", name: "Conhecimento", c: "#D9A714" },
   { id: "sangue", name: "Sangue", c: "#E0475A" },
-  { id: "morte", name: "Morte", c: "#B8BCC4" },
+  { id: "morte", name: "Morte", c: "#CFC9B8" },
   { id: "energia", name: "Energia", c: "#B57BFF" },
   { id: "medo", name: "Medo", c: "#DCE6EC" },
 ] as const;

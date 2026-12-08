@@ -1,4 +1,5 @@
 "use client";
+import { DiceRow, ROLL_MS } from "@/components/Die3D";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ATTRS, ATTR_FULL, compute, EL_COLOR, portraitUrl, RITUAL_COST, signed, type RollResult, type Sheet } from "@/lib/rules";
@@ -8,8 +9,8 @@ import { FONT, SHADOW } from "./ui";
 
 const BARS = [["pv", "PV", "var(--color-accent)"], ["pe", "PE", "var(--color-gold)"], ["san", "SAN", "var(--color-text)"]] as const;
 const TABS = [["status", "Status"], ["pericias", "Perícias"], ["combate", "Combate e itens"], ["rituais", "Rituais"]] as const;
-const box: React.CSSProperties = { padding: 10, borderRadius: 10, background: "#0D0D0B", border: "1px solid var(--color-line)" };
-const step: React.CSSProperties = { width: 32, height: 32, borderRadius: 8, border: "1px solid var(--color-line)", background: "#0D0D0B", color: "var(--color-text)", cursor: "pointer" };
+const box: React.CSSProperties = { padding: 10, borderRadius: 10, background: "var(--color-bg)", border: "1px solid var(--color-line)" };
+const step: React.CSSProperties = { width: 32, height: 32, borderRadius: 8, border: "1px solid var(--color-line)", background: "var(--color-bg)", color: "var(--color-text)", cursor: "pointer" };
 
 type Props = {
   sheet: Sheet; sheetId: number; own: boolean; mesaId: number; history: RollResult[];
@@ -22,7 +23,6 @@ export function SheetDrawer({ sheet: s, sheetId, own, mesaId, history, onClose, 
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("status");
   const [roll, setRoll] = useState<RollResult | null>(null);
   const [rolling, setRolling] = useState(false);
-  const [face, setFace] = useState(20);
   const c = useMemo(() => compute(s), [s]);
   const name = s.name || "Agente sem nome";
 
@@ -32,12 +32,11 @@ export function SheetDrawer({ sheet: s, sheetId, own, mesaId, history, onClose, 
     if (!r) return;
     setRoll(r); setRolling(true);
   };
-  // o dado "gira" por 14 faces antes de pousar no resultado
+  // "rolando" até os dados 3D pararem (com uma folga, caso a animação esteja desligada no navegador)
   useEffect(() => {
     if (!roll || !rolling) return;
-    let n = 0;
-    const iv = setInterval(() => { n++; if (n >= 14) { clearInterval(iv); setRolling(false); } else setFace(1 + Math.floor(Math.random() * roll.faces)); }, 65);
-    return () => clearInterval(iv);
+    const t = setTimeout(() => setRolling(false), ROLL_MS + 400);
+    return () => clearTimeout(t);
   }, [roll, rolling]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key !== "Escape") return; if (roll) { if (!rolling) setRoll(null); } else onClose(); };
@@ -47,15 +46,13 @@ export function SheetDrawer({ sheet: s, sheetId, own, mesaId, history, onClose, 
 
   const test = roll?.kind === "test";
   const keptIdx = roll && test ? roll.dice.indexOf(roll.kept!) : -1;
-  const shown = roll ? (rolling ? face : test ? roll.kept : roll.total) : "";
-  const tone = roll && !rolling ? (roll.crit ? "var(--color-accent)" : roll.nat1 ? "#E06A4E" : "var(--color-title)") : "var(--color-title)";
 
   return (
     <>
       <div onClick={onClose} aria-hidden="true" style={{ position: "fixed", inset: 0, zIndex: 60, background: "rgba(0,0,0,.55)", animation: "shFade .2s ease-out" }} />
-      <aside role="dialog" aria-modal="true" aria-label={(own ? "Sua ficha: " : "Ficha de ") + name} style={{ position: "fixed", top: 0, right: 0, bottom: 0, zIndex: 61, width: "min(440px, 100vw)", boxSizing: "border-box", display: "flex", flexDirection: "column", background: "#141410", borderLeft: "1px solid var(--color-line)", boxShadow: "-24px 0 48px rgba(0,0,0,.6)", color: "var(--color-text)", animation: "shIn .28s cubic-bezier(.23,1,.32,1)" }}>
+      <aside role="dialog" aria-modal="true" aria-label={(own ? "Sua ficha: " : "Ficha de ") + name} style={{ position: "fixed", top: 0, right: 0, bottom: 0, zIndex: 61, width: "min(440px, 100vw)", boxSizing: "border-box", display: "flex", flexDirection: "column", background: "var(--color-deep)", borderLeft: "1px solid var(--color-line)", boxShadow: "-24px 0 48px rgba(0,0,0,.6)", color: "var(--color-text)", animation: "shIn .28s cubic-bezier(.23,1,.32,1)" }}>
         <div style={{ display: "flex", gap: 14, alignItems: "center", padding: 18, borderBottom: "1px solid var(--color-line)", background: "linear-gradient(135deg, rgb(var(--gold-rgb) / .14), transparent 70%)" }}>
-          <span aria-hidden="true" className={s.portrait ? undefined : "ph"} style={{ width: 64, height: 64, borderRadius: "50%", flex: "none", border: "2px solid var(--color-gold)", boxShadow: "0 0 0 4px #141410, 0 0 0 5px var(--color-line)", ...(portraitUrl(s.portrait) ? { background: `url(${portraitUrl(s.portrait)}) center 20%/cover` } : {}) }} />
+          <span aria-hidden="true" className={s.portrait ? undefined : "ph"} style={{ width: 64, height: 64, borderRadius: "50%", flex: "none", border: "2px solid var(--color-gold)", boxShadow: "0 0 0 4px var(--color-deep), 0 0 0 5px var(--color-line)", ...(portraitUrl(s.portrait) ? { background: `url(${portraitUrl(s.portrait)}) center 20%/cover` } : {}) }} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <p style={{ margin: "0 0 2px", fontSize: 12, letterSpacing: ".08em", textTransform: "uppercase", color: "var(--color-accent)" }}>{own ? "Sua ficha" : "Ficha do jogador"}</p>
             <p style={{ margin: 0, fontSize: 22, fontWeight: 700, color: "var(--color-title)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</p>
@@ -87,7 +84,7 @@ export function SheetDrawer({ sheet: s, sheetId, own, mesaId, history, onClose, 
             <>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 6, textAlign: "center" }}>
                 {ATTRS.map((a) => (
-                  <button key={a} type="button" className="rollbtn" onClick={() => doRoll(ATTR_FULL[a], s.attrs[a] + "d20", "test")} aria-label={"Rolar " + ATTR_FULL[a]} title={"Rolar " + ATTR_FULL[a]} style={{ padding: "10px 0", borderRadius: 10, background: "#0D0D0B", border: "1px solid var(--color-line)", color: "var(--color-text)", cursor: "pointer", fontFamily: FONT }}>
+                  <button key={a} type="button" className="rollbtn" onClick={() => doRoll(ATTR_FULL[a], s.attrs[a] + "d20", "test")} aria-label={"Rolar " + ATTR_FULL[a]} title={"Rolar " + ATTR_FULL[a]} style={{ padding: "10px 0", borderRadius: 10, background: "var(--color-bg)", border: "1px solid var(--color-line)", color: "var(--color-text)", cursor: "pointer", fontFamily: FONT }}>
                     <span style={{ display: "block", fontSize: 11, color: "var(--color-muted)" }}>{a}</span><span style={{ fontSize: 22, color: "var(--color-title)" }}>{s.attrs[a]}</span>
                   </button>
                 ))}
@@ -113,10 +110,10 @@ export function SheetDrawer({ sheet: s, sheetId, own, mesaId, history, onClose, 
             <>
               <p style={{ margin: 0, fontSize: 13, color: "var(--color-accent)" }}>Ataques</p>
               {c.attacks.map((k, i) => (
-                <div key={i} style={{ display: "grid", gridTemplateColumns: "1fr auto auto", gap: 8, alignItems: "center", padding: "8px 10px 8px 12px", borderRadius: 10, background: "#0D0D0B", border: "1px solid var(--color-line)", fontSize: 14 }}>
+                <div key={i} style={{ display: "grid", gridTemplateColumns: "1fr auto auto", gap: 8, alignItems: "center", padding: "8px 10px 8px 12px", borderRadius: 10, background: "var(--color-bg)", border: "1px solid var(--color-line)", fontSize: 14 }}>
                   <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{k.nome || "Ataque"}</span>
-                  <button type="button" className="rollbtn" onClick={() => doRoll((k.nome || "Ataque") + " · ataque", k.expr, "test")} style={{ minHeight: 36, padding: "0 10px", borderRadius: 8, border: "1px solid var(--color-line)", background: "#141410", color: "var(--color-text)", font: `13px ${FONT}`, cursor: "pointer" }}>Ataque {k.expr}</button>
-                  <button type="button" className="rollbtn" onClick={() => doRoll((k.nome || "Ataque") + " · dano", k.dano, "sum")} style={{ minHeight: 36, padding: "0 10px", borderRadius: 8, border: "1px solid var(--color-gold-dim)", background: "#141410", color: "var(--color-accent)", font: `13px ${FONT}`, cursor: "pointer" }}>Dano {k.dano}</button>
+                  <button type="button" className="rollbtn" onClick={() => doRoll((k.nome || "Ataque") + " · ataque", k.expr, "test")} style={{ minHeight: 36, padding: "0 10px", borderRadius: 8, border: "1px solid var(--color-line)", background: "var(--color-deep)", color: "var(--color-text)", font: `13px ${FONT}`, cursor: "pointer" }}>Ataque {k.expr}</button>
+                  <button type="button" className="rollbtn" onClick={() => doRoll((k.nome || "Ataque") + " · dano", k.dano, "sum")} style={{ minHeight: 36, padding: "0 10px", borderRadius: 8, border: "1px solid var(--color-gold-dim)", background: "var(--color-deep)", color: "var(--color-accent)", font: `13px ${FONT}`, cursor: "pointer" }}>Dano {k.dano}</button>
                 </div>
               ))}
               {!c.attacks.length && <p style={{ margin: 0, fontSize: 14, color: "var(--color-muted)" }}>Nenhum ataque cadastrado.</p>}
@@ -134,7 +131,7 @@ export function SheetDrawer({ sheet: s, sheetId, own, mesaId, history, onClose, 
                 const can = Math.min(s.cur.pe, c.max.pe) >= cost;
                 return (
                   <button key={i} type="button" className="rollbtn" disabled={!can} onClick={() => onCast(r.nome || "um ritual", r.circ, r.el)} title={can ? "Conjurar (gasta " + cost + " PE)" : "PE insuficiente"} aria-label={`Conjurar ${r.nome || "ritual"}: ${cost} PE`}
-                    style={{ display: "flex", gap: 10, alignItems: "center", padding: "10px 12px", borderRadius: 10, background: "#0D0D0B", border: "1px solid var(--color-line)", fontSize: 14, color: "var(--color-text)", fontFamily: FONT, textAlign: "left", cursor: can ? "pointer" : "not-allowed", opacity: can ? 1 : 0.6 }}>
+                    style={{ display: "flex", gap: 10, alignItems: "center", padding: "10px 12px", borderRadius: 10, background: "var(--color-bg)", border: "1px solid var(--color-line)", fontSize: 14, color: "var(--color-text)", fontFamily: FONT, textAlign: "left", cursor: can ? "pointer" : "not-allowed", opacity: can ? 1 : 0.6 }}>
                     <span style={{ display: "inline-flex", color: ec, filter: `drop-shadow(0 0 4px ${ec}80)` }}><ElementIcon el={r.el || "Realidade"} size={18} /></span>
                     <span style={{ flex: 1 }}>{r.nome || "Ritual"}</span><span style={{ color: "var(--color-muted)" }}>{cost} PE</span>
                   </button>
@@ -155,18 +152,9 @@ export function SheetDrawer({ sheet: s, sheetId, own, mesaId, history, onClose, 
         </div>
 
         {roll && (
-          <div onClick={() => !rolling && setRoll(null)} role="status" aria-live="polite" style={{ position: "absolute", inset: 0, zIndex: 5, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, padding: 24, background: "rgba(13,13,11,.88)", backdropFilter: "blur(2px)", cursor: "pointer", textAlign: "center" }}>
+          <div onClick={() => !rolling && setRoll(null)} role="status" aria-live="polite" style={{ position: "absolute", inset: 0, zIndex: 5, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, padding: 24, background: "rgb(var(--bg-rgb) / .88)", backdropFilter: "blur(2px)", cursor: "pointer", textAlign: "center" }}>
             <p style={{ margin: 0, fontSize: 13, letterSpacing: ".1em", textTransform: "uppercase", color: "var(--color-muted)" }}>{roll.label} · {roll.expr}</p>
-            <div style={{ position: "relative", width: 132, height: 132, perspective: 600 }}>
-              <div key={rolling ? "spin" : "land"} className={rolling ? "d20-spin" : "d20-land"} style={{ position: "absolute", inset: 0, transformStyle: "preserve-3d" }}>
-                <svg viewBox="0 0 100 100" width="132" height="132" aria-hidden="true" style={{ overflow: "visible" }}>
-                  <polygon points="50,4 90,27 90,73 50,96 10,73 10,27" fill="var(--color-card)" stroke="var(--color-gold)" strokeWidth="3" strokeLinejoin="round" />
-                  <polygon points="50,24 75,66 25,66" fill="var(--color-gold-deep)" stroke="var(--color-gold)" strokeWidth="2.2" strokeLinejoin="round" />
-                  <path d="M50 24L10 27M50 24L90 27M50 24L50 4M75 66L90 27M75 66L90 73M75 66L50 96M25 66L10 27M25 66L10 73M25 66L50 96" stroke="var(--color-gold-dim)" strokeWidth="1.6" fill="none" />
-                </svg>
-              </div>
-              <span style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", paddingTop: 6, font: `700 30px ${FONT}`, color: tone, textShadow: "0 2px 6px rgba(0,0,0,.8)" }}>{shown}</span>
-            </div>
+            <DiceRow key={roll.label + roll.dice.join() + roll.total} roll={roll} onDone={() => setRolling(false)} />
             {!rolling && (
               <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, animation: "rollIn .3s ease-out" }}>
                 <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 6 }}>

@@ -25,9 +25,8 @@ export const I = {
 export function Logo() {
   return (
     <>
-      <span style={{ width: 36, height: 36, borderRadius: "50%", background: "var(--color-gold)", display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0D0D0B" strokeWidth="2" aria-hidden="true"><polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5" /></svg>
-      </span>
+      {/* símbolo dos cinco elementos, pintado na cor do tema (a imagem serve de máscara) */}
+      <span aria-hidden="true" style={{ width: 44, height: 44, flex: "none", background: "var(--color-gold)", WebkitMask: "url(/img/simbolo.webp) center/contain no-repeat", mask: "url(/img/simbolo.webp) center/contain no-repeat" }} />
       <span style={{ fontWeight: 700, fontSize: 20, letterSpacing: "0.08em" }}>NEXUS</span>
     </>
   );

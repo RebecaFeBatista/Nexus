@@ -33,7 +33,7 @@ export function Comunidade({ tables }: { tables: T[] }) {
         {tables.map((t) => (
           <article key={t.id} style={{ background: "var(--color-card)", border: "1px solid var(--color-line)", borderRadius: 16, overflow: "hidden", boxShadow: "4px 5px 7px -4px var(--shadow-c)", display: "flex", flexDirection: "column" }}>
             <div className="ph" style={{ height: 150, display: "flex", alignItems: "flex-start", justifyContent: "flex-end", padding: 12, ...(t.cover ? { background: `url(/api/files/${t.cover}) center/cover` } : {}) }}>
-              <span style={{ fontSize: 12, padding: "4px 10px", borderRadius: 99, background: "#0D0D0B", border: "1px solid var(--color-line)" }}>{t.rating}</span>
+              <span style={{ fontSize: 12, padding: "4px 10px", borderRadius: 99, background: "var(--color-bg)", border: "1px solid var(--color-line)" }}>{t.rating}</span>
             </div>
             <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 6, flex: 1 }}>
               <span style={{ fontSize: 18, fontWeight: 700, color: "var(--color-title)" }}>{t.name}</span>

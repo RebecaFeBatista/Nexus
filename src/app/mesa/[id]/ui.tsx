@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 export const SHADOW = "4px 5px 7px -4px var(--shadow-c)";
 export const FONT = '"Girassol", serif';
 export const railBtn = (on = false): React.CSSProperties => ({ width: 44, height: 44, flex: "none", borderRadius: 10, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", ...(on ? { background: "var(--color-gold)", color: "#0D0D0B", border: 0 } : { background: "var(--color-card)", color: "var(--color-text)", border: "1px solid var(--color-line)" }) });
-export const BTN: React.CSSProperties = { minHeight: 36, padding: "0 12px", borderRadius: 8, cursor: "pointer", font: `500 13px ${FONT}`, border: "1px solid var(--color-line)", background: "#0D0D0B", color: "var(--color-text)" };
+export const BTN: React.CSSProperties = { minHeight: 36, padding: "0 12px", borderRadius: 8, cursor: "pointer", font: `500 13px ${FONT}`, border: "1px solid var(--color-line)", background: "var(--color-bg)", color: "var(--color-text)" };
 export const GOLD: React.CSSProperties = { minHeight: 44, padding: "0 16px", borderRadius: 10, border: 0, background: "var(--color-gold)", color: "#0D0D0B", font: `600 15px ${FONT}`, cursor: "pointer", boxShadow: SHADOW };
 export const OUTLINE: React.CSSProperties = { minHeight: 44, padding: "0 16px", borderRadius: 10, border: "1px solid var(--color-accent)", background: "transparent", color: "var(--color-text)", font: `500 15px ${FONT}`, cursor: "pointer" };
 export const DASHED: React.CSSProperties = { minHeight: 44, padding: "0 14px", borderRadius: 10, border: "1px dashed var(--color-accent)", background: "transparent", color: "var(--color-text)", font: `500 14px ${FONT}`, cursor: "pointer" };
@@ -54,5 +54,5 @@ export const panel = (open: boolean, side: "l" | "r", w: number, dragging: boole
   position: "relative", display: "flex", flexDirection: "column", boxSizing: "border-box", minHeight: 0,
   transition: dragging ? "none" : "flex-basis 220ms cubic-bezier(0.23,1,0.32,1), max-width 220ms cubic-bezier(0.23,1,0.32,1)",
   [side === "l" ? "borderRight" : "borderLeft"]: "1px solid var(--color-line)",
-  ...(open ? { flex: `0 0 ${w}px`, maxWidth: w } : { flex: "0 0 60px", maxWidth: 60, alignItems: "center", padding: "12px 0", gap: 10, background: "rgba(13,13,11,0.5)" }),
+  ...(open ? { flex: `0 0 ${w}px`, maxWidth: w } : { flex: "0 0 60px", maxWidth: 60, alignItems: "center", padding: "12px 0", gap: 10, background: "rgb(var(--bg-rgb) / 0.5)" }),
 });

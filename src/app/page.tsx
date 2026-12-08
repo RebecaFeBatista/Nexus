@@ -21,7 +21,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
   });
   return (
     <>
-      <Header username={user.username} />
+      <Header username={user.username} avatar={user.avatar} />
       <HomeClient games={games} sheets={sheets} initialTab={sp.aba === "fichas" ? "sheets" : "games"} joinOpen={!!sp.entrar} />
     </>
   );

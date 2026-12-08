@@ -1,9 +1,10 @@
 "use client";
+import { ask } from "@/components/Confirm";
 import { useEffect, useMemo, useState } from "react";
 import { call, upload } from "@/lib/client";
 import { ATTRS, EL_COLOR, ELEMENTS } from "@/lib/rules";
 import { THREAT_SKILLS } from "@/lib/threats";
-import { emptyData, emptyStats, THREAT_KINDS, THREAT_SIZES, toThreat, type ThreatStats, type VaultData, type VaultItem, type VaultKind } from "@/lib/acervo";
+import { emptyData, emptyStats, isAudioKind, THREAT_KINDS, THREAT_SIZES, toThreat, type ThreatStats, type VaultData, type VaultItem, type VaultKind } from "@/lib/acervo";
 import { ElementIcon } from "@/components/ElementIcon";
 import { GlideSelect } from "@/components/GlideSelect";
 import { Icon, I } from "@/components/Icons";
@@ -16,11 +17,16 @@ const TABS: { kind: VaultKind; label: string; one: string; icon: string; hint: s
   { kind: "item", label: "Itens", one: "item", icon: I.bag, hint: "Na mesa: aba Itens → “Do meu acervo”. Entregue para todos ou para um jogador." },
   { kind: "pista", label: "Pistas", one: "pista", icon: I.search, hint: "Na mesa: aba Pistas → “Do meu acervo”. Entra oculta até você revelar." },
   { kind: "mapa", label: "Mapas", one: "mapa", icon: I.map, hint: "Na mesa: “Mapa e som” → Mapa. Seus mapas aparecem marcados como “Do acervo”." },
+  { kind: "musica", label: "Músicas", one: "música", icon: I.music, hint: "Na mesa: “Mapa e som” → Música de fundo → “Do meu acervo”." },
+  { kind: "efeito", label: "Efeitos", one: "efeito", icon: I.sfx, hint: "Na mesa: “Mapa e som” → Efeitos sonoros → “Do meu acervo”. Toca uma vez, por cima de tudo." },
+  { kind: "atmosfera", label: "Atmosferas", one: "atmosfera", icon: I.wind, hint: "Na mesa: “Mapa e som” → Atmosfera → “Do meu acervo”. Toca em loop, misturada com as outras." },
 ];
 const norm = (x: string) => x.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 type Draft = { id: number | null; kind: VaultKind; name: string; data: VaultData };
 
-export function AcervoClient({ initial }: { initial: VaultItem[] }) {
+export function AcervoClient({ initial, camps }: { initial: VaultItem[]; camps: { id: number; name: string }[] }) {
+  /** Filtro por campanha: "" = tudo, "0" = sem campanha, ou o id da campanha. */
+  const [camp, setCamp] = useState("");
   const [items, setItems] = useState(initial);
   const [kind, setKind] = useState<VaultKind>("npc");
   const [q, setQ] = useState("");
@@ -31,7 +37,7 @@ export function AcervoClient({ initial }: { initial: VaultItem[] }) {
   const meta = TABS.find((t) => t.kind === kind)!;
 
   useEffect(() => { const a = new URLSearchParams(window.location.search).get("aba"); const t = TABS.find((x) => x.kind === a || norm(x.label) === a); if (t) setKind(t.kind); }, []);
-  const list = useMemo(() => items.filter((i) => i.kind === kind && (!q.trim() || norm(i.name + " " + i.data.desc + " " + (i.data.el || "")).includes(norm(q.trim())))), [items, kind, q]);
+  const list = useMemo(() => items.filter((i) => i.kind === kind && (!camp || (camp === "0" ? !i.data.camps.length : i.data.camps.includes(Number(camp)))) && (!q.trim() || norm(i.name + " " + i.data.desc + " " + (i.data.el || "")).includes(norm(q.trim())))), [items, kind, q, camp]);
   const viewed = items.find((i) => i.id === view && i.kind === "ameaca");
 
   const set = (patch: Partial<VaultData>) => setDraft((d) => d && { ...d, data: { ...d.data, ...patch } });
@@ -42,6 +48,13 @@ export function AcervoClient({ initial }: { initial: VaultItem[] }) {
     try { const up = await upload(f); setDraft((d) => d && { ...d, name: d.name || (d.kind === "mapa" ? f.name.replace(/\.[^.]+$/, "").slice(0, 60) : ""), data: { ...d.data, img: up.url } }); } catch (e) { setError((e as Error).message); }
     setBusy(false);
   };
+  const onAudio = async (f?: File) => {
+    if (!f) return;
+    setBusy(true); setError("");
+    try { const up = await upload(f); setDraft((d) => d && { ...d, name: d.name || f.name.replace(/\.[^.]+$/, "").slice(0, 60), data: { ...d.data, audio: up.url } }); } catch (e) { setError((e as Error).message); }
+    setBusy(false);
+  };
+  const fem = kind === "ameaca" || kind === "musica" || kind === "atmosfera";
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!draft) return;
@@ -54,7 +67,7 @@ export function AcervoClient({ initial }: { initial: VaultItem[] }) {
     setBusy(false);
   };
   const remove = async (it: VaultItem) => {
-    if (!window.confirm(`Apagar “${it.name}” do seu acervo? O que já foi levado para campanhas continua lá.`)) return;
+    if (!await ask({ title: `Apagar “${it.name}” do seu acervo?`, text: "O que já foi levado para campanhas continua lá.", ok: "Apagar", danger: true })) return;
     try { await call("/api/vault?id=" + it.id, "DELETE"); setItems((l) => l.filter((x) => x.id !== it.id)); if (view === it.id) setView(null); } catch (e) { setError((e as Error).message); }
   };
   const num = (label: string, value: number, on: (n: number) => void, max = 9999) => (
@@ -66,7 +79,7 @@ export function AcervoClient({ initial }: { initial: VaultItem[] }) {
     <main className="mx-auto max-w-[1360px] px-5 pb-16 pt-9 md:px-10">
       <section aria-labelledby="acervo-h" className="flex flex-col gap-[18px]">
         <div><p className="sig mb-1.5 mt-0 text-xl text-accent" aria-hidden="true">acervo</p><h1 id="acervo-h" className="m-0 text-[40px] text-title">Meu acervo</h1></div>
-        <p className="m-0 text-sm text-muted">Suas criações de mestre: NPCs, ameaças, itens, pistas e mapas. Ficam na sua conta e podem ser usadas em qualquer campanha que você mestrar.</p>
+        <p className="m-0 text-sm text-muted">Suas criações de mestre: NPCs, ameaças, itens, pistas, mapas, músicas, efeitos sonoros e atmosferas. Ficam na sua conta e podem ser usadas em qualquer campanha que você mestrar.</p>
         <div role="tablist" aria-label="Tipo" className="flex flex-wrap gap-1.5 border-b border-line pb-2.5">
           {TABS.map((t) => { const n = items.filter((i) => i.kind === t.kind).length, on = kind === t.kind; return (
             <button key={t.kind} role="tab" aria-selected={on} onClick={() => { setKind(t.kind); setDraft(null); setView(null); setQ(""); }} className={"flex min-h-10 cursor-pointer items-center gap-2 rounded-lg px-3.5 text-sm " + (on ? "border border-gold bg-gold text-bg" : "border border-line bg-transparent text-text")}>
@@ -76,25 +89,34 @@ export function AcervoClient({ initial }: { initial: VaultItem[] }) {
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <input className="f" style={{ maxWidth: 320 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder={"Buscar " + meta.label.toLowerCase()} aria-label="Buscar no acervo" />
+          {camps.length > 0 && <span style={{ width: 240 }}><GlideSelect label="Filtrar por campanha" options={[{ value: "", label: "Todas as campanhas" }, ...camps.map((c) => ({ value: String(c.id), label: c.name })), { value: "0", label: "Sem campanha" }]} value={camp} onChange={setCamp} /></span>}
           <span className="hint flex-1">{meta.hint}</span>
-          <button className="btn btn-gold" onClick={() => { setDraft({ id: null, kind, name: "", data: emptyData(kind) }); setView(null); setError(""); }}>+ {kind === "ameaca" ? "Nova" : "Novo"} {meta.one}</button>
+          <button className="btn btn-gold" onClick={() => { setDraft({ id: null, kind, name: "", data: { ...emptyData(kind), camps: Number(camp) > 0 ? [Number(camp)] : [] } }); setView(null); setError(""); }}>+ {fem ? "Nova" : "Novo"} {meta.one}</button>
         </div>
         {error && <p role="alert" className="m-0 rounded-lg border border-err px-3 py-2 text-sm text-err">{error}</p>}
 
         {draft && (
           <form onSubmit={save} className="card flex flex-col gap-4">
-            <h2 className="h2" style={{ margin: 0 }}>{draft.id ? "Editar" : kind === "ameaca" ? "Nova" : "Novo"} {meta.one}</h2>
+            <h2 className="h2" style={{ margin: 0 }}>{draft.id ? "Editar" : fem ? "Nova" : "Novo"} {meta.one}</h2>
             <div className="flex flex-wrap gap-4">
+              {isAudioKind(kind) ? (
+              <div className="flex w-full max-w-[320px] flex-col gap-2">
+                {draft.data.audio ? <audio controls loop={kind === "atmosfera"} src={draft.data.audio} className="w-full" /> : <span className="ph flex h-[54px] items-center justify-center rounded-xl border border-line text-accent"><Icon d={meta.icon} size={24} /></span>}
+                <label className="btn btn-dash btn-sm flex items-center justify-center" style={{ opacity: busy ? 0.6 : 1 }}>{busy ? "Enviando…" : draft.data.audio ? "Trocar áudio" : "Enviar áudio"}<input type="file" accept="audio/*,video/mp4" className="sr-only" disabled={busy} onChange={(e) => { void onAudio(e.target.files?.[0]); e.target.value = ""; }} /></label>
+                <span className="hint">MP3, M4A, OGG ou WAV · até 4 MB{kind === "atmosfera" ? " · toca em loop na mesa" : ""}</span>
+              </div>
+              ) : (
               <div className="flex flex-col items-center gap-2">
-                <span className="ph flex items-center justify-center rounded-xl border border-line text-accent" style={{ width: kind === "mapa" ? 240 : 140, height: kind === "mapa" ? 180 : 140, ...(draft.data.img ? { background: `#0D0D0B url(${draft.data.img}) center ${kind === "mapa" ? "" : "20%"}/${kind === "mapa" ? "contain" : "cover"} no-repeat` } : {}) }}>{!draft.data.img && <Icon d={meta.icon} size={32} />}</span>
+                <span className="ph flex items-center justify-center rounded-xl border border-line text-accent" style={{ width: kind === "mapa" ? 240 : 140, height: kind === "mapa" ? 180 : 140, ...(draft.data.img ? { background: `var(--color-bg) url(${draft.data.img}) center ${kind === "mapa" ? "" : "20%"}/${kind === "mapa" ? "contain" : "cover"} no-repeat` } : {}) }}>{!draft.data.img && <Icon d={meta.icon} size={32} />}</span>
                 {kind === "npc" && <PresetImagePicker value={draft.data.img} onChange={(img) => set({ img })} />}
                 <label className="btn btn-dash btn-sm flex items-center" style={{ opacity: busy ? 0.6 : 1 }}>{busy ? "Enviando…" : draft.data.img ? "Trocar imagem" : "Enviar imagem"}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" disabled={busy} onChange={(e) => { void onImg(e.target.files?.[0]); e.target.value = ""; }} /></label>
                 {draft.data.img && <button type="button" className="btn btn-ghost btn-sm" onClick={() => set({ img: null })}>Tirar imagem</button>}
                 <span className="hint">JPG, PNG, WEBP ou GIF · até 4 MB</span>
               </div>
+              )}
               <div className="flex min-w-[260px] flex-1 flex-col gap-3">
                 <label className="lb">{kind === "pista" ? "Título (só para você achar depois)" : "Nome"}<input className="f" autoFocus required maxLength={80} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
-                {kind !== "mapa" && kind !== "pista" && (
+                {kind !== "mapa" && kind !== "pista" && !isAudioKind(kind) && (
                   <div className="lb">Elemento
                     <GlideSelect label="Elemento" options={[{ value: "", label: kind === "ameaca" ? "Realidade (sem elemento)" : "Nenhum" }, ...ELEMENTS.map((e) => ({ value: e, label: e }))]} value={draft.data.el ?? ""} onChange={(e) => set({ el: e || null })} />
                   </div>
@@ -104,7 +126,7 @@ export function AcervoClient({ initial }: { initial: VaultItem[] }) {
                     <GlideSelect label="Tipo de pista" options={[{ value: "principal", label: "Pista principal" }, { value: "complementar", label: "Pista complementar" }]} value={draft.data.clue} onChange={(c) => set({ clue: c === "principal" ? "principal" : "complementar" })} />
                   </div>
                 )}
-                {kind !== "mapa" && <label className="lb">{kind === "pista" ? "Texto da pista (o que os jogadores leem)" : kind === "ameaca" ? "Descrição e habilidades" : "Descrição (os jogadores veem quando você mostrar)"}<textarea className="f" maxLength={2000} value={draft.data.desc} onChange={(e) => set({ desc: e.target.value })} /></label>}
+                {kind !== "mapa" && !isAudioKind(kind) && <label className="lb">{kind === "pista" ? "Texto da pista (o que os jogadores leem)" : kind === "ameaca" ? "Descrição e habilidades" : "Descrição (os jogadores veem quando você mostrar)"}<textarea className="f" maxLength={2000} value={draft.data.desc} onChange={(e) => set({ desc: e.target.value })} /></label>}
                 <label className="lb">Observações do mestre (só você vê)<textarea className="f" maxLength={4000} value={draft.data.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="Segredos, motivações, como usar na história…" /></label>
               </div>
             </div>
@@ -143,8 +165,19 @@ export function AcervoClient({ initial }: { initial: VaultItem[] }) {
                 <label className="lb">Ações, ataques e dano<textarea className="f" maxLength={4000} value={st.combat} onChange={(e) => setStat({ combat: e.target.value })} placeholder={"Garras: 3d20+10, dano 2d8+6 corte\nGrito: todos em 9m fazem Vontade DT 20…"} /></label>
               </>
             )}
+            {camps.length > 0 && (
+              <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
+                <legend className="lb p-0">Campanhas</legend>
+                <p className="hint m-0">Marque para {fem ? "ela" : "ele"} aparecer só nessas mesas. Sem nenhuma marcada, aparece em todas.</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {camps.map((c) => { const on = draft.data.camps.includes(c.id); return (
+                    <button key={c.id} type="button" aria-pressed={on} onClick={() => set({ camps: on ? draft.data.camps.filter((x) => x !== c.id) : [...draft.data.camps, c.id] })} className={"min-h-9 cursor-pointer rounded-full px-3.5 text-sm " + (on ? "border border-gold bg-gold text-bg" : "border border-line bg-bg text-text")}>{c.name}</button>
+                  ); })}
+                </div>
+              </fieldset>
+            )}
             <div className="flex flex-wrap gap-3">
-              <button type="submit" className="btn btn-gold" disabled={busy}>{draft.id ? "Salvar alterações" : "Salvar no acervo"}</button>
+              <button type="submit" className="btn btn-gold" disabled={busy || (isAudioKind(kind) && !draft.data.audio)}>{draft.id ? "Salvar alterações" : "Salvar no acervo"}</button>
               <button type="button" className="btn btn-ghost" onClick={() => setDraft(null)}>Cancelar</button>
             </div>
           </form>
@@ -156,14 +189,16 @@ export function AcervoClient({ initial }: { initial: VaultItem[] }) {
               <article key={it.id} className="flex flex-col gap-2.5 rounded-[14px] border border-line bg-card p-3.5 shadow-gold">
                 {kind === "mapa" ? <span role="img" aria-label={it.name} className="block rounded-lg" style={{ aspectRatio: "4/3", background: `#050505 url(${it.data.img}) center/cover no-repeat` }} /> : null}
                 <div className="flex items-center gap-3">
-                  {kind !== "mapa" && <span className="flex h-[64px] w-[64px] flex-none items-center justify-center rounded-[10px] border border-line text-accent" style={{ background: it.data.img ? `#0D0D0B url(${it.data.img}) center 20%/cover no-repeat` : "#0D0D0B", borderColor: c ?? undefined }}>{!it.data.img && <Icon d={meta.icon} size={24} />}</span>}
+                  {kind !== "mapa" && <span className="flex h-[64px] w-[64px] flex-none items-center justify-center rounded-[10px] border border-line text-accent" style={{ background: it.data.img ? `var(--color-bg) url(${it.data.img}) center 20%/cover no-repeat` : "var(--color-bg)", borderColor: c ?? undefined }}>{!it.data.img && <Icon d={meta.icon} size={24} />}</span>}
                   <div className="min-w-0 flex-1">
                     <p className="m-0 overflow-hidden text-ellipsis whitespace-nowrap text-[17px] font-semibold text-title">{it.name}</p>
+                    {it.data.camps.length > 0 && <p className="m-0 overflow-hidden text-ellipsis whitespace-nowrap text-xs text-accent">{it.data.camps.map((id) => camps.find((c) => c.id === id)?.name).filter(Boolean).join(" · ") || "Campanha apagada"}</p>}
                     {kind === "ameaca" && it.data.stats && <p className="m-0 text-[13px] text-muted">VD {it.data.stats.vd} · {it.data.stats.kind} · PV {it.data.stats.pv} · Def {it.data.stats.def}</p>}
                     {kind === "pista" && <p className="m-0 text-[13px] text-muted">{it.data.clue === "principal" ? "Pista principal" : "Pista complementar"}</p>}
                     {it.data.el && <p className="m-0 flex items-center gap-1.5 text-[13px]" style={{ color: c ?? undefined }}><ElementIcon el={it.data.el} />{it.data.el}</p>}
                   </div>
                 </div>
+                {it.data.audio && <audio controls preload="none" loop={kind === "atmosfera"} src={it.data.audio} className="w-full" />}
                 {it.data.desc && <p className="m-0 text-sm text-text" style={{ display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>{it.data.desc}</p>}
                 {it.data.notes && <p className="m-0 rounded-lg border border-dashed border-off px-2.5 py-2 text-[13px] text-muted" style={{ display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>Obs.: {it.data.notes}</p>}
                 <div className="mt-auto flex flex-wrap gap-2">

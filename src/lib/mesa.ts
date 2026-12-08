@@ -3,8 +3,8 @@ import { randomBytes } from "node:crypto";
 import { all, get, run } from "./db";
 import { compute, currentRes, normalizeSheet, portraitUrl, rollDice, rollText, type Portrait, type RollResult, type Sheet } from "./rules";
 import { CUTOUT, findThreat, SIZE_TOKEN, threatExpr, type Threat } from "./threats";
-import { customKey, fileUrl, resolveThreat } from "./acervo";
-import { customThreats } from "./vault";
+import { customKey, fileUrl, inCamp, resolveThreat, toThreat, ambKey } from "./acervo";
+import { customThreats, vaultOf } from "./vault";
 import type { User } from "./auth";
 
 export type Ring = { t: "buff" | "debuff"; l: string };
@@ -18,6 +18,8 @@ export type TableState = {
   tokens: Token[];
   combat: { active: boolean; round: number; turn: number; order: { tokenId: string; name: string; init: number; kind: string }[] };
   scene: { hidden: boolean; map: string | null; presence: string | null; maps: { src: string; name: string }[]; crops: Record<string, Crop>;
+    /** Giro de cada mapa em graus (0, 90, 180, 270). Tokens, névoa e recorte são guardados já na posição girada. */
+    rots?: Record<string, number>;
     /** Névoa por mapa: se o mapa tem entrada aqui, começa todo coberto e cada operação revela (ou cobre de novo) um retângulo. */
     fog: Record<string, FogOp[]> };
   ep: { serie: number; missao: number; episodio: number };
@@ -47,7 +49,7 @@ export function fogShows(ops: FogOp[] | undefined, x: number, y: number) {
 export type Crop = { l: number; t: number; r: number; b: number };
 export type Sound = { name: string; url: string };
 /** Som da mesa, controlado pelo mestre e tocado no navegador de todos. */
-export type Media = { track: number; on: boolean; at: number; pos: number; loop: boolean; fade: boolean; vol: number; amb: Record<string, { on: boolean; vol: number }>; tracks: Sound[]; sfx: Sound[]; fx?: { url: string; n: number } };
+export type Media = { track: number; on: boolean; at: number; pos: number; loop: boolean; fade: boolean; vol: number; amb: Record<string, { on: boolean; vol: number }>; tracks: Sound[]; sfx: Sound[]; /** Atmosferas enviadas pelo mestre: tocam em loop; o estado fica em amb[ambKey(url)]. */ ambs?: Sound[]; fx?: { url: string; n: number } };
 /** NPC ou item da campanha. `notes` são observações só do mestre (nunca vão para os jogadores). */
 export type LibItem = { id: number; tab: "npcs" | "itens"; name: string; meta: string; el: string | null; vis: "gm" | "all" | "user"; peer: number | null; img: string | null; notes: string };
 export type CampData = {
@@ -71,7 +73,7 @@ export type TableView = {
 
 export const defaultState = (): TableState => ({
   tokens: [], combat: { active: false, round: 1, turn: 0, order: [] }, scene: { hidden: false, map: "/img/mapas/mapa-1.png", presence: null, maps: [], crops: {}, fog: {} }, ep: { serie: 1, missao: 1, episodio: 1 },
-  media: { track: 0, on: false, at: 0, pos: 0, loop: true, fade: true, vol: 70, amb: {}, tracks: [], sfx: [], fx: { url: "", n: 0 } },
+  media: { track: 0, on: false, at: 0, pos: 0, loop: true, fade: true, vol: 70, amb: {}, tracks: [], sfx: [], ambs: [], fx: { url: "", n: 0 } },
 });
 export const defaultCampData = (): CampData => ({
   synopsis: "", cover: null, tags: [], format: "serie", nex: 5, maxPlayers: 4, rating: "16+", firstMission: "",
@@ -79,6 +81,11 @@ export const defaultCampData = (): CampData => ({
 });
 
 type CampRow = { id: number; owner_id: number; name: string; code: string; data: string; state: string; rev: number };
+/** Comandos que apagam uma campanha e tudo o que depende dela (não conta com chaves estrangeiras ligadas no banco). */
+export const campaignDeletes = (id: number) => [
+  ...["messages", "clues", "campaign_threats", "invites", "library", "presence", "members"].map((t) => ({ sql: `DELETE FROM ${t} WHERE campaign_id = ?`, args: [id] as unknown[] })),
+  { sql: "DELETE FROM campaigns WHERE id = ?", args: [id] as unknown[] },
+];
 export class HttpError extends Error { constructor(public status: number, msg: string) { super(msg); } }
 export class Conflict extends Error { constructor() { super("Conflito de revisão."); } }
 
@@ -173,7 +180,9 @@ export async function tableView(cid: number, user: User): Promise<TableView & { 
     .map(toMsg).filter((m) => canSeeMsg(m, user.id, isMaster));
   const threats = (await all<{ threat: string }>("SELECT threat FROM campaign_threats WHERE campaign_id = ?", cid)).map((t) => t.threat);
   return { id: row.id, name: row.name, code: row.code, data, isMaster, me: user, ownerId: row.owner_id, ownerName: owner!.username,
-    members: await membersFor(cid, data, user.id, isMaster), state: stateFor(state, isMaster), messages: msgs, ...(await cluesFor(cid, user.id, isMaster)), threats, onlineIds: await online(cid), library: libraryFor(await libraryOf(cid), user.id, isMaster), custom: isMaster ? await customThreats(row.owner_id) : [], rev };
+    members: await membersFor(cid, data, user.id, isMaster), state: stateFor(state, isMaster), messages: msgs, ...(await cluesFor(cid, user.id, isMaster)), threats, onlineIds: await online(cid), library: libraryFor(await libraryOf(cid), user.id, isMaster), 
+    // ameaças do acervo desta campanha (ou sem campanha); as que já têm token na mesa entram de qualquer jeito
+    custom: isMaster ? (await vaultOf(row.owner_id, "ameaca")).filter((it) => inCamp(it, cid) || state.tokens.some((t) => t.threat === customKey(it.id))).map(toThreat) : [], rev };
 }
 
 // ---------- Revisão ----------
@@ -358,6 +367,17 @@ export async function runAction(cid: number, user: User, a: any): Promise<unknow
           if (o.w >= 0.5 && o.h >= 0.5) state.scene.fog[key] = [...(state.scene.fog[key] || []), o].slice(-120);
         }
       }
+      if (a.rotate && state.scene.map) {
+        // gira 90° no sentido horário: o ponto (x, y) vai para (100 − y, x); tokens, névoa e recorte acompanham o mapa
+        const key = state.scene.map, rots = (state.scene.rots ??= {});
+        rots[key] = ((rots[key] || 0) + 90) % 360;
+        if (!rots[key]) delete rots[key];
+        for (const t of state.tokens) { const x = t.x; t.x = 100 - t.y; t.y = x; }
+        const fog = state.scene.fog[key];
+        if (fog) state.scene.fog[key] = fog.map((o) => ({ ...o, x: 100 - o.y - o.h, y: o.x, w: o.h, h: o.w, ...(o.pts ? { pts: o.pts.map((v, i, p) => (i % 2 === 0 ? 100 - p[i + 1] : p[i - 1])) } : {}) }));
+        const c = state.scene.crops[key];
+        if (c) state.scene.crops[key] = { t: c.l, r: c.t, b: c.r, l: c.b };
+      }
       if (a.crop !== undefined && state.scene.map) {
         const c = a.crop, key = state.scene.map;
         if (!c) delete state.scene.crops[key];
@@ -385,6 +405,11 @@ export async function runAction(cid: number, user: User, a: any): Promise<unknow
       const snd = (x: any): Sound | null => (x && /^\/api\/files\/\d+$/.test(String(x.url)) ? { name: str(x.name, 40) || "Som", url: String(x.url) } : null);
       if (a.addTrack && snd(a.addTrack)) m.tracks = [...m.tracks, snd(a.addTrack)!].slice(-12);
       if (a.addSfx && snd(a.addSfx)) m.sfx = [...m.sfx, snd(a.addSfx)!].slice(-24);
+      if (a.addAmb && snd(a.addAmb) && !(m.ambs ?? []).some((x) => x.url === a.addAmb.url)) m.ambs = [...(m.ambs ?? []), snd(a.addAmb)!].slice(-12);
+      if (a.delAmb !== undefined) {
+        const gone = (m.ambs ?? [])[Number(a.delAmb)];
+        if (gone) { m.ambs = (m.ambs ?? []).filter((x) => x !== gone); const rest = { ...m.amb }; delete rest[ambKey(gone.url)]; m.amb = rest; }
+      }
       if (a.delSfx !== undefined) m.sfx = m.sfx.filter((_, i) => i !== Number(a.delSfx));
       if (a.sfx !== undefined) { const fx = m.sfx[Number(a.sfx)]; if (fx) { m.fx = { url: fx.url, n: (m.fx?.n ?? 0) + 1 }; await commit(); } return; }
       return commit();

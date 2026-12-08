@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { TableView, Token } from "@/lib/mesa";
 import { EL_COLOR, ELEMENTS } from "@/lib/rules";
 import { call, upload } from "@/lib/client";
-import type { VaultItem } from "@/lib/acervo";
+import { ambKey, type VaultItem } from "@/lib/acervo";
 import { ElementIcon } from "@/components/ElementIcon";
 import { Icon, I } from "@/components/Icons";
 import { Avatar, DASHED, FONT, panel, railBtn, SHADOW, useSize, vertical } from "./ui";
@@ -29,7 +29,7 @@ export function CombatPanel({ v, act, open, setOpen, onSheet, onPicker, onNpc, o
     };
   };
   const badge = (t: Token, size: number, col: string) => (
-    <span title={t.name} style={{ width: size, height: size, flex: "none", borderRadius: "50%", boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "center", color: col, background: "#0D0D0B", border: "1px solid " + col }}>
+    <span title={t.name} style={{ width: size, height: size, flex: "none", borderRadius: "50%", boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "center", color: col, background: "var(--color-bg)", border: "1px solid " + col }}>
       {t.el && EL_COLOR[t.el] ? <ElementIcon el={t.el} size={Math.round(size * 0.45)} /> : <Icon d={I.person} size={Math.round(size * 0.45)} />}
     </span>
   );
@@ -69,7 +69,7 @@ export function CombatPanel({ v, act, open, setOpen, onSheet, onPicker, onNpc, o
                     <span style={{ fontSize: 12, color: "var(--color-muted)" }}>{k.meta}</span>
                   </button>
                   <span style={{ fontSize: 13, color: "var(--color-text)", whiteSpace: "nowrap" }}>{k.pv}</span>
-                  {k.hasSheet && <button type="button" onClick={() => onSheet(t)} aria-label={"Abrir ficha de " + t.name} style={{ minHeight: 36, padding: "0 10px", borderRadius: 8, border: "1px solid var(--color-line)", background: "#0D0D0B", color: "var(--color-text)", font: `13px ${FONT}`, cursor: "pointer" }}>Ficha</button>}
+                  {k.hasSheet && <button type="button" onClick={() => onSheet(t)} aria-label={"Abrir ficha de " + t.name} style={{ minHeight: 36, padding: "0 10px", borderRadius: 8, border: "1px solid var(--color-line)", background: "var(--color-bg)", color: "var(--color-text)", font: `13px ${FONT}`, cursor: "pointer" }}>Ficha</button>}
                 </div>
               );
             })}
@@ -95,23 +95,38 @@ export function MediaTray({ v, act, pos, dur, current, say }: { v: TableView; ac
   const [tab, setTab] = useState<(typeof MEDIA_TABS)[number][0]>("mapa");
   const sz = useSize(300, 140, 560);
   const file = useRef<HTMLInputElement>(null);
-  const want = useRef<"map" | "track" | "sfx">("map");
+  const want = useRef<"map" | "track" | "sfx" | "amb">("map");
   const [busy, setBusy] = useState(false);
   const [vmaps, setVmaps] = useState<VaultItem[]>([]);
-  useEffect(() => { if (open && tab === "mapa") call<VaultItem[]>("/api/vault?kind=mapa").then(setVmaps).catch(() => {}); }, [open, tab]);
+  useEffect(() => { if (open && tab === "mapa") call<VaultItem[]>("/api/vault?kind=mapa&camp=" + v.id).then(setVmaps).catch(() => {}); }, [open, tab]);
+  const [vsounds, setVsounds] = useState<VaultItem[]>([]);
+  useEffect(() => { if (open && tab !== "mapa") call<VaultItem[]>("/api/vault?kind=" + (tab === "musica" ? "musica" : tab === "efeitos" ? "efeito" : "atmosfera") + "&camp=" + v.id).then(setVsounds).catch(() => {}); else setVsounds([]); }, [open, tab]);
   const m = v.state.media, scene = v.state.scene;
   const maps = mapsOf(v), tracks = tracksOf(m);
-  const ambOn = AMBS.filter(([id]) => m.amb[id]?.on).map(([, n]) => n);
-  const pick = (kind: "map" | "track" | "sfx") => { want.current = kind; if (file.current) { file.current.accept = kind === "map" ? "image/png,image/jpeg,image/webp" : "audio/*,video/mp4"; file.current.value = ""; file.current.click(); } };
+  const ambOn = [...AMBS.filter(([id]) => m.amb[id]?.on).map(([, n]) => n), ...(m.ambs ?? []).filter((s) => m.amb[ambKey(s.url)]?.on).map((s) => s.name)];
+  const pick = (kind: "map" | "track" | "sfx" | "amb") => { want.current = kind; if (file.current) { file.current.accept = kind === "map" ? "image/png,image/jpeg,image/webp" : "audio/*,video/mp4"; file.current.value = ""; file.current.click(); } };
   const onFile = async (f?: File) => {
     if (!f) return;
     setBusy(true);
     try {
       const up = await upload(f), name = f.name.replace(/\.[^.]+$/, "").slice(0, 40);
       if (want.current === "map") await act("scene", { addMap: { src: up.url, name } });
+      else if (want.current === "amb") { await act("media", { addAmb: { url: up.url, name } }); await act("media", { amb: { id: ambKey(up.url), on: true, vol: 50 } }); }
       else await act("media", want.current === "track" ? { addTrack: { url: up.url, name } } : { addSfx: { url: up.url, name } });
     } catch (e) { say((e as Error).message); }
     setBusy(false);
+  };
+  const ambs = m.ambs ?? [];
+  /** Sons do acervo (músicas ou atmosferas, conforme a aba) que ainda não estão nesta mesa. */
+  const fromVault = (has: (url: string) => boolean, add: (it: VaultItem) => void) => {
+    const rest = vsounds.filter((x) => x.data.audio && !has(x.data.audio));
+    if (!rest.length) return null;
+    return (
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+        <span style={{ fontSize: 12, color: "var(--color-muted)" }}>Do meu acervo:</span>
+        {rest.map((x) => <button key={x.id} type="button" title="Adicionar a esta mesa" onClick={() => add(x)} style={chipBtn(false)}>+ {x.name}</button>)}
+      </div>
+    );
   };
   const chipBtn = (on: boolean): React.CSSProperties => ({ minHeight: 40, padding: "0 14px", borderRadius: 8, cursor: "pointer", font: `500 13px ${FONT}`, ...(on ? { background: "rgb(var(--gold-rgb) / 0.18)", color: "var(--color-title)", border: "1px solid var(--color-gold)" } : { background: "transparent", color: "var(--color-text)", border: "1px solid var(--color-line)" }) });
 
@@ -120,11 +135,11 @@ export function MediaTray({ v, act, pos, dur, current, say }: { v: TableView; ac
       <input ref={file} type="file" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => onFile(e.target.files?.[0])} />
       {open && <div {...sz.handle("y", -1, "Redimensionar mapa e som")} />}
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
-        <button type="button" aria-label={open ? "Recolher mapa e som" : "Abrir mapa e som"} aria-expanded={open} onClick={() => setOpen(!open)} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 40, padding: "0 12px", borderRadius: 10, border: "1px solid var(--color-line)", background: "#0D0D0B", color: "var(--color-text)", font: `500 14px ${FONT}`, cursor: "pointer" }}><Icon d={open ? I.down : I.up} size={16} />Mapa e som</button>
+        <button type="button" aria-label={open ? "Recolher mapa e som" : "Abrir mapa e som"} aria-expanded={open} onClick={() => setOpen(!open)} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 40, padding: "0 12px", borderRadius: 10, border: "1px solid var(--color-line)", background: "var(--color-bg)", color: "var(--color-text)", font: `500 14px ${FONT}`, cursor: "pointer" }}><Icon d={open ? I.down : I.up} size={16} />Mapa e som</button>
         {!open && <span style={{ fontSize: 13, color: "var(--color-muted)" }}>Mapa: {maps.find((x) => x.src === scene.map)?.name || "nenhum"} · {m.on ? "Tocando: " + (tracks[m.track]?.name || "") : "Música pausada"} · Atmosfera: {ambOn.join(", ") || "nenhuma"}</span>}
         {open && (
           <>
-            <div role="tablist" style={{ display: "flex", flexWrap: "wrap", gap: 4, padding: 4, borderRadius: 10, background: "#0D0D0B", border: "1px solid var(--color-line)", flex: "1 1 auto" }}>
+            <div role="tablist" style={{ display: "flex", flexWrap: "wrap", gap: 4, padding: 4, borderRadius: 10, background: "var(--color-bg)", border: "1px solid var(--color-line)", flex: "1 1 auto" }}>
               {MEDIA_TABS.map(([id, label, d]) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} style={{ flex: "1 1 auto", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 36, padding: "0 12px", borderRadius: 8, border: 0, cursor: "pointer", font: `500 14px ${FONT}`, ...(tab === id ? { background: "var(--color-gold)", color: "#0D0D0B" } : { background: "transparent", color: "var(--color-text)" }) }}><Icon d={d} size={16} />{label}</button>)}
             </div>
             <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "var(--color-muted)" }}>Volume geral<input type="range" min={0} max={100} defaultValue={m.vol} key={m.vol} onPointerUp={(e) => act("media", { vol: Number(e.currentTarget.value) })} onKeyUp={(e) => act("media", { vol: Number(e.currentTarget.value) })} aria-label="Volume geral" style={{ width: 110, accentColor: "var(--color-gold)" }} /></label>
@@ -139,14 +154,14 @@ export function MediaTray({ v, act, pos, dur, current, say }: { v: TableView; ac
                 {maps.map((mp) => {
                   const on = scene.map === mp.src;
                   return (
-                    <button key={mp.src} type="button" role="radio" aria-checked={on} onClick={() => act("scene", { map: mp.src })} style={{ display: "flex", flexDirection: "column", gap: 6, padding: 6, borderRadius: 10, cursor: "pointer", background: "#0D0D0B", fontFamily: FONT, textAlign: "left", border: on ? "2px solid var(--color-gold)" : "1px solid var(--color-line)", boxShadow: on ? SHADOW : undefined }}>
+                    <button key={mp.src} type="button" role="radio" aria-checked={on} onClick={() => act("scene", { map: mp.src })} style={{ display: "flex", flexDirection: "column", gap: 6, padding: 6, borderRadius: 10, cursor: "pointer", background: "var(--color-bg)", fontFamily: FONT, textAlign: "left", border: on ? "2px solid var(--color-gold)" : "1px solid var(--color-line)", boxShadow: on ? SHADOW : undefined }}>
                       <span style={{ display: "block", aspectRatio: "4/3", borderRadius: 6, background: `#050505 url(${mp.src}) center/cover no-repeat` }} />
                       <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, fontSize: 13, color: "var(--color-text)" }}><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{mp.name}</span>{on && <span style={{ fontSize: 11, padding: "1px 6px", borderRadius: 99, background: "var(--color-gold)", color: "#0D0D0B", whiteSpace: "nowrap" }}>Na mesa</span>}</span>
                     </button>
                   );
                 })}
                 {vmaps.filter((x) => x.data.img && !maps.some((mp) => mp.src === x.data.img)).map((x) => (
-                  <button key={"v" + x.id} type="button" title="Trazer do acervo para esta campanha" onClick={() => act("scene", { addMap: { src: x.data.img, name: x.name } })} style={{ display: "flex", flexDirection: "column", gap: 6, padding: 6, borderRadius: 10, cursor: "pointer", background: "#0D0D0B", fontFamily: FONT, textAlign: "left", border: "1px dashed var(--color-accent)" }}>
+                  <button key={"v" + x.id} type="button" title="Trazer do acervo para esta campanha" onClick={() => act("scene", { addMap: { src: x.data.img, name: x.name } })} style={{ display: "flex", flexDirection: "column", gap: 6, padding: 6, borderRadius: 10, cursor: "pointer", background: "var(--color-bg)", fontFamily: FONT, textAlign: "left", border: "1px dashed var(--color-accent)" }}>
                     <span style={{ display: "block", aspectRatio: "4/3", borderRadius: 6, background: `#050505 url(${x.data.img}) center/cover no-repeat`, opacity: 0.75 }} />
                     <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, fontSize: 13, color: "var(--color-text)" }}><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{x.name}</span><span style={{ fontSize: 11, color: "var(--color-accent)", whiteSpace: "nowrap" }}>Do acervo</span></span>
                   </button>
@@ -168,7 +183,7 @@ export function MediaTray({ v, act, pos, dur, current, say }: { v: TableView; ac
                 const cur = m.track === i, playing = cur && m.on;
                 const total = cur && dur ? dur : tr.dur, at = cur ? pos : 0;
                 return (
-                  <div key={tr.url} style={{ display: "flex", alignItems: "center", gap: 12, padding: "8px 10px", borderRadius: 10, ...(cur ? { background: "var(--color-high)", border: "1px solid var(--color-gold)" } : { background: "#0D0D0B", border: "1px solid var(--color-line)" }) }}>
+                  <div key={tr.url} style={{ display: "flex", alignItems: "center", gap: 12, padding: "8px 10px", borderRadius: 10, ...(cur ? { background: "var(--color-high)", border: "1px solid var(--color-gold)" } : { background: "var(--color-bg)", border: "1px solid var(--color-line)" }) }}>
                     <button type="button" aria-label={(playing ? "Pausar " : "Tocar ") + tr.name} onClick={() => act("media", playing ? { pause: current() } : { play: i, pos: cur ? pos : 0 })} style={{ width: 40, height: 40, flex: "none", borderRadius: "50%", border: 0, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", ...(cur ? { background: "var(--color-gold)", color: "#0D0D0B" } : { background: "var(--color-card)", color: "var(--color-text)" }) }}><Icon d={playing ? I.pause : I.play} size={16} fill /></button>
                     <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 5 }}>
                       <span style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 14, color: "var(--color-text)" }}><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{tr.name}</span><span style={{ fontSize: 12, color: "var(--color-muted)", whiteSpace: "nowrap" }}>{mmss(at)} / {total ? mmss(total) : "–:––"}</span></span>
@@ -183,6 +198,7 @@ export function MediaTray({ v, act, pos, dur, current, say }: { v: TableView; ac
                 <span style={{ flex: 1 }} />
                 <button type="button" disabled={busy} onClick={() => pick("track")} style={{ ...DASHED, minHeight: 40, fontSize: 13, borderRadius: 8 }}>{busy ? "Enviando…" : "+ Adicionar música"}</button>
               </div>
+              {fromVault((url) => tracks.some((t) => t.url === url), (x) => void act("media", { addTrack: { url: x.data.audio, name: x.name } }))}
             </div>
           )}
           {tab === "efeitos" && (
@@ -190,12 +206,13 @@ export function MediaTray({ v, act, pos, dur, current, say }: { v: TableView; ac
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 8 }}>
                 {m.sfx.map((s, i) => (
                   <span key={s.url + i} style={{ display: "flex", gap: 4 }}>
-                    <button type="button" onClick={() => act("media", { sfx: i })} style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 8, minHeight: 44, padding: "0 12px", borderRadius: 8, border: "1px solid var(--color-line)", background: "#0D0D0B", color: "var(--color-text)", font: `500 14px ${FONT}`, cursor: "pointer", textAlign: "left" }}><Icon d={I.play} size={16} fill /><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.name}</span></button>
-                    <button type="button" aria-label={"Remover efeito " + s.name} onClick={() => act("media", { delSfx: i })} style={{ width: 32, borderRadius: 8, border: "1px solid var(--color-line)", background: "#0D0D0B", color: "var(--color-muted)", cursor: "pointer" }}>×</button>
+                    <button type="button" onClick={() => act("media", { sfx: i })} style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 8, minHeight: 44, padding: "0 12px", borderRadius: 8, border: "1px solid var(--color-line)", background: "var(--color-bg)", color: "var(--color-text)", font: `500 14px ${FONT}`, cursor: "pointer", textAlign: "left" }}><Icon d={I.play} size={16} fill /><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.name}</span></button>
+                    <button type="button" aria-label={"Remover efeito " + s.name} onClick={() => act("media", { delSfx: i })} style={{ width: 32, borderRadius: 8, border: "1px solid var(--color-line)", background: "var(--color-bg)", color: "var(--color-muted)", cursor: "pointer" }}>×</button>
                   </span>
                 ))}
                 <button type="button" disabled={busy} onClick={() => pick("sfx")} style={{ ...DASHED, borderRadius: 8 }}>{busy ? "Enviando…" : "+ Efeito"}</button>
               </div>
+              {fromVault((url) => m.sfx.some((t) => t.url === url), (x) => void act("media", { addSfx: { url: x.data.audio, name: x.name } }))}
               {!m.sfx.length && <p style={{ margin: 0, fontSize: 13, color: "var(--color-muted)" }}>Nenhum efeito ainda. Envie arquivos curtos de áudio (porta rangendo, passos, tiro…) e toque com um clique.</p>}
               <p style={{ margin: 0, fontSize: 12, color: "var(--color-muted)" }}>Efeitos tocam uma vez, por cima da música e da atmosfera.</p>
             </>
@@ -206,14 +223,28 @@ export function MediaTray({ v, act, pos, dur, current, say }: { v: TableView; ac
                 {AMBS.map(([id, name, def]) => {
                   const st = m.amb[id] || { on: false, vol: def };
                   return (
-                    <div key={id} style={{ display: "flex", flexDirection: "column", gap: 8, padding: 10, borderRadius: 10, background: "#0D0D0B", border: "1px solid " + (st.on ? "var(--color-gold)" : "var(--color-line)") }}>
+                    <div key={id} style={{ display: "flex", flexDirection: "column", gap: 8, padding: 10, borderRadius: 10, background: "var(--color-bg)", border: "1px solid " + (st.on ? "var(--color-gold)" : "var(--color-line)") }}>
                       <button type="button" aria-pressed={st.on} onClick={() => act("media", { amb: { id, on: !st.on, vol: st.vol } })} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: 36, padding: "0 10px", borderRadius: 8, border: 0, cursor: "pointer", font: `500 14px ${FONT}`, ...(st.on ? { background: "var(--color-gold)", color: "#0D0D0B" } : { background: "var(--color-card)", color: "var(--color-text)" }) }}>{name}<span style={{ fontSize: 11, opacity: 0.8 }}>{st.on ? "tocando" : "desligado"}</span></button>
                       <input type="range" min={0} max={100} defaultValue={st.vol} key={st.vol} aria-label={"Volume de " + name} onPointerUp={(e) => act("media", { amb: { id, vol: Number(e.currentTarget.value) } })} onKeyUp={(e) => act("media", { amb: { id, vol: Number(e.currentTarget.value) } })} style={{ width: "100%", accentColor: "var(--color-gold)" }} />
                     </div>
                   );
                 })}
+                {ambs.map((s, i) => {
+                  const id = ambKey(s.url), st = m.amb[id] || { on: false, vol: 50 };
+                  return (
+                    <div key={id} style={{ display: "flex", flexDirection: "column", gap: 8, padding: 10, borderRadius: 10, background: "var(--color-bg)", border: "1px solid " + (st.on ? "var(--color-gold)" : "var(--color-line)") }}>
+                      <span style={{ display: "flex", gap: 4 }}>
+                        <button type="button" aria-pressed={st.on} onClick={() => act("media", { amb: { id, on: !st.on, vol: st.vol } })} style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minHeight: 36, padding: "0 10px", borderRadius: 8, border: 0, cursor: "pointer", font: `500 14px ${FONT}`, ...(st.on ? { background: "var(--color-gold)", color: "#0D0D0B" } : { background: "var(--color-card)", color: "var(--color-text)" }) }}><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.name}</span><span style={{ fontSize: 11, opacity: 0.8, flex: "none" }}>{st.on ? "tocando" : "desligado"}</span></button>
+                        <button type="button" aria-label={"Remover atmosfera " + s.name} onClick={() => act("media", { delAmb: i })} style={{ width: 32, borderRadius: 8, border: "1px solid var(--color-line)", background: "var(--color-bg)", color: "var(--color-muted)", cursor: "pointer" }}>×</button>
+                      </span>
+                      <input type="range" min={0} max={100} defaultValue={st.vol} key={st.vol} aria-label={"Volume de " + s.name} onPointerUp={(e) => act("media", { amb: { id, vol: Number(e.currentTarget.value) } })} onKeyUp={(e) => act("media", { amb: { id, vol: Number(e.currentTarget.value) } })} style={{ width: "100%", accentColor: "var(--color-gold)" }} />
+                    </div>
+                  );
+                })}
+                <button type="button" disabled={busy} onClick={() => pick("amb")} style={{ ...DASHED, borderRadius: 10, minHeight: 84 }}>{busy ? "Enviando…" : "+ Enviar atmosfera"}</button>
               </div>
-              <p style={{ margin: 0, fontSize: 12, color: "var(--color-muted)" }}>Camadas em loop que se misturam. Ligue várias para montar o clima da cena.</p>
+              {fromVault((url) => ambs.some((t) => t.url === url), (x) => void act("media", { addAmb: { url: x.data.audio, name: x.name } }))}
+              <p style={{ margin: 0, fontSize: 12, color: "var(--color-muted)" }}>Camadas em loop que se misturam. Ligue várias para montar o clima da cena. Envie seus próprios áudios (até 4 MB) para tocar em loop.</p>
             </>
           )}
         </div>

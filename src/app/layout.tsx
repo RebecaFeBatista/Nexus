@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { THEME_COOKIE, themeOf } from "@/lib/theme";
+import { ConfirmHost } from "@/components/Confirm";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -17,7 +18,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link href="https://fonts.googleapis.com/css2?family=Girassol&display=swap" rel="stylesheet" />
       </head>
-      <body className="min-h-screen">{children}</body>
+      <body className="min-h-screen">{children}<ConfirmHost /></body>
     </html>
   );
 }

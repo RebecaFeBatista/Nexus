@@ -7,7 +7,7 @@ export type Opt = string | { value: string; label: string };
 type Props = { options: readonly Opt[]; value: string; onChange: (v: string) => void; placeholder?: string; label: string; bg?: string; disabled?: boolean };
 
 /** Lista suspensa do wireframe "Componente · Glide Select": destaque que desliza entre as opções. */
-export function GlideSelect({ options, value, onChange, placeholder = "Escolha…", label, bg = "#0D0D0B", disabled }: Props) {
+export function GlideSelect({ options, value, onChange, placeholder = "Escolha…", label, bg = "var(--color-bg)", disabled }: Props) {
   const opts = options.map((o) => (typeof o === "string" ? { value: o, label: o } : o));
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState<number | null>(null);

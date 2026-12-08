@@ -1,4 +1,5 @@
 "use client";
+import { ask } from "@/components/Confirm";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { call } from "@/lib/client";
@@ -12,6 +13,10 @@ import { Icon, I } from "@/components/Icons";
 import { ThreatSheet } from "@/components/ThreatSheet";
 import { ThemeButton } from "@/components/ThemePicker";
 import { MapBoard } from "./MapBoard";
+import { RollShow } from "./RollShow";
+import { DiceThrow } from "./DiceThrow";
+import { has3D, useDiceAnim } from "@/components/Die3D";
+import { DiceRoller } from "./DiceRoller";
 import { SheetDrawer } from "./SheetDrawer";
 import { RightPanel, type RightTab } from "./RightPanel";
 import { CombatPanel, MediaTray } from "./MasterPanels";
@@ -23,8 +28,8 @@ const DICE = [4, 6, 8, 10, 12, 20];
 const BUFFS = ["Protegido", "Fortalecido", "Acelerado", "Inspirado", "Camuflado"];
 const DEBUFFS = ["Abalado", "Atordoado", "Cego", "Enredado", "Fraco", "Lento", "Vulnerável", "Sangrando"];
 const RINGC = { buff: "#7FB069", debuff: "#E06A4E" };
-const seg = (on: boolean): React.CSSProperties => ({ flex: 1, minHeight: 34, borderRadius: 8, cursor: "pointer", font: `500 13px ${FONT}`, ...(on ? { background: "var(--color-gold)", color: "#0D0D0B", border: 0 } : { background: "#0D0D0B", color: "var(--color-text)", border: "1px solid var(--color-line)" }) });
-const field: React.CSSProperties = { minHeight: 44, padding: "0 12px", borderRadius: 8, border: "1px solid var(--color-line)", background: "#0D0D0B", color: "var(--color-text)", font: `15px ${FONT}`, boxSizing: "border-box", minWidth: 0 };
+const seg = (on: boolean): React.CSSProperties => ({ flex: 1, minHeight: 34, borderRadius: 8, cursor: "pointer", font: `500 13px ${FONT}`, ...(on ? { background: "var(--color-gold)", color: "#0D0D0B", border: 0 } : { background: "var(--color-bg)", color: "var(--color-text)", border: "1px solid var(--color-line)" }) });
+const field: React.CSSProperties = { minHeight: 44, padding: "0 12px", borderRadius: 8, border: "1px solid var(--color-line)", background: "var(--color-bg)", color: "var(--color-text)", font: `15px ${FONT}`, boxSizing: "border-box", minWidth: 0 };
 const portrait = (m?: MemberView | null) => portraitUrl(m?.sheet?.portrait ?? null);
 
 export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets: { id: number; label: string }[] }) {
@@ -36,6 +41,7 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
   const [left, setLeft] = useState(false);
   const [right, setRight] = useState(false);
   const [tray, setTray] = useState(false);
+  const [roller, setRoller] = useState(false);
   const [sel, setSel] = useState<string | null>(null);
   const [menu, setMenu] = useState<"buff" | "debuff" | null>(null);
   /** Painel do token: fechado por padrão (só o lápis aparece); abre pelo lápis. */
@@ -52,6 +58,9 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
   const [threatTk, setThreatTk] = useState<string | null>(null);
   const [last, setLast] = useState<RollResult | null>(null);
   const [history, setHistory] = useState<RollResult[]>([]);
+  const [show, setShow] = useState<{ r: RollResult; n: number } | null>(null);
+  const closeShow = useCallback(() => setShow(null), []);
+  const diceAnim = useDiceAnim();
   const [hiddenRoll, setHiddenRoll] = useState(false);
   const [toast, setToast] = useState("");
   const [showCode, setShowCode] = useState(false);
@@ -72,6 +81,9 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
   }, [id, say]);
 
   const onSyncedView = useCallback((next: TableView, prev: TableView) => {
+    // rolagem nova de outra pessoa: mostra os dados na mesa
+    const theirs = next.messages.filter((m) => m.kind === "roll" && m.payload && m.userId !== me.id && !prev.messages.some((x) => x.id === m.id)).pop();
+    if (theirs?.payload) setShow({ r: theirs.payload, n: theirs.id });
     setV((cur) => {
       for (const m of next.messages) {
         if (m.userId !== me.id && !prev.messages.some((x) => x.id === m.id)) {
@@ -103,13 +115,15 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
   const turn = state.combat.active ? state.combat.order[state.combat.turn] : null;
   const presence = state.scene.presence, pc = presence ? EL_COLOR[presence]?.c : null;
   const hiddenForMe = !isMaster && state.scene.hidden;
+  // com o mapa à vista os dados são arremessados nele; senão (cena oculta, animação desligada) vai o cartão simples
+  const throwOk = !!show && diceAnim && has3D(show.r.faces) && !hiddenForMe;
 
   const pickChan = (c: string) => { setChan(c); setUnread((u) => ({ ...u, [c]: 0 })); };
   useEffect(() => { if (right && tab === "chat") setUnread((u) => (u[chan] ? { ...u, [chan]: 0 } : u)); }, [right, tab, chan]);
 
-  const doRoll = useCallback(async (label: string, ex: string, kind: "test" | "sum", as?: string) => {
+  const doRoll = useCallback(async (label: string, ex: string, kind: "test" | "sum", as?: string, quiet = false) => {
     const r = await act<RollResult>("roll", { label, expr: ex, kind, hidden: isMaster && hiddenRoll, as });
-    if (r) { setLast(r); setHistory((h) => [r, ...h].slice(0, 6)); }
+    if (r) { setLast(r); setHistory((h) => [r, ...h].slice(0, 6)); if (!quiet) setShow({ r, n: Date.now() }); }
     return r;
   }, [act, isMaster, hiddenRoll]);
   const rollCmd = (raw: string) => { const ex = raw.replace(/\s/g, "").replace(/^d/i, "1d"); void doRoll("Rolagem " + ex, ex, /^-?\d+d20(?![0-9])/i.test(ex) ? "test" : "sum").then((r) => { if (!r) say("Use o formato /r 2d20+5."); }); };
@@ -143,7 +157,7 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
     };
     const hit = (dir: -1 | 1) => { if (n) apply(dir * n); };
     const life = selTk.kind === "npc" ? (isMaster && selTk.pvMax ? { cur: selTk.pv ?? 0, max: selTk.pvMax } : null) : bars ? { cur: bars[resK], max: bars.max[resK] } : null;
-    const chipQ: React.CSSProperties = { minHeight: 30, padding: "0 9px", borderRadius: 8, cursor: "pointer", font: `500 12px ${FONT}`, border: "1px solid var(--color-line)", background: "#0D0D0B", color: "var(--color-text)" };
+    const chipQ: React.CSSProperties = { minHeight: 30, padding: "0 9px", borderRadius: 8, cursor: "pointer", font: `500 12px ${FONT}`, border: "1px solid var(--color-line)", background: "var(--color-bg)", color: "var(--color-text)" };
     const actions: { l: string; t?: string; run: () => void }[] = [];
     if (th) {
       THREAT_SKILLS.forEach((k, i) => { const ex = threatExpr(th.skills[i]); if (ex) actions.push({ l: k, t: ex, run: () => quick(k, ex) }); });
@@ -170,7 +184,7 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
             {selTk.kind === "npc" && (
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <span style={{ fontSize: 15, color: "var(--color-title)", whiteSpace: "nowrap" }}>PV {life.cur} / {life.max}</span>
-                <span aria-hidden="true" style={{ flex: 1, height: 6, borderRadius: 99, background: "#0D0D0B", border: "1px solid var(--color-line)", overflow: "hidden" }}><span style={{ display: "block", height: "100%", width: Math.round((life.cur / Math.max(1, life.max)) * 100) + "%", background: life.cur / Math.max(1, life.max) > 0.5 ? "#7FB069" : life.cur / Math.max(1, life.max) > 0.25 ? "var(--color-gold)" : "#E06A4E" }} /></span>
+                <span aria-hidden="true" style={{ flex: 1, height: 6, borderRadius: 99, background: "var(--color-bg)", border: "1px solid var(--color-line)", overflow: "hidden" }}><span style={{ display: "block", height: "100%", width: Math.round((life.cur / Math.max(1, life.max)) * 100) + "%", background: life.cur / Math.max(1, life.max) > 0.5 ? "#7FB069" : life.cur / Math.max(1, life.max) > 0.25 ? "var(--color-gold)" : "#E06A4E" }} /></span>
               </div>
             )}
             <div style={{ display: "flex", gap: 6 }}>
@@ -179,7 +193,7 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
               <button type="button" onClick={() => hit(1)} disabled={!n} style={{ ...BTN, minHeight: 38, flex: "none", borderColor: "#7FB069", color: "#7FB069" }}>{selTk.kind === "pc" && resK !== "pv" ? "Recuperar" : "Cura"}</button>
             </div>
             <div style={{ display: "flex", gap: 4 }}>
-              {[-10, -5, -1, 1, 5, 10].map((d) => <button key={d} type="button" aria-label={(d < 0 ? "Tirar " : "Dar ") + Math.abs(d)} onClick={() => apply(d)} style={{ flex: 1, minWidth: 0, minHeight: 30, padding: 0, borderRadius: 8, cursor: "pointer", font: `500 12px ${FONT}`, background: "#0D0D0B", color: d < 0 ? "#E06A4E" : "#7FB069", border: "1px solid var(--color-line)" }}>{d > 0 ? "+" + d : "−" + -d}</button>)}
+              {[-10, -5, -1, 1, 5, 10].map((d) => <button key={d} type="button" aria-label={(d < 0 ? "Tirar " : "Dar ") + Math.abs(d)} onClick={() => apply(d)} style={{ flex: 1, minWidth: 0, minHeight: 30, padding: 0, borderRadius: 8, cursor: "pointer", font: `500 12px ${FONT}`, background: "var(--color-bg)", color: d < 0 ? "#E06A4E" : "#7FB069", border: "1px solid var(--color-line)" }}>{d > 0 ? "+" + d : "−" + -d}</button>)}
             </div>
           </div>
         )}
@@ -208,7 +222,7 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
             <div style={{ display: "flex", gap: 6 }}>
               {(["buff", "debuff"] as const).map((t) => <button key={t} type="button" aria-expanded={menu === t} onClick={() => setMenu(menu === t ? null : t)} style={{ ...BTN, flex: 1, borderColor: RINGC[t], ...(menu === t ? { background: RINGC[t], color: "#0D0D0B" } : {}) }}>{t === "buff" ? "+ Buff" : "+ Debuff"}</button>)}
             </div>
-            {menu && <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>{(menu === "buff" ? BUFFS : DEBUFFS).map((l) => { const on = selTk.rings.some((r) => r.l === l); return <button key={l} type="button" aria-pressed={on} onClick={() => toggleRing(menu, l)} style={{ minHeight: 30, padding: "0 10px", borderRadius: 99, cursor: "pointer", font: `500 12px ${FONT}`, border: "1px solid " + RINGC[menu], ...(on ? { background: RINGC[menu], color: "#0D0D0B" } : { background: "#0D0D0B", color: "var(--color-text)" }) }}>{l}</button>; })}</div>}
+            {menu && <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>{(menu === "buff" ? BUFFS : DEBUFFS).map((l) => { const on = selTk.rings.some((r) => r.l === l); return <button key={l} type="button" aria-pressed={on} onClick={() => toggleRing(menu, l)} style={{ minHeight: 30, padding: "0 10px", borderRadius: 99, cursor: "pointer", font: `500 12px ${FONT}`, border: "1px solid " + RINGC[menu], ...(on ? { background: RINGC[menu], color: "#0D0D0B" } : { background: "var(--color-bg)", color: "var(--color-text)" }) }}>{l}</button>; })}</div>}
             {selTk.rings.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}><span style={{ ...small, width: "100%" }}>Anéis ativos · clique para remover</span>{selTk.rings.map((r) => <button key={r.l} type="button" onClick={() => toggleRing(r.t, r.l)} style={{ minHeight: 30, padding: "0 10px", borderRadius: 99, border: 0, cursor: "pointer", font: `500 12px ${FONT}`, color: "#0D0D0B", background: RINGC[r.t] }}>{r.l} ×</button>)}</div>}
           </>
         )}
@@ -245,15 +259,17 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
   const creatureTools = isMaster && (
     <div style={{ position: "absolute", top: 12, left: 12, zIndex: 17, display: "flex", flexDirection: "column", gap: 8, maxWidth: "calc(100% - 24px)" }}>
       <div style={{ display: "flex", gap: 6 }}>
-        <button type="button" aria-expanded={picker} onClick={() => { setPicker(!picker); setSel(null); }} style={{ ...GOLD, minHeight: 36, padding: "0 12px", borderRadius: 8, fontSize: 13 }}>+ Token de criatura</button>
-        <button type="button" onClick={addNpc} style={{ ...OUTLINE, minHeight: 36, padding: "0 12px", borderRadius: 8, fontSize: 13, background: "rgba(13,13,11,.85)" }}>+ NPC</button>
+        <button type="button" aria-expanded={picker} onClick={() => { setPicker(!picker); setRoller(false); setSel(null); }} style={{ ...GOLD, minHeight: 36, padding: "0 12px", borderRadius: 8, fontSize: 13 }}>+ Token de criatura</button>
+        <button type="button" onClick={addNpc} style={{ ...OUTLINE, minHeight: 36, padding: "0 12px", borderRadius: 8, fontSize: 13, background: "rgb(var(--bg-rgb) / .85)" }}>+ NPC</button>
+        <button type="button" aria-expanded={roller} onClick={() => { setRoller(!roller); setPicker(false); }} style={{ ...OUTLINE, minHeight: 36, padding: "0 12px", borderRadius: 8, fontSize: 13, background: "rgb(var(--bg-rgb) / .85)" }}>Rolar dados</button>
       </div>
+      {roller && <DiceRoller hidden={hiddenRoll} setHidden={setHiddenRoll} onRoll={(ex) => void doRoll("Rolagem " + ex, ex, /^\d+d20(?!\d)/.test(ex) ? "test" : "sum")} />}
       {picker && (
         <div style={{ width: 290, maxWidth: "100%", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 8, padding: 10, borderRadius: 12, background: "rgb(var(--card-rgb) / 0.97)", border: "1px solid var(--color-accent)", boxShadow: "0 12px 28px rgba(0,0,0,.6)" }}>
           <input autoFocus value={monQ} onChange={(e) => setMonQ(e.target.value)} placeholder="Buscar ameaça" aria-label="Buscar ameaça" autoComplete="off" style={{ ...field, minHeight: 38, padding: "0 10px", font: `14px ${FONT}` }} />
           <div style={{ maxHeight: 320, overflow: "auto", display: "flex", flexDirection: "column", gap: 4, paddingRight: 4 }}>
             {monsters.map((t) => { const c = EL_COLOR[t.el]?.c || "var(--color-muted)"; return (
-              <button key={t.custom ? "@" + t.custom : t.name} type="button" className="rollbtn" onClick={() => act("token.add", t.custom ? { kind: "npc", custom: t.custom } : { kind: "npc", threat: t.name })} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44, padding: "4px 8px", borderRadius: 8, border: "1px solid var(--color-line)", background: "#0D0D0B", color: "var(--color-text)", fontFamily: FONT, textAlign: "left", cursor: "pointer" }}>
+              <button key={t.custom ? "@" + t.custom : t.name} type="button" className="rollbtn" onClick={() => act("token.add", t.custom ? { kind: "npc", custom: t.custom } : { kind: "npc", threat: t.name })} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44, padding: "4px 8px", borderRadius: 8, border: "1px solid var(--color-line)", background: "var(--color-bg)", color: "var(--color-text)", fontFamily: FONT, textAlign: "left", cursor: "pointer" }}>
                 {t.img ? <span style={{ width: 34, height: 34, flex: "none", borderRadius: 8, border: "1px solid " + c, background: `var(--color-card) url(${t.img}) center 10%/cover no-repeat` }} /> : <ElementBadge el={t.el} size={34} round={false} />}
                 <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 1 }}><span style={{ fontSize: 13, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t.name}</span><span style={{ fontSize: 11, color: c }}>VD {t.vd} · {t.el}{t.custom ? " · do seu acervo" : ""}</span></span>
               </button>
@@ -266,7 +282,7 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
   );
 
   // ---------- painel esquerdo do jogador: Agentes ----------
-  const bar = (val: number, max: number, color: string, flex: number) => <span style={{ flex, height: 5, borderRadius: 3, background: "#0D0D0B", overflow: "hidden" }}><span style={{ display: "block", height: "100%", background: color, width: (max ? Math.round((val / max) * 100) : 0) + "%" }} /></span>;
+  const bar = (val: number, max: number, color: string, flex: number) => <span style={{ flex, height: 5, borderRadius: 3, background: "var(--color-bg)", overflow: "hidden" }}><span style={{ display: "block", height: "100%", background: color, width: (max ? Math.round((val / max) * 100) : 0) + "%" }} /></span>;
   const agents = !isMaster && (
     <section aria-label="Agentes" className="mesa-side" data-open={left} style={panel(left, "l", lsz.size, lsz.dragging)}>
       {!left ? (
@@ -275,7 +291,7 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
           <span className="vert" style={vertical}>Agentes</span>
           {v.members.map((m) => {
             const mine = m.userId === me.id, name = m.sheet?.name || m.username;
-            const st: React.CSSProperties = mine ? { border: "2px solid var(--color-gold)", boxShadow: "0 0 0 2px #0D0D0B, 0 0 0 4px var(--color-gold)" } : { border: "2px solid var(--color-line)", opacity: m.online ? 1 : 0.55 };
+            const st: React.CSSProperties = mine ? { border: "2px solid var(--color-gold)", boxShadow: "0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-gold)" } : { border: "2px solid var(--color-line)", opacity: m.online ? 1 : 0.55 };
             return mine && m.sheet?.full
               ? <button key={m.userId} type="button" aria-label="Abrir minha ficha" title={name + " (você)"} onClick={() => setSheetOf(me.id)} style={{ padding: 0, border: 0, background: "none", borderRadius: "50%", cursor: "pointer" }}><Avatar img={portrait(m)} name={name} size={34} style={st} /></button>
               : <span key={m.userId} title={name + (m.online ? "" : " · fora da mesa")}><Avatar img={portrait(m)} name={name} size={34} style={st} /></span>;
@@ -322,7 +338,7 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
         return (
           <span key={o.tokenId} aria-current={cur ? "true" : undefined} style={{ display: "flex", alignItems: "center", gap: 8, padding: "5px 12px 5px 6px", borderRadius: 99, fontSize: 13, ...st }}>
             <Avatar img={t?.img} name={o.name} size={22} />
-            {npc && t?.el && <ElementIcon el={t.el} size={14} style={{ color: cur ? "#0D0D0B" : c }} />}
+            {npc && t?.el && <ElementIcon el={t.el} size={14} style={{ color: cur ? "var(--color-bg)" : c }} />}
             {mine ? "Você" : o.name}
           </span>
         );
@@ -332,8 +348,8 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
 
   const diceTray = !isMaster && (
     <section aria-label="Bandeja de dados" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, padding: tray ? 16 : "10px 12px", borderRadius: 16, background: "var(--color-card)", border: "1px solid var(--color-line)", boxShadow: SHADOW }}>
-      <button type="button" aria-expanded={tray} aria-label={tray ? "Recolher bandeja de dados" : "Abrir bandeja de dados"} onClick={() => setTray(!tray)} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 40, padding: "0 12px", borderRadius: 10, border: "1px solid var(--color-line)", background: "#0D0D0B", color: "var(--color-text)", font: `500 14px ${FONT}`, cursor: "pointer" }}><Icon d={tray ? I.down : I.up} size={16} />Dados</button>
-      {tray && DICE.map((n) => <button key={n} type="button" className="rollbtn" onClick={() => doRoll("d" + n, "1d" + n, "sum")} style={{ minWidth: 56, minHeight: 48, borderRadius: 10, border: "1px solid var(--color-line)", background: "#0D0D0B", color: "var(--color-text)", font: `700 16px ${FONT}`, cursor: "pointer" }}>d{n}</button>)}
+      <button type="button" aria-expanded={tray} aria-label={tray ? "Recolher bandeja de dados" : "Abrir bandeja de dados"} onClick={() => setTray(!tray)} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 40, padding: "0 12px", borderRadius: 10, border: "1px solid var(--color-line)", background: "var(--color-bg)", color: "var(--color-text)", font: `500 14px ${FONT}`, cursor: "pointer" }}><Icon d={tray ? I.down : I.up} size={16} />Dados</button>
+      {tray && DICE.map((n) => <button key={n} type="button" className="rollbtn" onClick={() => doRoll("d" + n, "1d" + n, "sum")} style={{ minWidth: 56, minHeight: 48, borderRadius: 10, border: "1px solid var(--color-line)", background: "var(--color-bg)", color: "var(--color-text)", font: `700 16px ${FONT}`, cursor: "pointer" }}>d{n}</button>)}
       <span style={{ flex: 1 }} />
       <div aria-live="polite" style={{ display: "flex", alignItems: "center", gap: 14, padding: tray ? "14px 16px" : "8px 16px", borderRadius: 12, background: "var(--color-gold)", color: "#0D0D0B", boxShadow: SHADOW }}>
         <span style={{ fontSize: 13 }}>{last ? last.label : "Último resultado"}</span><span style={{ font: `700 ${tray ? 30 : 22}px/1 ${FONT}` }}>{last ? last.total : "—"}</span>
@@ -342,10 +358,10 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
   );
 
   const needSheet = !isMaster && !myMember?.sheetId;
-  const headBtn: React.CSSProperties = { width: 44, height: 44, flex: "none", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 10, border: "1px solid var(--color-line)", background: "#0D0D0B", color: "var(--color-text)" };
+  const headBtn: React.CSSProperties = { width: 44, height: 44, flex: "none", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 10, border: "1px solid var(--color-line)", background: "var(--color-bg)", color: "var(--color-text)" };
 
   return (
-    <div className="mesa-root" style={{ height: "100vh", display: "flex", flexDirection: "column", background: "#0D0D0B", backgroundImage: "linear-gradient(180deg, var(--color-card) 0%, #0D0D0B 100%)", color: "var(--color-text)" }}>
+    <div className="mesa-root" style={{ height: "100vh", display: "flex", flexDirection: "column", background: "var(--color-bg)", backgroundImage: "linear-gradient(180deg, var(--color-card) 0%, var(--color-bg) 100%)", color: "var(--color-text)" }}>
       <header style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 16px", padding: "10px clamp(12px, 2vw, 24px)", background: "var(--color-card)", borderBottom: "1px solid var(--color-line)", position: "relative", zIndex: 30 }}>
         <Link href="/" aria-label="Voltar para a Home" style={headBtn}><Icon d={I.left} size={20} /></Link>
         <div style={{ flex: "1 1 220px", minWidth: 0, display: "flex", flexDirection: "column" }}>
@@ -360,17 +376,17 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
             )}
           </span>
         </div>
-        {!live && <span role="status" style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", borderRadius: 99, background: "#0D0D0B", fontSize: 13 }}><span style={{ width: 8, height: 8, borderRadius: "50%", background: "#E06A4E" }} />Reconectando…</span>}
+        {!live && <span role="status" style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", borderRadius: 99, background: "var(--color-bg)", fontSize: 13 }}><span style={{ width: 8, height: 8, borderRadius: "50%", background: "#E06A4E" }} />Reconectando…</span>}
         {audio.blocked && <button type="button" onClick={() => say("Som ativado.")} style={{ ...OUTLINE, minHeight: 36, fontSize: 13 }}>Ativar som da mesa</button>}
         <ThemeButton />
         {isMaster ? (
           <>
             <button type="button" onClick={() => setModal("invite")} style={OUTLINE}>Convidar jogadores</button>
-            <button type="button" onClick={() => { if (window.confirm("Encerrar o episódio " + state.ep.episodio + "? O combate termina e o próximo episódio começa.")) void act("episode.end"); }} style={GOLD}>Encerrar episódio</button>
+            <button type="button" onClick={async () => { if (await ask({ title: "Encerrar o episódio " + state.ep.episodio + "?", text: "O combate termina e o próximo episódio começa.", ok: "Encerrar" })) void act("episode.end"); }} style={GOLD}>Encerrar episódio</button>
           </>
         ) : (
           <>
-            {live && <span style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", borderRadius: 99, background: "#0D0D0B", fontSize: 13 }}><span style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--color-accent)" }} />Ao vivo · {v.onlineIds.length} na mesa</span>}
+            {live && <span style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", borderRadius: 99, background: "var(--color-bg)", fontSize: 13 }}><span style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--color-accent)" }} />Ao vivo · {v.onlineIds.length} na mesa</span>}
             <button type="button" aria-label="Microfone" title="Chat de voz" onClick={() => say("O chat de voz ainda não está disponível nesta versão.")} style={{ ...railBtn(true), boxShadow: SHADOW }}><Icon d={I.mic} /></button>
             {myMember?.sheet?.full && <button type="button" onClick={() => setSheetOf(me.id)} style={OUTLINE}>Minha ficha</button>}
           </>
@@ -392,15 +408,16 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
             <div className="ph" style={{ flex: 1, minHeight: 340, borderRadius: 16, border: "1px solid var(--color-line)", display: "flex", alignItems: "center", justifyContent: "center", padding: 24, textAlign: "center", color: "var(--color-muted)" }}>O mestre ocultou a cena. Aguarde a próxima revelação…</div>
           ) : (
             <MapBoard state={state} isMaster={isMaster} meId={me.id} selected={sel} turnToken={turn?.tokenId ?? null} onSelect={select} onEdit={edit || !(isMaster || (selTk?.kind === "pc" && selTk.userId === me.id)) ? undefined : () => setEdit(true)} onMove={moveToken}
-              onRemove={(tid) => { void act("token.remove", { id: tid }); select(null); }} onCrop={isMaster ? (c) => void act("scene", { crop: c }) : undefined} onFog={isMaster ? (f) => void act("scene", { fog: f }) : undefined} onBackground={() => setPicker(false)}
+              onRemove={(tid) => { void act("token.remove", { id: tid }); select(null); }} onCrop={isMaster ? (c) => void act("scene", { crop: c }) : undefined} onRotate={isMaster ? () => void act("scene", { rotate: true }) : undefined} onFog={isMaster ? (f) => void act("scene", { fog: f }) : undefined} onBackground={() => setPicker(false)}
               border={isMaster ? "2px solid var(--color-gold)" : "1px solid " + (pc || "var(--color-line)")} glow={pc ? `inset 0 0 90px ${pc}47` : undefined}>
               {presence && !(isMaster && picker) && (
-                <span style={{ position: "absolute", top: isMaster ? 58 : 14, left: 14, zIndex: 15, display: "flex", alignItems: "center", gap: 8, padding: "6px 12px 6px 6px", borderRadius: 99, background: "rgba(13,13,11,0.85)", fontSize: 13, pointerEvents: "none" }}><ElementBadge el={presence} size={28} />Presença paranormal: {presence}</span>
+                <span style={{ position: "absolute", top: isMaster ? 58 : 14, left: 14, zIndex: 15, display: "flex", alignItems: "center", gap: 8, padding: "6px 12px 6px 6px", borderRadius: 99, background: "rgb(var(--bg-rgb) / 0.85)", fontSize: 13, pointerEvents: "none" }}><ElementBadge el={presence} size={28} />Presença paranormal: {presence}</span>
               )}
               {isMaster && state.scene.hidden && <span style={{ position: "absolute", left: "50%", top: 12, transform: "translateX(-50%)", zIndex: 15, padding: "4px 12px", borderRadius: 99, background: "#E06A4E", color: "#0D0D0B", fontSize: 13, fontWeight: 600, whiteSpace: "nowrap" }}>Cena oculta para os jogadores</span>}
               {creatureTools}
               {!isMaster && !myToken && myMember?.sheetId && <div style={{ position: "absolute", left: 12, bottom: 12, zIndex: 16 }}><button type="button" onClick={() => act("token.add", { kind: "pc" })} style={{ ...GOLD, minHeight: 40, fontSize: 14 }}>+ Colocar meu token</button></div>}
               {selPanel}
+              {show && throwOk && <DiceThrow key={show.n} roll={show.r} onClose={closeShow} />}
               {needSheet && (
                 <div role="dialog" aria-label="Escolha seu agente" style={{ position: "absolute", left: "50%", top: "50%", transform: "translate(-50%, -50%)", zIndex: 19, width: 340, maxWidth: "calc(100% - 24px)", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 12, padding: 18, borderRadius: 16, background: "rgb(var(--card-rgb) / 0.97)", border: "1px solid var(--color-accent)", boxShadow: "0 16px 40px rgba(0,0,0,.7)" }}>
                   <span style={{ font: `700 18px ${FONT}`, color: "var(--color-title)" }}>Escolha seu agente</span>
@@ -418,6 +435,7 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
           {isMaster ? <MediaTray v={v} act={act} pos={audio.pos} dur={audio.dur} current={audio.current} say={say} /> : diceTray}
         </main>
 
+        {show && !throwOk && <RollShow key={show.n} roll={show.r} onClose={closeShow} />}
         <RightPanel v={v} act={act} open={right} setOpen={setRight} tab={tab} setTab={setTab} chan={chan} pickChan={pickChan} unread={unread} hiddenRoll={hiddenRoll} setHiddenRoll={setHiddenRoll} onRoll={rollCmd} focusLib={focusLib} onFocused={() => setFocusLib(null)} />
       </div>
 
@@ -425,7 +443,7 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
         <SheetDrawer
           sheet={openMember.sheet.full} sheetId={openMember.sheetId} own={openMember.userId === me.id} mesaId={id} history={openMember.userId === me.id ? history : []}
           onClose={() => setSheetOf(null)}
-          onRoll={(label, ex, kind) => doRoll(label, ex, kind, openMember.userId === me.id ? undefined : openMember.sheet!.name)}
+          onRoll={(label, ex, kind) => doRoll(label, ex, kind, openMember.userId === me.id ? undefined : openMember.sheet!.name, true)}
           onRes={(k, val) => act("res", { sheetId: openMember.sheetId, k, v: val })}
           onCast={(nome) => { const idx = openMember.sheet!.full!.rituais.findIndex((r) => (r.nome || "um ritual") === nome); void act("cast", { sheetId: openMember.sheetId, idx }); }}
         />
@@ -465,7 +483,7 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
     <>
       <div onClick={onClose} aria-hidden="true" style={{ position: "fixed", inset: 0, zIndex: 70, background: "rgba(0,0,0,.6)", animation: "shFade .2s ease-out" }} />
       <div role="dialog" aria-modal="true" aria-label={title} style={{ position: "fixed", left: "50%", top: "50%", transform: "translate(-50%, -50%)", zIndex: 71, width: 520, maxWidth: "calc(100vw - 24px)", maxHeight: "calc(100vh - 24px)", overflowY: "auto", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 16, padding: 24, borderRadius: 16, background: "var(--color-card)", border: "1px solid var(--color-line)", boxShadow: "0 24px 60px rgba(0,0,0,.7)" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}><h2 style={{ margin: 0, flex: 1, font: `700 20px ${FONT}`, color: "var(--color-title)" }}>{title}</h2><button type="button" aria-label="Fechar" onClick={onClose} style={{ width: 40, height: 40, borderRadius: 10, border: "1px solid var(--color-line)", background: "#0D0D0B", color: "var(--color-text)", cursor: "pointer", fontSize: 18 }}>×</button></div>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}><h2 style={{ margin: 0, flex: 1, font: `700 20px ${FONT}`, color: "var(--color-title)" }}>{title}</h2><button type="button" aria-label="Fechar" onClick={onClose} style={{ width: 40, height: 40, borderRadius: 10, border: "1px solid var(--color-line)", background: "var(--color-bg)", color: "var(--color-text)", cursor: "pointer", fontSize: 18 }}>×</button></div>
         {children}
       </div>
     </>
@@ -511,7 +529,7 @@ function InviteModal({ v, link, copy, onClose }: { v: TableView; link: string; c
       {error && <p role="alert" style={{ margin: 0, fontSize: 14, color: "#E06A4E" }}>{error}</p>}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
         {!invited.length && <p className="hint">Ninguém convidado por nome ainda. Quem recebe o convite vê um aviso no sino da Home.</p>}
-        {invited.map((p) => <span key={p.name} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 10px 6px 6px", borderRadius: 99, background: "#0D0D0B", border: "1px solid var(--color-line)", fontSize: 14 }}><Avatar name={p.name} size={28} />{p.name}<span style={{ color: p.status === "aceitou" ? "#7FB069" : "var(--color-muted)", fontSize: 12 }}>{p.status}</span></span>)}
+        {invited.map((p) => <span key={p.name} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 10px 6px 6px", borderRadius: 99, background: "var(--color-bg)", border: "1px solid var(--color-line)", fontSize: 14 }}><Avatar name={p.name} size={28} />{p.name}<span style={{ color: p.status === "aceitou" ? "#7FB069" : "var(--color-muted)", fontSize: 12 }}>{p.status}</span></span>)}
       </div>
       <p className="hint">{v.members.length} de {v.data.maxPlayers} jogadores na mesa.</p>
     </Modal>

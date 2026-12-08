@@ -4,10 +4,10 @@ import { Chevron, pop, trigger } from "./DatePicker";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const cell = (on: boolean): React.CSSProperties => ({ height: 34, borderRadius: 8, cursor: "pointer", font: '14px "Girassol", serif', transition: "background-color 120ms ease",
-  ...(on ? { background: "var(--color-gold)", color: "#0D0D0B", fontWeight: 700, border: 0, boxShadow: "4px 5px 7px -4px var(--shadow-c)" } : { background: "#0D0D0B", color: "var(--color-text)", border: "1px solid #2A2925" }) });
+  ...(on ? { background: "var(--color-gold)", color: "#0D0D0B", fontWeight: 700, border: 0, boxShadow: "4px 5px 7px -4px var(--shadow-c)" } : { background: "var(--color-bg)", color: "var(--color-text)", border: "1px solid #2A2925" }) });
 
 /** Seletor de hora do wireframe "Componente · Time Picker". `value` em HH:MM. */
-export function TimePicker({ value, onChange, label, bg = "#0D0D0B" }: { value: string; onChange: (v: string) => void; label: string; bg?: string }) {
+export function TimePicker({ value, onChange, label, bg = "var(--color-bg)" }: { value: string; onChange: (v: string) => void; label: string; bg?: string }) {
   const m = /^(\d{1,2}):(\d{2})$/.exec(value || "20:00");
   const h = m ? +m[1] : 20, mi = m ? +m[2] : 0;
   const [open, setOpen] = useState(false);
