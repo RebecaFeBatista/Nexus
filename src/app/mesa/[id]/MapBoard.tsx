@@ -5,6 +5,7 @@ import { cleanOp, levelOf } from "@/lib/fog";
 import { GRID_DEFAULT, GRID_MAX, GRID_MIN, measure, type Grid } from "@/lib/grid";
 import { EL_COLOR } from "@/lib/rules";
 import { ElementIcon } from "@/components/ElementIcon";
+import { Icon, I } from "@/components/Icons";
 import { clamp, FONT, initials } from "./ui";
 
 const SIZES = { s: 3, m: 4.5, l: 6.5, xl: 9 }; // largura do token em % da largura do mapa
@@ -112,11 +113,17 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  // cadeado: trava arrastar e zoom do mapa nesta tela (os tokens continuam se movendo); fica lembrado no aparelho
+  const [locked, setLocked] = useState(false);
+  const lockRef = useRef(false);
+  lockRef.current = locked;
+  useEffect(() => { try { setLocked(localStorage.getItem("nexus_mapa_travado") === "1"); } catch {} }, []);
+  const toggleLock = () => { const v = !locked; setLocked(v); try { localStorage.setItem("nexus_mapa_travado", v ? "1" : "0"); } catch {} };
   // roda do mouse = zoom (listener não passivo para poder impedir a rolagem da página)
   useEffect(() => {
     const el = view.current;
     if (!el) return;
-    const wheel = (e: WheelEvent) => { e.preventDefault(); setZoom((z) => clamp(Math.round(z * (e.deltaY < 0 ? 1.1 : 1 / 1.1) * 100) / 100, 0.5, 2.5)); };
+    const wheel = (e: WheelEvent) => { e.preventDefault(); if (lockRef.current) return; setZoom((z) => clamp(Math.round(z * (e.deltaY < 0 ? 1.1 : 1 / 1.1) * 100) / 100, 0.5, 2.5)); };
     el.addEventListener("wheel", wheel, { passive: false });
     return () => el.removeEventListener("wheel", wheel);
   }, []);
@@ -158,10 +165,10 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
       onPointerDown={(e) => { if (e.target === e.currentTarget) { onSelect(null); onBackground?.(); } }}>
       <div ref={layer} data-scene=""
         onDoubleClick={(e) => { if (!onPing || !map || cropping || (e.target !== e.currentTarget && !(e.target as HTMLElement).dataset.bg)) return; const r = e.currentTarget.getBoundingClientRect(); onPing(clamp(((e.clientX - r.left) / r.width) * 100, 0, 100), clamp(((e.clientY - r.top) / r.height) * 100, 0, 100)); }}
-        onPointerDown={(e) => { if (e.target !== e.currentTarget && !(e.target as HTMLElement).dataset.bg) return; onSelect(null); onBackground?.(); e.currentTarget.setPointerCapture(e.pointerId); panRef.current = { x: pan.x, y: pan.y, px: e.clientX, py: e.clientY }; setPanning(true); }}
+        onPointerDown={(e) => { if (e.target !== e.currentTarget && !(e.target as HTMLElement).dataset.bg) return; onSelect(null); onBackground?.(); if (locked) return; e.currentTarget.setPointerCapture(e.pointerId); panRef.current = { x: pan.x, y: pan.y, px: e.clientX, py: e.clientY }; setPanning(true); }}
         onPointerMove={(e) => { const p = panRef.current; if (p) setPan({ x: p.x + e.clientX - p.px, y: p.y + e.clientY - p.py }); }}
         onPointerUp={() => { panRef.current = null; setPanning(false); }} onPointerCancel={() => { panRef.current = null; setPanning(false); }}
-        style={{ position: "absolute", left: "50%", top: "50%", containerType: "inline-size", aspectRatio: String(ratio), width: box ? Math.min(box.w, box.h * ratio) * zoom : `calc(min(100cqw, 100cqh * ${ratio}) * ${zoom})`, transform: `translate(calc(-50% + ${pan.x}px), calc(-50% + ${pan.y}px))`, touchAction: "none", cursor: panning ? "grabbing" : "grab", transition: panning || drag || cropDraft ? undefined : "width 160ms ease" }}>
+        style={{ position: "absolute", left: "50%", top: "50%", containerType: "inline-size", aspectRatio: String(ratio), width: box ? Math.min(box.w, box.h * ratio) * zoom : `calc(min(100cqw, 100cqh * ${ratio}) * ${zoom})`, transform: `translate(calc(-50% + ${pan.x}px), calc(-50% + ${pan.y}px))`, touchAction: "none", cursor: locked ? "default" : panning ? "grabbing" : "grab", transition: panning || drag || cropDraft ? undefined : "width 160ms ease" }}>
         <div data-bg="1" aria-hidden="true" style={{ position: "absolute", inset: 0, pointerEvents: "none", background: map ? undefined : "repeating-linear-gradient(135deg, var(--color-card) 0 12px, var(--color-deep) 12px 24px)", clipPath: cropping ? undefined : `inset(${CR.t}% ${CR.r}% ${CR.b}% ${CR.l}%)`, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--color-muted)", fontSize: 14 }}>{map ? <span style={{ position: "absolute", left: "50%", top: "50%", width: side ? `${100 / ratio}cqw` : "100%", height: side ? "100cqw" : "100%", transform: `translate(-50%, -50%) rotate(${rot}deg)`, background: `url(${map}) center/100% 100% no-repeat` }} /> : "Cena ativa · sem mapa"}</div>
         {grid && map && <div aria-hidden="true" style={{ position: "absolute", inset: 0, pointerEvents: "none", clipPath: cropping ? undefined : `inset(${CR.t}% ${CR.r}% ${CR.b}% ${CR.l}%)`, backgroundImage: "linear-gradient(to right, rgb(0 0 0 / 0.4) 1px, rgb(255 255 255 / 0.32) 1px, rgb(255 255 255 / 0.32) 2px, transparent 2px), linear-gradient(to bottom, rgb(0 0 0 / 0.4) 1px, rgb(255 255 255 / 0.32) 1px, rgb(255 255 255 / 0.32) 2px, transparent 2px)", backgroundSize: `calc(100cqw / ${grid.n}) calc(100cqw / ${grid.n})` }} />}
         {fog && (
@@ -263,6 +270,7 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
         {cropping && <><div style={{ position: "absolute", zIndex: 12, pointerEvents: "none", top: CR.t + "%", right: CR.r + "%", bottom: CR.b + "%", left: CR.l + "%", border: "2px dashed var(--color-accent)", boxShadow: "0 0 0 9999px rgba(0,0,0,.6)" }} />{(["t", "r", "b", "l"] as const).map(handle)}</>}
       </div>
       <div className="map-tools" style={{ position: "absolute", right: 12, bottom: 12, zIndex: 16, display: "flex", flexWrap: "wrap", justifyContent: "flex-end", maxWidth: "calc(100% - 24px)", boxSizing: "border-box", alignItems: "center", gap: 4, padding: 4, borderRadius: 10, background: "rgb(var(--card-rgb) / 0.92)", border: "1px solid var(--color-line)", fontFamily: FONT }}>
+        <button type="button" aria-pressed={locked} aria-label={locked ? "Destravar o mapa" : "Travar o mapa"} title={locked ? "Mapa travado: não arrasta nem dá zoom com a roda. Clique para destravar." : "Travar o mapa para ele não se mexer enquanto você move os tokens"} onClick={toggleLock} style={{ ...ZB, display: "flex", alignItems: "center", justifyContent: "center", ...(locked ? { background: "var(--color-gold)", color: "#0D0D0B", border: 0 } : {}) }}><Icon d={I.lock} size={16} /></button>
         <button type="button" aria-label="Diminuir zoom" onClick={() => setZoom((z) => clamp(z - 0.25, 0.5, 2.5))} style={ZB}>−</button>
         <span aria-live="polite" style={{ minWidth: 48, textAlign: "center", fontSize: 13 }}>{Math.round(zoom * 100)}%</span>
         <button type="button" aria-label="Aumentar zoom" onClick={() => setZoom((z) => clamp(z + 0.25, 0.5, 2.5))} style={ZB}>+</button>
