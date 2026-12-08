@@ -55,6 +55,19 @@ export const EXECUCAO = ["Ação padrão", "Ação completa", "Ação de movimen
 export const ALCANCE = ["Pessoal", "Toque", "Curto", "Médio", "Longo", "Extremo"];
 export const CATEGORIAS = ["0", "I", "II", "III", "IV"];
 
+export const PORTRAIT_OPTIONS = [
+  { src: "/img/personagens/mascarado.png", label: "Mascarado" },
+  { src: "/img/personagens/leque.png", label: "Com leque" },
+  { src: "/img/personagens/mascara-roxa.png", label: "Máscara roxa" },
+  { src: "/img/personagens/investigador.png", label: "Investigador" },
+  { src: "/img/personagens/jaqueta-vermelha.png", label: "Jaqueta vermelha" },
+] as const;
+export type Portrait = number | string | null;
+export const portraitUrl = (portrait: Portrait) => {
+  if (typeof portrait === "number") return "/api/files/" + portrait;
+  return PORTRAIT_OPTIONS.some((option) => option.src === portrait) ? portrait : null;
+};
+
 export type Attack = { nome: string; pericia: "Luta" | "Pontaria"; bonus: number; dano: string; crit: string; alcance: string };
 export type Habilidade = { nome: string; tipo: string; desc: string };
 export type Item = { nome: string; cat: string; esp: number };
@@ -62,7 +75,7 @@ export type Ritual = { nome: string; el: string; circ: number; exec: string; alc
 
 export type Sheet = {
   name: string; player: string; origem: string; classe: Classe | ""; trilha: string; nex: number; desloc: string;
-  portrait: number | null;
+  portrait: Portrait;
   attrs: Record<Attr, number>;
   cur: { pv: number; pe: number; san: number };
   def: { equip: number; outros: number }; protecao: string; resist: string;

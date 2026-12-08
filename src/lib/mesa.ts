@@ -1,7 +1,7 @@
 // Lógica de servidor da mesa: o que cada participante enxerga e as ações em tempo real.
 import { randomBytes } from "node:crypto";
 import { all, get, run } from "./db";
-import { compute, currentRes, normalizeSheet, rollDice, rollText, type RollResult, type Sheet } from "./rules";
+import { compute, currentRes, normalizeSheet, portraitUrl, rollDice, rollText, type Portrait, type RollResult, type Sheet } from "./rules";
 import { CUTOUT, findThreat, SIZE_TOKEN, threatExpr, type Threat } from "./threats";
 import { customKey, fileUrl, resolveThreat } from "./acervo";
 import { customThreats } from "./vault";
@@ -59,7 +59,7 @@ export type Msg = { id: number; userId: number | null; who: string; scope: "all"
 export type Clue = { id: number; kind: "principal" | "complementar" | "nota"; text: string; by: string | null; vis: "all" | "gm" | "user"; peer: number | null };
 export type MemberView = {
   userId: number; username: string; online: boolean; sheetId: number | null;
-  sheet: { name: string; classe: string; nex: number; origem: string; portrait: number | null; bars: { pv: number; pe: number; san: number; max: { pv: number; pe: number; san: number } } | null; full: Sheet | null } | null;
+  sheet: { name: string; classe: string; nex: number; origem: string; portrait: Portrait; bars: { pv: number; pe: number; san: number; max: { pv: number; pe: number; san: number } } | null; full: Sheet | null } | null;
 };
 export type TableView = {
   id: number; name: string; code: string; data: CampData; isMaster: boolean; me: User; ownerId: number; ownerName: string;
@@ -261,7 +261,7 @@ export async function runAction(cid: number, user: User, a: any): Promise<unknow
         if (isMaster) throw new HttpError(400, "O mestre não tem token de agente.");
         if (state.tokens.some((t) => t.kind === "pc" && t.userId === user.id)) throw new HttpError(400, "Seu token já está no mapa.");
         state.tokens.push({ id: newId(), kind: "pc", name: mySheet?.name || user.username, userId: user.id, sheetId: mine?.sheet_id ?? undefined,
-          img: mySheet?.portrait ? "/api/files/" + mySheet.portrait : null, shape: "circle", size: "m", x: 35 + Math.random() * 20, y: 55 + Math.random() * 20, rings: [] });
+          img: portraitUrl(mySheet?.portrait ?? null), shape: "circle", size: "m", x: 35 + Math.random() * 20, y: 55 + Math.random() * 20, rings: [] });
       }
       commit();
       return { lib: state.tokens[state.tokens.length - 1].lib ?? null };
@@ -502,7 +502,7 @@ export async function runAction(cid: number, user: User, a: any): Promise<unknow
       await run("UPDATE members SET sheet_id = ? WHERE campaign_id = ? AND user_id = ?", sid, cid, user.id);
       const s = normalizeSheet(JSON.parse(sh.data));
       const t = state.tokens.find((x) => x.kind === "pc" && x.userId === user.id);
-      if (t) { t.name = s.name || user.username; t.sheetId = sid; t.img = s.portrait ? "/api/files/" + s.portrait : null; commit(); }
+      if (t) { t.name = s.name || user.username; t.sheetId = sid; t.img = portraitUrl(s.portrait); commit(); }
       pushMembers(cid);
       return system(cid, `${user.username} entrou na mesa com ${s.name || "um agente sem nome"}.`);
     }

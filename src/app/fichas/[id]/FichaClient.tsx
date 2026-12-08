@@ -10,8 +10,9 @@ import { D20 } from "@/components/Icons";
 import { ThemeButton } from "@/components/ThemePicker";
 import {
   ALCANCE, ATTRS, ATTR_FULL, CATEGORIAS, CLASSES, compute, EL_COLOR, ELEMENTS, EXECUCAO, NEX_OPTS, ORIGENS, PATENTES, RITUAL_COST,
-  rollDice, signed, type Attr, type Classe, type RollResult, type Sheet,
+  portraitUrl, rollDice, signed, type Attr, type Classe, type RollResult, type Sheet,
 } from "@/lib/rules";
+import { PresetImagePicker } from "@/components/PresetImagePicker";
 
 const POS: Record<Attr, [number, number]> = { AGI: [124, 2], FOR: [10, 84], INT: [238, 84], PRE: [54, 216], VIG: [194, 216] };
 const TABS = [["agente", "Agente"], ["inv", "Habilidades e inventário"], ["rituais", "Rituais"], ["desc", "Descrição"]] as const;
@@ -97,10 +98,17 @@ export function FichaClient({ id, initial, back }: { id: number; initial: Sheet;
 
       <main className="mx-auto flex max-w-[1360px] flex-col gap-5 px-5 pb-16 pt-7 md:px-10">
         <section className="card flex flex-wrap items-end gap-5">
-          <label className="ph relative flex h-24 w-24 flex-none cursor-pointer items-center justify-center overflow-hidden rounded-[14px] border-2 border-accent text-center text-xs text-muted" title="Enviar retrato">
-            {s.portrait ? <img src={"/api/files/" + s.portrait} alt="Retrato do agente" className="h-full w-full object-cover" /> : "Enviar retrato"}
-            <input type="file" accept="image/*" className="sr-only" onChange={(e) => portrait(e.target.files?.[0])} />
-          </label>
+          <div className="flex w-full max-w-[360px] flex-col gap-3">
+            <div className="flex items-center gap-3">
+              <span className="ph flex h-24 w-24 flex-none items-center justify-center overflow-hidden rounded-[14px] border-2 border-accent text-center text-xs text-muted">
+                {portraitUrl(s.portrait) ? <img src={portraitUrl(s.portrait)!} alt="Retrato do agente" className="h-full w-full object-cover" /> : "Sem retrato"}
+              </span>
+              <label className="btn btn-dash btn-sm cursor-pointer">{s.portrait ? "Trocar imagem" : "Enviar imagem"}
+                <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" onChange={(e) => { void portrait(e.target.files?.[0]); e.target.value = ""; }} />
+              </label>
+            </div>
+            <PresetImagePicker value={portraitUrl(s.portrait)} onChange={(portrait) => up({ portrait })} />
+          </div>
           <div className="grid flex-[1_1_760px] grid-cols-2 gap-3 md:grid-cols-6">
             <label className="lb col-span-2 md:col-span-3">Personagem<input className="f" placeholder="Nome do agente" value={s.name} onChange={(e) => up({ name: e.target.value })} maxLength={60} /></label>
             <label className="lb col-span-2 md:col-span-3">Jogador<input className="f" value={s.player} onChange={(e) => up({ player: e.target.value })} maxLength={40} /></label>

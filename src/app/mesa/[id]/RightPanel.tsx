@@ -6,6 +6,7 @@ import type { VaultItem } from "@/lib/acervo";
 import { call, upload } from "@/lib/client";
 import { GlideSelect } from "@/components/GlideSelect";
 import { Icon, I } from "@/components/Icons";
+import { PresetImagePicker } from "@/components/PresetImagePicker";
 import { DASHED, FONT, panel, railBtn, SHADOW, useSize } from "./ui";
 
 export type RightTab = "npcs" | "itens" | "clues" | "chat";
@@ -264,6 +265,7 @@ export function RightPanel({ v, act, open, setOpen, tab, setTab, chan, pickChan,
                 <label style={{ ...DASHED, display: "flex", alignItems: "center", flex: 1, justifyContent: "center", opacity: busy ? 0.6 : 1 }}>{busy ? "Enviando…" : form.img ? "Trocar imagem" : "Enviar imagem"}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" disabled={busy} onChange={(e) => { void onImg(e.target.files?.[0]); e.target.value = ""; }} /></label>
                 {form.img && <button type="button" onClick={() => setForm({ ...form, img: null })} style={small}>Tirar</button>}
               </div>
+              {tab === "npcs" && <PresetImagePicker value={form.img} onChange={(img) => setForm({ ...form, img })} />}
               <input autoFocus aria-label="Nome" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} maxLength={60} placeholder={tab === "npcs" ? "Nome do NPC" : "Nome do item"} style={input} />
               <textarea aria-label="Descrição" value={form.meta} onChange={(e) => setForm({ ...form, meta: e.target.value })} maxLength={2000} placeholder={tab === "npcs" ? "Quem é, onde aparece… (os jogadores veem quando você mostrar)" : "Categoria, efeito… (o jogador vê quando você entregar)"} style={area} />
               <textarea aria-label="Observações do mestre" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} maxLength={4000} placeholder="Observações · só você vê (segredos, motivações, falas prontas…)" style={area} />

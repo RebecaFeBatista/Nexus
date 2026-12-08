@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { call } from "@/lib/client";
 import type { Clue, LibItem, MemberView, Msg, TableState, TableView, Token } from "@/lib/mesa";
-import { ATTRS, compute, EL_COLOR, type RollResult } from "@/lib/rules";
+import { ATTRS, compute, EL_COLOR, portraitUrl, type RollResult } from "@/lib/rules";
 import { THREATS, THREAT_SKILLS, threatExpr } from "@/lib/threats";
 import { resolveThreat } from "@/lib/acervo";
 import { ElementBadge, ElementIcon } from "@/components/ElementIcon";
@@ -25,7 +25,7 @@ const DEBUFFS = ["Abalado", "Atordoado", "Cego", "Enredado", "Fraco", "Lento", "
 const RINGC = { buff: "#7FB069", debuff: "#E06A4E" };
 const seg = (on: boolean): React.CSSProperties => ({ flex: 1, minHeight: 34, borderRadius: 8, cursor: "pointer", font: `500 13px ${FONT}`, ...(on ? { background: "var(--color-gold)", color: "#0D0D0B", border: 0 } : { background: "#0D0D0B", color: "var(--color-text)", border: "1px solid var(--color-line)" }) });
 const field: React.CSSProperties = { minHeight: 44, padding: "0 12px", borderRadius: 8, border: "1px solid var(--color-line)", background: "#0D0D0B", color: "var(--color-text)", font: `15px ${FONT}`, boxSizing: "border-box", minWidth: 0 };
-const portrait = (m?: MemberView | null) => (m?.sheet?.portrait ? "/api/files/" + m.sheet.portrait : null);
+const portrait = (m?: MemberView | null) => portraitUrl(m?.sheet?.portrait ?? null);
 
 export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets: { id: number; label: string }[] }) {
   const [v, setV] = useState(initial);

@@ -3,9 +3,10 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { call } from "@/lib/client";
+import { portraitUrl, type Portrait } from "@/lib/rules";
 
 type Game = { id: number; name: string; role: string; players: number; format: string; cover: number | null; firstDate: string; firstTime: string };
-type SheetCard = { id: number; name: string; classe: string; nex: number; portrait: number | null; camp: string | null; pv: number; pe: number; san: number; max: { pv: number; pe: number; san: number } };
+type SheetCard = { id: number; name: string; classe: string; nex: number; portrait: Portrait; camp: string | null; pv: number; pe: number; san: number; max: { pv: number; pe: number; san: number } };
 const FMT: Record<string, string> = { serie: "Série", missao: "Missão", avulso: "Episódio avulso" };
 
 export function HomeClient({ games, sheets, initialTab, joinOpen = false }: { games: Game[]; sheets: SheetCard[]; initialTab: "games" | "sheets"; joinOpen?: boolean }) {
@@ -89,7 +90,7 @@ export function HomeClient({ games, sheets, initialTab, joinOpen = false }: { ga
               {sheets.map((s) => (
                 <Link key={s.id} href={"/fichas/" + s.id} className="flex flex-col gap-3.5 rounded-2xl border border-line bg-card p-[18px] shadow-gold hover:border-accent">
                   <div className="flex items-center gap-3.5">
-                    <span className="ph h-16 w-16 flex-none rounded-xl" style={s.portrait ? { background: `url(/api/files/${s.portrait}) center/cover` } : undefined} />
+                    <span className="ph h-16 w-16 flex-none rounded-xl" style={portraitUrl(s.portrait) ? { background: `url(${portraitUrl(s.portrait)}) center/cover` } : undefined} />
                     <div className="flex min-w-0 flex-col gap-1">
                       <span className="truncate text-lg font-bold text-title">{s.name}</span>
                       <span className="text-sm text-muted">{s.classe} · NEX {s.nex}%</span>

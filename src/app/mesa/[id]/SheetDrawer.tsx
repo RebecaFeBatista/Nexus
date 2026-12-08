@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ATTRS, ATTR_FULL, compute, EL_COLOR, RITUAL_COST, signed, type RollResult, type Sheet } from "@/lib/rules";
+import { ATTRS, ATTR_FULL, compute, EL_COLOR, portraitUrl, RITUAL_COST, signed, type RollResult, type Sheet } from "@/lib/rules";
 import { ElementIcon } from "@/components/ElementIcon";
 import { D20Mini } from "@/components/Icons";
 import { FONT, SHADOW } from "./ui";
@@ -55,7 +55,7 @@ export function SheetDrawer({ sheet: s, sheetId, own, mesaId, history, onClose, 
       <div onClick={onClose} aria-hidden="true" style={{ position: "fixed", inset: 0, zIndex: 60, background: "rgba(0,0,0,.55)", animation: "shFade .2s ease-out" }} />
       <aside role="dialog" aria-modal="true" aria-label={(own ? "Sua ficha: " : "Ficha de ") + name} style={{ position: "fixed", top: 0, right: 0, bottom: 0, zIndex: 61, width: "min(440px, 100vw)", boxSizing: "border-box", display: "flex", flexDirection: "column", background: "#141410", borderLeft: "1px solid var(--color-line)", boxShadow: "-24px 0 48px rgba(0,0,0,.6)", color: "var(--color-text)", animation: "shIn .28s cubic-bezier(.23,1,.32,1)" }}>
         <div style={{ display: "flex", gap: 14, alignItems: "center", padding: 18, borderBottom: "1px solid var(--color-line)", background: "linear-gradient(135deg, rgb(var(--gold-rgb) / .14), transparent 70%)" }}>
-          <span aria-hidden="true" className={s.portrait ? undefined : "ph"} style={{ width: 64, height: 64, borderRadius: "50%", flex: "none", border: "2px solid var(--color-gold)", boxShadow: "0 0 0 4px #141410, 0 0 0 5px var(--color-line)", ...(s.portrait ? { background: `url(/api/files/${s.portrait}) center 20%/cover` } : {}) }} />
+          <span aria-hidden="true" className={s.portrait ? undefined : "ph"} style={{ width: 64, height: 64, borderRadius: "50%", flex: "none", border: "2px solid var(--color-gold)", boxShadow: "0 0 0 4px #141410, 0 0 0 5px var(--color-line)", ...(portraitUrl(s.portrait) ? { background: `url(${portraitUrl(s.portrait)}) center 20%/cover` } : {}) }} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <p style={{ margin: "0 0 2px", fontSize: 12, letterSpacing: ".08em", textTransform: "uppercase", color: "var(--color-accent)" }}>{own ? "Sua ficha" : "Ficha do jogador"}</p>
             <p style={{ margin: 0, fontSize: 22, fontWeight: 700, color: "var(--color-title)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</p>
