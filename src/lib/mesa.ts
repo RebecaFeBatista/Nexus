@@ -1,5 +1,6 @@
 // Lógica de servidor da mesa: o que cada participante enxerga e as ações em tempo real.
 import { cleanOp, fogShows, FOG_MAX, rotateOp, type FogOp } from "./fog";
+import { cleanGrid, rotateGrid, type Grid } from "./grid";
 import { randomBytes } from "node:crypto";
 import { all, get, run } from "./db";
 import { compute, currentRes, normalizeSheet, portraitUrl, rollDice, rollText, type Portrait, type RollResult, type Sheet } from "./rules";
@@ -22,7 +23,11 @@ export type TableState = {
     /** Giro de cada mapa em graus (0, 90, 180, 270). Tokens, névoa e recorte são guardados já na posição girada. */
     rots?: Record<string, number>;
     /** Névoa por mapa: se o mapa tem entrada aqui, começa todo coberto e cada operação revela (ou cobre de novo) um retângulo. */
-    fog: Record<string, FogOp[]> };
+    fog: Record<string, FogOp[]>;
+    /** Grade por mapa (só existe se estiver ligada). */
+    grids?: Record<string, Grid>;
+    /** Último ponto marcado no mapa: `n` sobe a cada ping para os clientes notarem um novo. */
+    ping?: { x: number; y: number; by: string; n: number } };
   ep: { serie: number; missao: number; episodio: number };
   media: Media;
 };
@@ -127,7 +132,7 @@ async function membersFor(cid: number, data: CampData, viewerId: number, isMaste
 
 function stateFor(state: TableState, isMaster: boolean): TableState {
   if (isMaster) return state;
-  if (state.scene.hidden) return { ...state, tokens: [], scene: { ...state.scene, map: null, maps: [], crops: {}, fog: {} }, combat: { ...state.combat, order: [] } };
+  if (state.scene.hidden) return { ...state, tokens: [], scene: { ...state.scene, map: null, maps: [], crops: {}, fog: {}, grids: undefined, ping: undefined }, combat: { ...state.combat, order: [] } };
   // sob a névoa o jogador não recebe os NPCs/ameaças (nem na iniciativa); os agentes sempre aparecem
   const ops = state.scene.map ? state.scene.fog[state.scene.map] : undefined;
   const tokens = state.tokens.filter((t) => t.kind === "pc" || fogShows(ops, t.x, t.y));
@@ -341,6 +346,10 @@ export async function runAction(cid: number, user: User, a: any): Promise<unknow
           if (o) state.scene.fog[key] = [...(state.scene.fog[key] || []), o].slice(-FOG_MAX);
         }
       }
+      if (a.grid !== undefined && state.scene.map) {
+        const key = state.scene.map, grids = (state.scene.grids ??= {}), g = a.grid === null ? null : cleanGrid(a.grid);
+        if (g) grids[key] = g; else if (a.grid === null) delete grids[key];
+      }
       if (a.rotate && state.scene.map) {
         // gira 90° no sentido horário: o ponto (x, y) vai para (100 − y, x); tokens, névoa e recorte acompanham o mapa
         const key = state.scene.map, rots = (state.scene.rots ??= {});
@@ -349,6 +358,8 @@ export async function runAction(cid: number, user: User, a: any): Promise<unknow
         for (const t of state.tokens) { const x = t.x; t.x = 100 - t.y; t.y = x; }
         const fog = state.scene.fog[key];
         if (fog) state.scene.fog[key] = fog.map(rotateOp);
+        const grid = state.scene.grids?.[key];
+        if (grid) state.scene.grids![key] = rotateGrid(grid);
         const c = state.scene.crops[key];
         if (c) state.scene.crops[key] = { t: c.l, r: c.t, b: c.r, l: c.b };
       }
@@ -465,6 +476,15 @@ export async function runAction(cid: number, user: User, a: any): Promise<unknow
       if (!isMaster && !(c.kind === "nota" && c.by_name === myName)) throw new HttpError(403, "Você não pode apagar isto.");
       await run("DELETE FROM clues WHERE id = ?", Number(a.id));
       return await pushClues(cid);
+    }
+    case "ping": {
+      // Marca um ponto do mapa para todos (qualquer participante).
+      if (!isMaster && !mine) throw new HttpError(403, "Você não está nesta mesa.");
+      if (state.scene.hidden && !isMaster) return;
+      const r1 = (v: unknown) => Math.round(clamp(v, 0, 100) * 10) / 10;
+      state.scene.ping = { x: r1(a.x), y: r1(a.y), by: str(myName, 40), n: (state.scene.ping?.n ?? 0) + 1 };
+      await commit();
+      return;
     }
     case "res": {
       // Altera PV/PE/SAN atuais de uma ficha da mesa (dono ou mestre).

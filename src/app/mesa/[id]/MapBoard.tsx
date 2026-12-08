@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, Fragment } from "react";
 import type { Crop, FogOp, TableState, Token } from "@/lib/mesa";
 import { cleanOp, levelOf } from "@/lib/fog";
+import { GRID_DEFAULT, GRID_MAX, GRID_MIN, measure, type Grid } from "@/lib/grid";
 import { EL_COLOR } from "@/lib/rules";
 import { ElementIcon } from "@/components/ElementIcon";
 import { clamp, FONT, initials } from "./ui";
@@ -17,11 +18,15 @@ type Props = {
   onCrop?: (c: Crop | null) => void; onRotate?: () => void; onBackground?: () => void;
   /** Névoa (mestre): liga/desliga, revela ou cobre um retângulo, desfaz, cobre tudo. */
   onFog?: (f: { on?: boolean; add?: FogOp; undo?: boolean; clear?: boolean; all?: boolean }) => void;
+  /** Grade (mestre): liga com um tamanho ou desliga com null. */
+  onGrid?: (g: Grid | null) => void;
+  /** Marca um ponto do mapa para todos (duplo clique). */
+  onPing?: (x: number, y: number) => void;
   border: string; glow?: string; children?: React.ReactNode;
 };
 
 /** Mapa da cena: tokens arrastáveis, zoom, pan e (para o mestre) recorte. Posições em % do mapa, iguais para todos. */
-export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect, onEdit, onMove, onRemove, onCrop, onRotate, onBackground, onFog, border, glow, children }: Props) {
+export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect, onEdit, onMove, onRemove, onCrop, onRotate, onBackground, onFog, onGrid, onPing, border, glow, children }: Props) {
   const layer = useRef<HTMLDivElement>(null);
   const view = useRef<HTMLDivElement>(null);
   const [ratio, setRatio] = useState(16 / 9);
@@ -46,6 +51,23 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
   const CR = cropDraft || saved;
   const cropped = !!(saved.l || saved.t || saved.r || saved.b);
   const fog = map ? state.scene.fog?.[map] : undefined;
+  const grid = map ? state.scene.grids?.[map] : undefined;
+  // régua: só na tela de quem mede; some ao soltar
+  const [ruler, setRuler] = useState(false);
+  const [rule, setRule] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
+  const dist = rule ? measure(rule.x0, rule.y0, rule.x1, rule.y1, grid?.n ?? GRID_DEFAULT, ratio) : null;
+  const num = (v: number) => String(v).replace(".", ",");
+  // ping: aparece por 4 s quando chega um novo (o que já estava na cena ao abrir não reaparece)
+  const ping = state.scene.ping, pingN = ping?.n ?? 0;
+  const seenPing = useRef(pingN);
+  const [pingOn, setPingOn] = useState<NonNullable<typeof ping> | null>(null);
+  useEffect(() => {
+    if (!ping || pingN === seenPing.current) return;
+    seenPing.current = pingN; setPingOn(ping);
+    const t = setTimeout(() => setPingOn(null), 4000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pingN]);
   const fogPt = (e: React.PointerEvent) => { const r = layer.current!.getBoundingClientRect(); return { x: clamp(((e.clientX - r.left) / r.width) * 100, 0, 100), y: clamp(((e.clientY - r.top) / r.height) * 100, 0, 100) }; };
   // rascunho da passada: revelar com força f deixa a área com revelação f; cobrir deixa com 1 − f
   const draftOp: FogOp | null = fogDraft ? cleanOp({ s: "b", pts: fogDraft, r: fogSize, k: ratio, a: fogMode === "hide" ? 1 - fogForce : fogForce }) : null;
@@ -135,11 +157,13 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
     <div ref={view} className="map-view" style={{ flex: 1, minHeight: 340, position: "relative", overflow: "hidden", borderRadius: 16, border, boxShadow: glow, background: "#050505", containerType: "size", userSelect: "none", touchAction: "none" }}
       onPointerDown={(e) => { if (e.target === e.currentTarget) { onSelect(null); onBackground?.(); } }}>
       <div ref={layer} data-scene=""
+        onDoubleClick={(e) => { if (!onPing || !map || cropping || (e.target !== e.currentTarget && !(e.target as HTMLElement).dataset.bg)) return; const r = e.currentTarget.getBoundingClientRect(); onPing(clamp(((e.clientX - r.left) / r.width) * 100, 0, 100), clamp(((e.clientY - r.top) / r.height) * 100, 0, 100)); }}
         onPointerDown={(e) => { if (e.target !== e.currentTarget && !(e.target as HTMLElement).dataset.bg) return; onSelect(null); onBackground?.(); e.currentTarget.setPointerCapture(e.pointerId); panRef.current = { x: pan.x, y: pan.y, px: e.clientX, py: e.clientY }; setPanning(true); }}
         onPointerMove={(e) => { const p = panRef.current; if (p) setPan({ x: p.x + e.clientX - p.px, y: p.y + e.clientY - p.py }); }}
         onPointerUp={() => { panRef.current = null; setPanning(false); }} onPointerCancel={() => { panRef.current = null; setPanning(false); }}
         style={{ position: "absolute", left: "50%", top: "50%", containerType: "inline-size", aspectRatio: String(ratio), width: box ? Math.min(box.w, box.h * ratio) * zoom : `calc(min(100cqw, 100cqh * ${ratio}) * ${zoom})`, transform: `translate(calc(-50% + ${pan.x}px), calc(-50% + ${pan.y}px))`, touchAction: "none", cursor: panning ? "grabbing" : "grab", transition: panning || drag || cropDraft ? undefined : "width 160ms ease" }}>
         <div data-bg="1" aria-hidden="true" style={{ position: "absolute", inset: 0, pointerEvents: "none", background: map ? undefined : "repeating-linear-gradient(135deg, var(--color-card) 0 12px, var(--color-deep) 12px 24px)", clipPath: cropping ? undefined : `inset(${CR.t}% ${CR.r}% ${CR.b}% ${CR.l}%)`, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--color-muted)", fontSize: 14 }}>{map ? <span style={{ position: "absolute", left: "50%", top: "50%", width: side ? `${100 / ratio}cqw` : "100%", height: side ? "100cqw" : "100%", transform: `translate(-50%, -50%) rotate(${rot}deg)`, background: `url(${map}) center/100% 100% no-repeat` }} /> : "Cena ativa · sem mapa"}</div>
+        {grid && map && <div aria-hidden="true" style={{ position: "absolute", inset: 0, pointerEvents: "none", clipPath: cropping ? undefined : `inset(${CR.t}% ${CR.r}% ${CR.b}% ${CR.l}%)`, backgroundImage: "linear-gradient(to right, rgb(0 0 0 / 0.4) 1px, rgb(255 255 255 / 0.32) 1px, rgb(255 255 255 / 0.32) 2px, transparent 2px), linear-gradient(to bottom, rgb(0 0 0 / 0.4) 1px, rgb(255 255 255 / 0.32) 1px, rgb(255 255 255 / 0.32) 2px, transparent 2px)", backgroundSize: `calc(100cqw / ${grid.n}) calc(100cqw / ${grid.n})` }} />}
         {fog && (
           <svg aria-hidden="true" viewBox={`0 0 100 ${100 / ratio}`} preserveAspectRatio="none" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", opacity: isMaster ? 0.6 : 1 }}>
             <mask id="nexus-fog">
@@ -198,6 +222,30 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
             </Fragment>
           );
         })}
+        {pingOn && (
+          <span role="status" style={{ position: "absolute", left: pingOn.x + "%", top: pingOn.y + "%", zIndex: 14, pointerEvents: "none", transform: "translate(-50%, -50%)", display: "flex", flexDirection: "column", alignItems: "center" }}>
+            <span aria-hidden="true" key={pingOn.n} style={{ position: "absolute", width: 44, height: 44, top: -22, borderRadius: "50%", border: "3px solid var(--color-gold)", boxShadow: "0 0 0 2px rgb(0 0 0 / 0.6)", animation: "mapPing 1s ease-out infinite" }} />
+            <span aria-hidden="true" style={{ width: 10, height: 10, marginTop: -5, borderRadius: "50%", background: "var(--color-gold)", boxShadow: "0 0 0 2px rgb(0 0 0 / 0.7)" }} />
+            <span style={{ marginTop: 22, padding: "2px 8px", borderRadius: 99, background: "rgb(var(--bg-rgb) / 0.9)", border: "1px solid var(--color-gold)", color: "var(--color-title)", font: `600 12px ${FONT}`, whiteSpace: "nowrap" }}>{pingOn.by}</span>
+          </span>
+        )}
+        {ruler && !fogMode && !cropping && (
+          <div aria-label="Arraste para medir a distância" style={{ position: "absolute", inset: 0, zIndex: 12, cursor: "crosshair", touchAction: "none" }}
+            onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); const q = fogPt(e); setRule({ x0: q.x, y0: q.y, x1: q.x, y1: q.y }); }}
+            onPointerMove={(e) => { if (!rule) return; const q = fogPt(e); setRule({ ...rule, x1: q.x, y1: q.y }); }}
+            onPointerUp={() => setRule(null)} onPointerCancel={() => setRule(null)} onLostPointerCapture={() => setRule(null)}>
+            {rule && dist && (
+              <>
+                <svg aria-hidden="true" viewBox={`0 0 100 ${100 / ratio}`} preserveAspectRatio="none" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", overflow: "visible" }}>
+                  <line x1={rule.x0} y1={rule.y0 / ratio} x2={rule.x1} y2={rule.y1 / ratio} stroke="#000" strokeWidth={5} strokeLinecap="round" vectorEffect="non-scaling-stroke" opacity={0.6} />
+                  <line x1={rule.x0} y1={rule.y0 / ratio} x2={rule.x1} y2={rule.y1 / ratio} stroke="#E9C25A" strokeWidth={2.5} strokeLinecap="round" strokeDasharray="8 5" vectorEffect="non-scaling-stroke" />
+                </svg>
+                {[[rule.x0, rule.y0], [rule.x1, rule.y1]].map(([x, y], i) => <span key={i} aria-hidden="true" style={{ position: "absolute", left: x + "%", top: y + "%", width: 10, height: 10, transform: "translate(-50%, -50%)", borderRadius: "50%", background: "#E9C25A", boxShadow: "0 0 0 2px rgb(0 0 0 / 0.7)", pointerEvents: "none" }} />)}
+                <span role="status" style={{ position: "absolute", left: (rule.x0 + rule.x1) / 2 + "%", top: (rule.y0 + rule.y1) / 2 + "%", transform: "translate(-50%, -150%)", padding: "3px 10px", borderRadius: 99, background: "rgb(var(--bg-rgb) / 0.92)", border: "1px solid var(--color-gold)", color: "var(--color-title)", font: `600 13px ${FONT}`, whiteSpace: "nowrap", pointerEvents: "none" }}>{num(dist.m)} m · {num(dist.q)} q</span>
+              </>
+            )}
+          </div>
+        )}
         {fogMode && onFog && (
           <div aria-label={fogMode === "reveal" ? "Passe o pincel para revelar" : "Passe o pincel para cobrir"} style={{ position: "absolute", inset: 0, zIndex: 12, cursor: "none", touchAction: "none" }}
             onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); const q = fogPt(e); setBrushAt(q); setFogDraft([Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10]); }}
@@ -219,6 +267,19 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
         <span aria-live="polite" style={{ minWidth: 48, textAlign: "center", fontSize: 13 }}>{Math.round(zoom * 100)}%</span>
         <button type="button" aria-label="Aumentar zoom" onClick={() => setZoom((z) => clamp(z + 0.25, 0.5, 2.5))} style={ZB}>+</button>
         <button type="button" onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }); }} style={{ ...ZB, width: "auto", padding: "0 10px", fontSize: 13 }}>Ajustar</button>
+        {map && !fogMode && !cropping && <button type="button" aria-pressed={ruler} title="Régua: arraste no mapa para medir em metros e quadrados (1 quadrado = 1,5 m)" onClick={() => { setRuler(!ruler); setRule(null); onSelect(null); }} style={{ ...ZB, width: "auto", padding: "0 10px", fontSize: 13, ...(ruler ? { background: "var(--color-gold)", color: "#0D0D0B", border: 0 } : {}) }}>Régua</button>}
+        {isMaster && onGrid && map && !fogMode && !cropping && (
+          <>
+            <button type="button" aria-pressed={!!grid} title="Grade: quadrados de 1,5 m por cima do mapa, para todos" onClick={() => onGrid(grid ? null : { n: GRID_DEFAULT, k: ratio })} style={{ ...ZB, width: "auto", padding: "0 10px", fontSize: 13, ...(grid ? { border: "1px solid var(--color-accent)" } : {}) }}>Grade</button>
+            {grid && (
+              <span role="group" aria-label="Quadrados na largura do mapa" style={{ display: "flex", alignItems: "center", gap: 2 }}>
+                <button type="button" aria-label="Quadrados maiores" title="Quadrados maiores" disabled={grid.n <= GRID_MIN} onClick={() => onGrid({ n: Math.round(grid.n) - 1, k: ratio })} style={ZB}>−</button>
+                <span title="Quadrados na largura do mapa" style={{ minWidth: 26, textAlign: "center", fontSize: 13, color: "var(--color-text)" }}>{Math.round(grid.n)}</span>
+                <button type="button" aria-label="Quadrados menores" title="Quadrados menores" disabled={grid.n >= GRID_MAX} onClick={() => onGrid({ n: Math.round(grid.n) + 1, k: ratio })} style={ZB}>+</button>
+              </span>
+            )}
+          </>
+        )}
         {isMaster && onFog && map && !cropping && (
           <button type="button" aria-pressed={!!fogMode} title="Névoa: os jogadores só veem as áreas que você revelar" onClick={() => { if (fogMode) { setFogMode(null); return; } if (!fog) onFog({ on: true }); setFogMode("reveal"); onSelect(null); }} style={{ ...ZB, width: "auto", padding: "0 10px", fontSize: 13, ...(fogMode ? { background: "var(--color-gold)", color: "#0D0D0B", border: 0 } : fog ? { border: "1px solid var(--color-accent)" } : {}) }}>{fogMode ? "Concluir névoa" : fog ? "Névoa · editar" : "Névoa"}</button>
         )}
