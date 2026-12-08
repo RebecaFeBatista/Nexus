@@ -1,6 +1,7 @@
 import { api } from "@/lib/http";
 import { run } from "@/lib/db";
 import { HttpError } from "@/lib/mesa";
+import { randomFileId } from "@/lib/files";
 
 const OK = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 const AUDIO = ["audio/mpeg", "audio/mp4", "audio/ogg", "audio/wav", "audio/x-wav", "audio/webm", "audio/aac", "audio/x-m4a", "video/mp4"];
@@ -13,6 +14,7 @@ export const POST = api(async (req, user) => {
   const audio = AUDIO.includes(file.type);
   if (!audio && !OK.includes(file.type)) throw new HttpError(400, "Use uma imagem (JPG, PNG, WEBP, GIF) ou um áudio (MP3, M4A, OGG, WAV).");
   if (file.size > MAX) throw new HttpError(400, "O arquivo pode ter até 4 MB.");
-  const info = await run("INSERT INTO files (user_id, mime, data) VALUES (?,?,?)", user.id, file.type, new Uint8Array(await file.arrayBuffer()));
-  return { id: info.lastId, url: "/api/files/" + info.lastId };
+  const id = randomFileId();
+  await run("INSERT INTO files (id, user_id, mime, data) VALUES (?,?,?,?)", id, user.id, file.type, new Uint8Array(await file.arrayBuffer()));
+  return { id, url: "/api/files/" + id };
 });
