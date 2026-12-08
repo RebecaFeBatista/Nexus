@@ -170,7 +170,7 @@ input[type="checkbox"]:checked { animation: springBox .55s cubic-bezier(.3, 1.4,
 
 /* Ficha: colunas das tabelas (encolhem no celular) */
 .skill-grid { grid-template-columns: minmax(0,1fr) 56px 76px 64px 64px 44px; }
-.inv-grid { grid-template-columns: minmax(0,1fr) 90px 80px 44px; }
+.inv-grid { grid-template-columns: minmax(0,1fr) 90px 80px 86px; }
 
 /* Cabeçalho do site: em telas estreitas a navegação desce para uma faixa rolável */
 @media (max-width: 860px) {
@@ -188,7 +188,7 @@ input[type="checkbox"]:checked { animation: springBox .55s cubic-bezier(.3, 1.4,
   .card { padding: 16px 14px; }
   .skill-grid { grid-template-columns: minmax(0,1fr) 48px 44px 38px 40px; gap: 6px; overflow-wrap: anywhere; }
   .skill-grid > :nth-child(2) { display: none; }
-  .inv-grid { grid-template-columns: minmax(0,1fr) 68px 52px 40px; gap: 6px; }
+  .inv-grid { grid-template-columns: minmax(0,1fr) 60px 46px 86px; gap: 6px; }
 }
 @media (max-width: 430px) { .attr-wheel { zoom: .8; } }
 @media (max-width: 350px) { .attr-wheel { zoom: .68; } }
