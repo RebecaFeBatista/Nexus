@@ -1,4 +1,5 @@
 "use client";
+import { DiceRow, ROLL_MS } from "@/components/Die3D";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ATTRS, ATTR_FULL, compute, EL_COLOR, portraitUrl, RITUAL_COST, signed, type RollResult, type Sheet } from "@/lib/rules";
@@ -22,7 +23,6 @@ export function SheetDrawer({ sheet: s, sheetId, own, mesaId, history, onClose, 
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("status");
   const [roll, setRoll] = useState<RollResult | null>(null);
   const [rolling, setRolling] = useState(false);
-  const [face, setFace] = useState(20);
   const c = useMemo(() => compute(s), [s]);
   const name = s.name || "Agente sem nome";
 
@@ -32,12 +32,11 @@ export function SheetDrawer({ sheet: s, sheetId, own, mesaId, history, onClose, 
     if (!r) return;
     setRoll(r); setRolling(true);
   };
-  // o dado "gira" por 14 faces antes de pousar no resultado
+  // "rolando" até os dados 3D pararem (com uma folga, caso a animação esteja desligada no navegador)
   useEffect(() => {
     if (!roll || !rolling) return;
-    let n = 0;
-    const iv = setInterval(() => { n++; if (n >= 14) { clearInterval(iv); setRolling(false); } else setFace(1 + Math.floor(Math.random() * roll.faces)); }, 65);
-    return () => clearInterval(iv);
+    const t = setTimeout(() => setRolling(false), ROLL_MS + 400);
+    return () => clearTimeout(t);
   }, [roll, rolling]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key !== "Escape") return; if (roll) { if (!rolling) setRoll(null); } else onClose(); };
@@ -47,8 +46,6 @@ export function SheetDrawer({ sheet: s, sheetId, own, mesaId, history, onClose, 
 
   const test = roll?.kind === "test";
   const keptIdx = roll && test ? roll.dice.indexOf(roll.kept!) : -1;
-  const shown = roll ? (rolling ? face : test ? roll.kept : roll.total) : "";
-  const tone = roll && !rolling ? (roll.crit ? "var(--color-accent)" : roll.nat1 ? "#E06A4E" : "var(--color-title)") : "var(--color-title)";
 
   return (
     <>
@@ -157,16 +154,7 @@ export function SheetDrawer({ sheet: s, sheetId, own, mesaId, history, onClose, 
         {roll && (
           <div onClick={() => !rolling && setRoll(null)} role="status" aria-live="polite" style={{ position: "absolute", inset: 0, zIndex: 5, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, padding: 24, background: "rgb(var(--bg-rgb) / .88)", backdropFilter: "blur(2px)", cursor: "pointer", textAlign: "center" }}>
             <p style={{ margin: 0, fontSize: 13, letterSpacing: ".1em", textTransform: "uppercase", color: "var(--color-muted)" }}>{roll.label} · {roll.expr}</p>
-            <div style={{ position: "relative", width: 132, height: 132, perspective: 600 }}>
-              <div key={rolling ? "spin" : "land"} className={rolling ? "d20-spin" : "d20-land"} style={{ position: "absolute", inset: 0, transformStyle: "preserve-3d" }}>
-                <svg viewBox="0 0 100 100" width="132" height="132" aria-hidden="true" style={{ overflow: "visible" }}>
-                  <polygon points="50,4 90,27 90,73 50,96 10,73 10,27" fill="var(--color-card)" stroke="var(--color-gold)" strokeWidth="3" strokeLinejoin="round" />
-                  <polygon points="50,24 75,66 25,66" fill="var(--color-gold-deep)" stroke="var(--color-gold)" strokeWidth="2.2" strokeLinejoin="round" />
-                  <path d="M50 24L10 27M50 24L90 27M50 24L50 4M75 66L90 27M75 66L90 73M75 66L50 96M25 66L10 27M25 66L10 73M25 66L50 96" stroke="var(--color-gold-dim)" strokeWidth="1.6" fill="none" />
-                </svg>
-              </div>
-              <span style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", paddingTop: 6, font: `700 30px ${FONT}`, color: tone, textShadow: "0 2px 6px rgba(0,0,0,.8)" }}>{shown}</span>
-            </div>
+            <DiceRow key={roll.label + roll.dice.join() + roll.total} roll={roll} onDone={() => setRolling(false)} />
             {!rolling && (
               <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, animation: "rollIn .3s ease-out" }}>
                 <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 6 }}>

@@ -13,6 +13,7 @@ import { Icon, I } from "@/components/Icons";
 import { ThreatSheet } from "@/components/ThreatSheet";
 import { ThemeButton } from "@/components/ThemePicker";
 import { MapBoard } from "./MapBoard";
+import { RollShow } from "./RollShow";
 import { SheetDrawer } from "./SheetDrawer";
 import { RightPanel, type RightTab } from "./RightPanel";
 import { CombatPanel, MediaTray } from "./MasterPanels";
@@ -53,6 +54,8 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
   const [threatTk, setThreatTk] = useState<string | null>(null);
   const [last, setLast] = useState<RollResult | null>(null);
   const [history, setHistory] = useState<RollResult[]>([]);
+  const [show, setShow] = useState<{ r: RollResult; n: number } | null>(null);
+  const closeShow = useCallback(() => setShow(null), []);
   const [hiddenRoll, setHiddenRoll] = useState(false);
   const [toast, setToast] = useState("");
   const [showCode, setShowCode] = useState(false);
@@ -73,6 +76,9 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
   }, [id, say]);
 
   const onSyncedView = useCallback((next: TableView, prev: TableView) => {
+    // rolagem nova de outra pessoa: mostra os dados na mesa
+    const theirs = next.messages.filter((m) => m.kind === "roll" && m.payload && m.userId !== me.id && !prev.messages.some((x) => x.id === m.id)).pop();
+    if (theirs?.payload) setShow({ r: theirs.payload, n: theirs.id });
     setV((cur) => {
       for (const m of next.messages) {
         if (m.userId !== me.id && !prev.messages.some((x) => x.id === m.id)) {
@@ -108,9 +114,9 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
   const pickChan = (c: string) => { setChan(c); setUnread((u) => ({ ...u, [c]: 0 })); };
   useEffect(() => { if (right && tab === "chat") setUnread((u) => (u[chan] ? { ...u, [chan]: 0 } : u)); }, [right, tab, chan]);
 
-  const doRoll = useCallback(async (label: string, ex: string, kind: "test" | "sum", as?: string) => {
+  const doRoll = useCallback(async (label: string, ex: string, kind: "test" | "sum", as?: string, quiet = false) => {
     const r = await act<RollResult>("roll", { label, expr: ex, kind, hidden: isMaster && hiddenRoll, as });
-    if (r) { setLast(r); setHistory((h) => [r, ...h].slice(0, 6)); }
+    if (r) { setLast(r); setHistory((h) => [r, ...h].slice(0, 6)); if (!quiet) setShow({ r, n: Date.now() }); }
     return r;
   }, [act, isMaster, hiddenRoll]);
   const rollCmd = (raw: string) => { const ex = raw.replace(/\s/g, "").replace(/^d/i, "1d"); void doRoll("Rolagem " + ex, ex, /^-?\d+d20(?![0-9])/i.test(ex) ? "test" : "sum").then((r) => { if (!r) say("Use o formato /r 2d20+5."); }); };
@@ -419,6 +425,7 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
           {isMaster ? <MediaTray v={v} act={act} pos={audio.pos} dur={audio.dur} current={audio.current} say={say} /> : diceTray}
         </main>
 
+        {show && <RollShow key={show.n} roll={show.r} onClose={closeShow} />}
         <RightPanel v={v} act={act} open={right} setOpen={setRight} tab={tab} setTab={setTab} chan={chan} pickChan={pickChan} unread={unread} hiddenRoll={hiddenRoll} setHiddenRoll={setHiddenRoll} onRoll={rollCmd} focusLib={focusLib} onFocused={() => setFocusLib(null)} />
       </div>
 
@@ -426,7 +433,7 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
         <SheetDrawer
           sheet={openMember.sheet.full} sheetId={openMember.sheetId} own={openMember.userId === me.id} mesaId={id} history={openMember.userId === me.id ? history : []}
           onClose={() => setSheetOf(null)}
-          onRoll={(label, ex, kind) => doRoll(label, ex, kind, openMember.userId === me.id ? undefined : openMember.sheet!.name)}
+          onRoll={(label, ex, kind) => doRoll(label, ex, kind, openMember.userId === me.id ? undefined : openMember.sheet!.name, true)}
           onRes={(k, val) => act("res", { sheetId: openMember.sheetId, k, v: val })}
           onCast={(nome) => { const idx = openMember.sheet!.full!.rituais.findIndex((r) => (r.nome || "um ritual") === nome); void act("cast", { sheetId: openMember.sheetId, idx }); }}
         />
