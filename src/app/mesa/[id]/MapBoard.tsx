@@ -199,7 +199,7 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
         <button type="button" aria-label="Aumentar zoom" onClick={() => setZoom((z) => clamp(z + 0.25, 0.5, 2.5))} style={ZB}>+</button>
         <button type="button" onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }); }} style={{ ...ZB, width: "auto", padding: "0 10px", fontSize: 13 }}>Ajustar</button>
         {isMaster && onFog && map && !cropping && (
-          <button type="button" aria-pressed={!!fogMode} title="Névoa: os jogadores só veem as áreas que você revelar" onClick={() => { if (fogMode) { setFogMode(null); return; } if (!fog) onFog({ on: true }); setFogMode("reveal"); onSelect(null); }} style={{ ...ZB, width: "auto", padding: "0 10px", fontSize: 13, ...(fogMode ? { background: "var(--color-gold)", color: "#0D0D0B", border: 0 } : fog ? { borderColor: "var(--color-accent)" } : {}) }}>{fogMode ? "Concluir névoa" : fog ? "Névoa · editar" : "Névoa"}</button>
+          <button type="button" aria-pressed={!!fogMode} title="Névoa: os jogadores só veem as áreas que você revelar" onClick={() => { if (fogMode) { setFogMode(null); return; } if (!fog) onFog({ on: true }); setFogMode("reveal"); onSelect(null); }} style={{ ...ZB, width: "auto", padding: "0 10px", fontSize: 13, ...(fogMode ? { background: "var(--color-gold)", color: "#0D0D0B", border: 0 } : fog ? { border: "1px solid var(--color-accent)" } : {}) }}>{fogMode ? "Concluir névoa" : fog ? "Névoa · editar" : "Névoa"}</button>
         )}
         {isMaster && onCrop && map && !fogMode && (
           <>
@@ -213,11 +213,11 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
           <span style={{ fontSize: 12, color: "var(--color-muted)", padding: "0 8px" }}>Arraste no mapa para</span>
           {([["reveal", "Revelar"], ["hide", "Cobrir"]] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={fogMode === k} onClick={() => setFogMode(k)} style={{ ...ZB, width: "auto", padding: "0 12px", fontSize: 13, ...(fogMode === k ? { background: "var(--color-gold)", color: "#0D0D0B", border: 0 } : {}) }}>{l}</button>)}
           <span aria-hidden="true" style={{ width: 1, height: 22, background: "var(--color-line)", margin: "0 2px" }} />
-          {([["r", "Retângulo"], ["c", "Círculo"], ["p", "Livre"]] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={fogShape === k} title={k === "c" ? "Arraste do centro para fora" : k === "p" ? "Desenhe o contorno da área" : "Arraste de um canto ao outro"} onClick={() => setFogShape(k)} style={{ ...ZB, width: "auto", padding: "0 12px", fontSize: 13, ...(fogShape === k ? { background: "rgb(var(--gold-rgb) / 0.22)", borderColor: "var(--color-gold)", color: "var(--color-title)" } : {}) }}>{l}</button>)}
+          {([["r", "Retângulo"], ["c", "Círculo"], ["p", "Livre"]] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={fogShape === k} title={k === "c" ? "Arraste do centro para fora" : k === "p" ? "Desenhe o contorno da área" : "Arraste de um canto ao outro"} onClick={() => setFogShape(k)} style={{ ...ZB, width: "auto", padding: "0 12px", fontSize: 13, ...(fogShape === k ? { background: "rgb(var(--gold-rgb) / 0.22)", border: "1px solid var(--color-gold)", color: "var(--color-title)" } : {}) }}>{l}</button>)}
           <span aria-hidden="true" style={{ width: 1, height: 22, background: "var(--color-line)", margin: "0 2px" }} />
           <button type="button" disabled={!fog?.length} onClick={() => onFog({ undo: true })} style={{ ...ZB, width: "auto", padding: "0 12px", fontSize: 13, opacity: fog?.length ? 1 : 0.5 }}>Desfazer</button>
           <button type="button" onClick={() => onFog({ clear: true })} style={{ ...ZB, width: "auto", padding: "0 12px", fontSize: 13 }}>Cobrir tudo</button>
-          <button type="button" onClick={() => { onFog({ on: false }); setFogMode(null); }} style={{ ...ZB, width: "auto", padding: "0 12px", fontSize: 13, borderColor: "#E06A4E", color: "#E06A4E" }}>Tirar névoa</button>
+          <button type="button" onClick={() => { onFog({ on: false }); setFogMode(null); }} style={{ ...ZB, width: "auto", padding: "0 12px", fontSize: 13, border: "1px solid #E06A4E", color: "#E06A4E" }}>Tirar névoa</button>
         </div>
       )}
       {children}
