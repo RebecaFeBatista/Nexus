@@ -13,14 +13,14 @@ const NOCROP: Crop = { l: 0, t: 0, r: 0, b: 0 };
 type Props = {
   state: TableState; isMaster: boolean; meId: number; selected: string | null; turnToken: string | null;
   onSelect: (id: string | null) => void; /** Abre o painel do token selecionado (lápis ao lado do token). Sem isto, o lápis não aparece. */ onEdit?: (id: string) => void; onMove: (id: string, x: number, y: number) => void; onRemove: (id: string) => void;
-  onCrop?: (c: Crop | null) => void; onBackground?: () => void;
+  onCrop?: (c: Crop | null) => void; onRotate?: () => void; onBackground?: () => void;
   /** Névoa (mestre): liga/desliga, revela ou cobre um retângulo, desfaz, cobre tudo. */
   onFog?: (f: { on?: boolean; add?: FogOp; undo?: boolean; clear?: boolean }) => void;
   border: string; glow?: string; children?: React.ReactNode;
 };
 
 /** Mapa da cena: tokens arrastáveis, zoom, pan e (para o mestre) recorte. Posições em % do mapa, iguais para todos. */
-export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect, onEdit, onMove, onRemove, onCrop, onBackground, onFog, border, glow, children }: Props) {
+export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect, onEdit, onMove, onRemove, onCrop, onRotate, onBackground, onFog, border, glow, children }: Props) {
   const layer = useRef<HTMLDivElement>(null);
   const view = useRef<HTMLDivElement>(null);
   const [ratio, setRatio] = useState(16 / 9);
@@ -37,6 +37,7 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
   const [fogDraft, setFogDraft] = useState<{ x0: number; y0: number; x1: number; y1: number; pts: number[] } | null>(null);
   const [fogShape, setFogShape] = useState<"r" | "c" | "p">("r");
   const map = state.scene.map;
+  const rot = (map && state.scene.rots?.[map]) || 0, side = rot % 180 !== 0;
   const saved = (map && state.scene.crops[map]) || NOCROP;
   const CR = cropDraft || saved;
   const cropped = !!(saved.l || saved.t || saved.r || saved.b);
@@ -66,9 +67,10 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
   useEffect(() => {
     if (!map) { setRatio(16 / 9); return; }
     const img = new Image();
-    img.onload = () => img.naturalHeight && setRatio(img.naturalWidth / img.naturalHeight);
+    // de lado (90° ou 270°) a área do mapa troca largura por altura
+    img.onload = () => img.naturalHeight && setRatio(side ? img.naturalHeight / img.naturalWidth : img.naturalWidth / img.naturalHeight);
     img.src = map;
-  }, [map]);
+  }, [map, side]);
   useEffect(() => { setCropDraft(null); }, [map, saved.l, saved.t, saved.r, saved.b]);
   // tamanho da área do mapa medido em JS: unidades cqh falham quando a altura vem só de min-height (layout de celular)
   const [box, setBox] = useState<{ w: number; h: number } | null>(null);
@@ -128,7 +130,7 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
         onPointerMove={(e) => { const p = panRef.current; if (p) setPan({ x: p.x + e.clientX - p.px, y: p.y + e.clientY - p.py }); }}
         onPointerUp={() => { panRef.current = null; setPanning(false); }} onPointerCancel={() => { panRef.current = null; setPanning(false); }}
         style={{ position: "absolute", left: "50%", top: "50%", containerType: "inline-size", aspectRatio: String(ratio), width: box ? Math.min(box.w, box.h * ratio) * zoom : `calc(min(100cqw, 100cqh * ${ratio}) * ${zoom})`, transform: `translate(calc(-50% + ${pan.x}px), calc(-50% + ${pan.y}px))`, touchAction: "none", cursor: panning ? "grabbing" : "grab", transition: panning || drag || cropDraft ? undefined : "width 160ms ease" }}>
-        <div data-bg="1" aria-hidden="true" style={{ position: "absolute", inset: 0, pointerEvents: "none", background: map ? `url(${map}) center/100% 100% no-repeat` : "repeating-linear-gradient(135deg, var(--color-card) 0 12px, var(--color-deep) 12px 24px)", clipPath: cropping ? undefined : `inset(${CR.t}% ${CR.r}% ${CR.b}% ${CR.l}%)`, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--color-muted)", fontSize: 14 }}>{map ? "" : "Cena ativa · sem mapa"}</div>
+        <div data-bg="1" aria-hidden="true" style={{ position: "absolute", inset: 0, pointerEvents: "none", background: map ? undefined : "repeating-linear-gradient(135deg, var(--color-card) 0 12px, var(--color-deep) 12px 24px)", clipPath: cropping ? undefined : `inset(${CR.t}% ${CR.r}% ${CR.b}% ${CR.l}%)`, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--color-muted)", fontSize: 14 }}>{map ? <span style={{ position: "absolute", left: "50%", top: "50%", width: side ? `${100 / ratio}cqw` : "100%", height: side ? "100cqw" : "100%", transform: `translate(-50%, -50%) rotate(${rot}deg)`, background: `url(${map}) center/100% 100% no-repeat` }} /> : "Cena ativa · sem mapa"}</div>
         {fog && (
           <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", opacity: isMaster ? 0.6 : 1 }}>
             <mask id="nexus-fog">
@@ -209,6 +211,7 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
         {isMaster && onFog && map && !cropping && (
           <button type="button" aria-pressed={!!fogMode} title="Névoa: os jogadores só veem as áreas que você revelar" onClick={() => { if (fogMode) { setFogMode(null); return; } if (!fog) onFog({ on: true }); setFogMode("reveal"); onSelect(null); }} style={{ ...ZB, width: "auto", padding: "0 10px", fontSize: 13, ...(fogMode ? { background: "var(--color-gold)", color: "#0D0D0B", border: 0 } : fog ? { border: "1px solid var(--color-accent)" } : {}) }}>{fogMode ? "Concluir névoa" : fog ? "Névoa · editar" : "Névoa"}</button>
         )}
+        {isMaster && onRotate && map && !fogMode && !cropping && <button type="button" title="Gira o mapa 90°; tokens, névoa e recorte giram junto" onClick={onRotate} style={{ ...ZB, width: "auto", padding: "0 10px", fontSize: 13 }}>Girar</button>}
         {isMaster && onCrop && map && !fogMode && (
           <>
             <button type="button" aria-pressed={cropping} onClick={() => { setCropping(!cropping); onSelect(null); }} style={{ ...ZB, width: "auto", padding: "0 10px", fontSize: 13, ...(cropping ? { background: "var(--color-gold)", color: "#0D0D0B", border: 0 } : {}) }}>{cropping ? "Concluir recorte" : "Recortar"}</button>

@@ -22,7 +22,9 @@ export function DiceThrow({ roll, onClose }: { roll: RollResult; onClose: () => 
   const els = useRef<(HTMLSpanElement | null)[]>([]);
   const [size, setSize] = useState(0);
   const [done, setDone] = useState(false);
-  const list = roll.dice.slice(0, 8), n = list.length;
+  // cada corpo arremessado; o d100 vira dois d10 (dezenas e unidades)
+  const pct = roll.faces === 100;
+  const list = roll.dice.flatMap((v, src): { v: number; src: number; kind?: "tens" | "units" }[] => (pct ? [{ v, src, kind: "tens" }, { v, src, kind: "units" }] : [{ v, src }])).slice(0, 8), n = list.length;
   const test = roll.kind === "test", keptIdx = test ? roll.dice.indexOf(roll.kept!) : -1;
   const tone = roll.crit ? "var(--color-gold-glow)" : roll.nat1 ? "#E0475A" : undefined;
 
@@ -78,9 +80,9 @@ export function DiceThrow({ roll, onClose }: { roll: RollResult; onClose: () => 
 
   return (
     <div ref={box} style={{ position: "absolute", inset: 0, zIndex: 18, overflow: "hidden", pointerEvents: "none" }}>
-      {size > 0 && list.map((v, i) => (
+      {size > 0 && list.map((b, i) => (
         <span key={i} ref={(el) => { els.current[i] = el; }} style={{ position: "absolute", left: 0, top: 0, width: size, height: size, willChange: "transform", filter: "drop-shadow(0 10px 8px rgba(0,0,0,.6))" }}>
-          <Die faces={roll.faces} value={v} size={size} ms={MS} dim={test && i !== keptIdx} tone={!test || i === keptIdx ? tone : undefined} />
+          <Die faces={pct ? 10 : roll.faces} kind={b.kind} value={b.v} size={size} ms={MS} dim={test && b.src !== keptIdx} tone={!test || b.src === keptIdx ? tone : undefined} />
         </span>
       ))}
       <button type="button" onClick={onClose} aria-label="Fechar rolagem" style={{ position: "absolute", left: "50%", top: 12, transform: "translateX(-50%)", pointerEvents: done ? "auto" : "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 12, maxWidth: "calc(100% - 24px)", padding: "8px 16px", borderRadius: 14, border: "1px solid " + (roll.crit ? "var(--color-accent)" : "var(--color-line)"), background: "rgb(var(--bg-rgb) / .92)", boxShadow: "0 12px 32px rgba(0,0,0,.6)", color: "var(--color-text)", font: "inherit", textAlign: "left", opacity: done ? 1 : 0, transition: "opacity .25s ease" }}>
@@ -89,7 +91,7 @@ export function DiceThrow({ roll, onClose }: { roll: RollResult; onClose: () => 
             <span style={{ fontSize: 34, lineHeight: 1, fontWeight: 700, color: roll.crit ? "var(--color-accent)" : roll.nat1 ? "#E06A4E" : "var(--color-title)" }}>{roll.total}</span>
             <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
               <span style={{ fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{roll.who ? roll.who + " · " : ""}{roll.label}</span>
-              <span style={{ fontSize: 12, letterSpacing: ".06em", textTransform: "uppercase", color: "var(--color-muted)" }}>{roll.crit ? "20 natural!" : roll.nat1 ? "1 natural…" : roll.expr + (test && roll.dice.length > 1 ? " · valeu o " + roll.kept : "") + (roll.dice.length > n ? ` · +${roll.dice.length - n} dados` : "")}</span>
+              <span style={{ fontSize: 12, letterSpacing: ".06em", textTransform: "uppercase", color: "var(--color-muted)" }}>{roll.crit ? "20 natural!" : roll.nat1 ? "1 natural…" : roll.expr + (test && roll.dice.length > 1 ? " · valeu o " + roll.kept : "") + (roll.dice.length * (pct ? 2 : 1) > n ? " · e mais dados" : "")}</span>
             </span>
           </>}
         </span>

@@ -3,8 +3,8 @@ import { randomBytes } from "node:crypto";
 import { all, get, run } from "./db";
 import { compute, currentRes, normalizeSheet, portraitUrl, rollDice, rollText, type Portrait, type RollResult, type Sheet } from "./rules";
 import { CUTOUT, findThreat, SIZE_TOKEN, threatExpr, type Threat } from "./threats";
-import { customKey, fileUrl, resolveThreat, ambKey } from "./acervo";
-import { customThreats } from "./vault";
+import { customKey, fileUrl, inCamp, resolveThreat, toThreat, ambKey } from "./acervo";
+import { customThreats, vaultOf } from "./vault";
 import type { User } from "./auth";
 
 export type Ring = { t: "buff" | "debuff"; l: string };
@@ -18,6 +18,8 @@ export type TableState = {
   tokens: Token[];
   combat: { active: boolean; round: number; turn: number; order: { tokenId: string; name: string; init: number; kind: string }[] };
   scene: { hidden: boolean; map: string | null; presence: string | null; maps: { src: string; name: string }[]; crops: Record<string, Crop>;
+    /** Giro de cada mapa em graus (0, 90, 180, 270). Tokens, névoa e recorte são guardados já na posição girada. */
+    rots?: Record<string, number>;
     /** Névoa por mapa: se o mapa tem entrada aqui, começa todo coberto e cada operação revela (ou cobre de novo) um retângulo. */
     fog: Record<string, FogOp[]> };
   ep: { serie: number; missao: number; episodio: number };
@@ -178,7 +180,9 @@ export async function tableView(cid: number, user: User): Promise<TableView & { 
     .map(toMsg).filter((m) => canSeeMsg(m, user.id, isMaster));
   const threats = (await all<{ threat: string }>("SELECT threat FROM campaign_threats WHERE campaign_id = ?", cid)).map((t) => t.threat);
   return { id: row.id, name: row.name, code: row.code, data, isMaster, me: user, ownerId: row.owner_id, ownerName: owner!.username,
-    members: await membersFor(cid, data, user.id, isMaster), state: stateFor(state, isMaster), messages: msgs, ...(await cluesFor(cid, user.id, isMaster)), threats, onlineIds: await online(cid), library: libraryFor(await libraryOf(cid), user.id, isMaster), custom: isMaster ? await customThreats(row.owner_id) : [], rev };
+    members: await membersFor(cid, data, user.id, isMaster), state: stateFor(state, isMaster), messages: msgs, ...(await cluesFor(cid, user.id, isMaster)), threats, onlineIds: await online(cid), library: libraryFor(await libraryOf(cid), user.id, isMaster), 
+    // ameaças do acervo desta campanha (ou sem campanha); as que já têm token na mesa entram de qualquer jeito
+    custom: isMaster ? (await vaultOf(row.owner_id, "ameaca")).filter((it) => inCamp(it, cid) || state.tokens.some((t) => t.threat === customKey(it.id))).map(toThreat) : [], rev };
 }
 
 // ---------- Revisão ----------
@@ -362,6 +366,17 @@ export async function runAction(cid: number, user: User, a: any): Promise<unknow
           if (f.add.hide) o.hide = true;
           if (o.w >= 0.5 && o.h >= 0.5) state.scene.fog[key] = [...(state.scene.fog[key] || []), o].slice(-120);
         }
+      }
+      if (a.rotate && state.scene.map) {
+        // gira 90° no sentido horário: o ponto (x, y) vai para (100 − y, x); tokens, névoa e recorte acompanham o mapa
+        const key = state.scene.map, rots = (state.scene.rots ??= {});
+        rots[key] = ((rots[key] || 0) + 90) % 360;
+        if (!rots[key]) delete rots[key];
+        for (const t of state.tokens) { const x = t.x; t.x = 100 - t.y; t.y = x; }
+        const fog = state.scene.fog[key];
+        if (fog) state.scene.fog[key] = fog.map((o) => ({ ...o, x: 100 - o.y - o.h, y: o.x, w: o.h, h: o.w, ...(o.pts ? { pts: o.pts.map((v, i, p) => (i % 2 === 0 ? 100 - p[i + 1] : p[i - 1])) } : {}) }));
+        const c = state.scene.crops[key];
+        if (c) state.scene.crops[key] = { t: c.l, r: c.t, b: c.r, l: c.b };
       }
       if (a.crop !== undefined && state.scene.map) {
         const c = a.crop, key = state.scene.map;

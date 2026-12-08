@@ -75,7 +75,7 @@ export function HomeClient({ games, sheets, initialTab, joinOpen = false }: { ga
               <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={"min-h-11 cursor-pointer rounded-lg border-0 px-5 text-[15px] font-medium " + (tab === id ? "bg-gold text-bg" : "bg-transparent text-text")}>{label}</button>
             ))}
           </div>
-          {tab === "games" ? <Link href="/campanhas/nova" className="btn btn-dash">+ Nova campanha</Link> : <button onClick={newSheet} disabled={busy} className="btn btn-dash">+ Nova ficha</button>}
+          {tab === "games" ? <Link href="/campanhas/nova" className="btn btn-dash">+ Nova campanha</Link> : <span className="flex flex-wrap gap-2"><Link href="/prontas?aba=fichas" className="btn btn-dash flex items-center">Fichas prontas</Link><button onClick={newSheet} disabled={busy} className="btn btn-dash">+ Nova ficha</button></span>}
         </div>
         {error && !joining && !editing && <p role="alert" className="text-err">{error}</p>}
 

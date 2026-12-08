@@ -1,13 +1,14 @@
 // Acervo do mestre no banco. Só no servidor.
 import { all, get, run } from "./db";
 import { HttpError } from "./mesa";
-import { cleanData, isAudioKind, toThreat, VAULT_KINDS, type VaultItem, type VaultKind } from "./acervo";
+import { cleanData, inCamp, isAudioKind, toThreat, VAULT_KINDS, type VaultItem, type VaultKind } from "./acervo";
 
 type Row = { id: number; kind: VaultKind; name: string; data: string };
 const toItem = (r: Row): VaultItem => ({ id: r.id, kind: r.kind, name: r.name, data: cleanData(r.kind, JSON.parse(r.data)) });
 const kindOf = (v: unknown): VaultKind | null => ((VAULT_KINDS as readonly string[]).includes(String(v)) ? (String(v) as VaultKind) : null);
 
-export async function vaultOf(userId: number, kind?: unknown): Promise<VaultItem[]> {
+export async function vaultOf(userId: number, kind?: unknown, campId?: number): Promise<VaultItem[]> {
+  if (campId) return (await vaultOf(userId, kind)).filter((it) => inCamp(it, campId));
   const k = kindOf(kind);
   const rows = k ? await all<Row>("SELECT id, kind, name, data FROM vault WHERE user_id = ? AND kind = ? ORDER BY name COLLATE NOCASE", userId, k)
     : await all<Row>("SELECT id, kind, name, data FROM vault WHERE user_id = ? ORDER BY name COLLATE NOCASE", userId);

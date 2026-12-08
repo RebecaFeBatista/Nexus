@@ -207,6 +207,10 @@ export function FichaClient({ id, initial, back }: { id: number; initial: Sheet;
                       </div>
                     );
                   })}
+                  <div className="flex flex-wrap items-end gap-2.5 border-t border-line pt-3">
+                    <span className="flex-1 text-[13px] text-muted" style={{ minWidth: 150 }}>Ajuste no máximo<span className="block text-xs">Poderes, itens ou regra da casa. Soma ao cálculo do livro.</span></span>
+                    {RES.map(([k, short]) => <label key={k} className="lb w-[72px]">{short}<input className="f" inputMode="numeric" aria-label={"Ajuste no máximo de " + short} value={s.extra[k]} onChange={(e) => up((cur) => ({ extra: { ...cur.extra, [k]: num(e.target.value) } }))} /></label>)}
+                  </div>
                 </section>
 
                 <section className="card flex flex-col gap-3.5">

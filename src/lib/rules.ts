@@ -65,6 +65,7 @@ export const PORTRAIT_OPTIONS = [
 export type Portrait = number | string | null;
 export const portraitUrl = (portrait: Portrait) => {
   if (typeof portrait === "number") return "/api/files/" + portrait;
+  if (typeof portrait === "string" && /^\/img\/prontas\/[a-z0-9/-]+\.webp$/.test(portrait)) return portrait; // retrato de ficha pronta
   return PORTRAIT_OPTIONS.some((option) => option.src === portrait) ? portrait : null;
 };
 
@@ -78,6 +79,8 @@ export type Sheet = {
   portrait: Portrait;
   attrs: Record<Attr, number>;
   cur: { pv: number; pe: number; san: number };
+  /** Ajuste no máximo de PV, PE e SAN além do cálculo do livro (poderes, itens, regra da casa). */
+  extra: { pv: number; pe: number; san: number };
   def: { equip: number; outros: number }; protecao: string; resist: string;
   treino: Record<string, number>; outros: Record<string, number>; prof: [string, string];
   attacks: Attack[];
@@ -92,7 +95,7 @@ export function newSheet(player: string): Sheet {
   return {
     name: "", player, origem: "", classe: "", trilha: "", nex: 5, desloc: "9m / 6q", portrait: null,
     attrs: { AGI: 1, FOR: 1, INT: 1, PRE: 1, VIG: 1 },
-    cur: { pv: 0, pe: 0, san: 0 },
+    cur: { pv: 0, pe: 0, san: 0 }, extra: { pv: 0, pe: 0, san: 0 },
     def: { equip: 0, outros: 0 }, protecao: "", resist: "",
     treino: {}, outros: {}, prof: ["", ""],
     attacks: [{ nome: "Ataque desarmado", pericia: "Luta", bonus: 0, dano: "1d3", crit: "20/x2", alcance: "Corpo a corpo" }],
@@ -123,7 +126,7 @@ export function normalizeSheet(raw: unknown, player = ""): Sheet {
   const r = (raw && typeof raw === "object" ? raw : {}) as Partial<Sheet>;
   const s: Sheet = {
     ...base, ...r,
-    attrs: { ...base.attrs, ...(r.attrs || {}) }, cur: { ...base.cur, ...(r.cur || {}) }, def: { ...base.def, ...(r.def || {}) },
+    attrs: { ...base.attrs, ...(r.attrs || {}) }, cur: { ...base.cur, ...(r.cur || {}) }, extra: { ...base.extra, ...(r.extra || {}) }, def: { ...base.def, ...(r.def || {}) },
     profic: { ...base.profic, ...(r.profic || {}) }, desc: { ...base.desc, ...(r.desc || {}) },
     treino: { ...(r.treino || {}) }, outros: { ...(r.outros || {}) },
     attacks: Array.isArray(r.attacks) ? r.attacks : base.attacks, habs: Array.isArray(r.habs) ? r.habs : [],
@@ -131,6 +134,7 @@ export function normalizeSheet(raw: unknown, player = ""): Sheet {
     prof: Array.isArray(r.prof) ? [String(r.prof[0] ?? ""), String(r.prof[1] ?? "")] : base.prof,
   };
   for (const a of ATTRS) s.attrs[a] = clampInt(s.attrs[a], 0, 10);
+  for (const k of ["pv", "pe", "san"] as const) s.extra[k] = clampInt(s.extra[k], -999, 999);
   if (!NEX_OPTS.includes(s.nex)) s.nex = 5;
   return s;
 }
@@ -147,9 +151,11 @@ export type Computed = ReturnType<typeof compute>;
 export function compute(s: Sheet) {
   const lv = nivel(s.nex);
   const c = s.classe ? CLASSES[s.classe] : null;
-  const max = c
+  const base = c
     ? { pv: c.pv[0] + s.attrs.VIG + (lv - 1) * (c.pv[1] + s.attrs.VIG), pe: c.pe[0] + s.attrs.PRE + (lv - 1) * (c.pe[1] + s.attrs.PRE), san: c.san[0] + (lv - 1) * c.san[1] }
     : { pv: 0, pe: 0, san: 0 };
+  const ex = s.extra ?? { pv: 0, pe: 0, san: 0 };
+  const max = { pv: Math.max(0, base.pv + (Number(ex.pv) || 0)), pe: Math.max(0, base.pe + (Number(ex.pe) || 0)), san: Math.max(0, base.san + (Number(ex.san) || 0)) };
   const cargaMax = s.attrs.FOR > 0 ? s.attrs.FOR * 5 : 2;
   const carga = s.itens.reduce((n, it) => n + (Number(it.esp) || 0), 0);
   const sobrecarga = carga > cargaMax;

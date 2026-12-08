@@ -35,11 +35,14 @@ const gold: React.CSSProperties = { minHeight: 44, padding: "0 22px", borderRadi
 const H2: React.CSSProperties = { margin: 0, font: '700 20px "Girassol", serif', color: "var(--color-title)" };
 const g3: React.CSSProperties = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 170px), 1fr))", gap: 16 };
 
-export function CriarCampanha({ username }: { username: string }) {
+export type MissionPreset = { slug: string; title: string; synopsis: string; nex: number; cover: string; counts: string };
+
+export function CriarCampanha({ username, preset }: { username: string; preset?: MissionPreset | null }) {
   const router = useRouter();
   const [step, setStep] = useState(1);
-  const [name, setName] = useState("");
-  const [d, setD] = useState(blank);
+  const [name, setName] = useState(preset?.title ?? "");
+  // vindo de uma missão pronta, o formulário já abre preenchido com os dados dela
+  const [d, setD] = useState(() => (preset ? { ...blank(), synopsis: preset.synopsis, nex: NEX_OPTS.includes(preset.nex) ? preset.nex : 5, format: "missao", firstMission: preset.title } : blank()));
   const [code, setCode] = useState("");
   const [invited, setInvited] = useState<string[]>([]);
   const [q, setQ] = useState("");
@@ -57,11 +60,11 @@ export function CriarCampanha({ username }: { username: string }) {
     setHost(window.location.host);
     let saved: { name?: string; d?: object; code?: string; invited?: string[]; step?: number } | null = null;
     try { saved = JSON.parse(localStorage.getItem(DRAFT) || "null"); } catch { /* rascunho corrompido: ignora */ }
-    if (saved) {
+    if (saved && !preset) {
       setName(saved.name || ""); setD({ ...blank(), ...(saved.d || {}) }); setInvited(Array.isArray(saved.invited) ? saved.invited : []); setStep(Math.min(4, Math.max(1, saved.step || 1)));
       setNote("Rascunho retomado.");
     }
-    if (saved?.code) setCode(saved.code);
+    if (saved?.code && !preset) setCode(saved.code);
     else call<{ code: string }>("/api/campaigns?codigo=1").then((r) => setCode(r.code)).catch(() => {});
   }, []);
   useEffect(() => {
@@ -83,8 +86,8 @@ export function CriarCampanha({ username }: { username: string }) {
     if (!name.trim()) { setStep(1); setError("Dê um nome para a campanha."); return; }
     setBusy(true); setError("");
     try {
-      const { id } = await call<{ id: number }>("/api/campaigns", "POST", { name, data: d, code, invite: invited });
-      localStorage.removeItem(DRAFT);
+      const { id } = await call<{ id: number }>("/api/campaigns", "POST", { name, data: d, code, invite: invited, mission: preset?.slug });
+      if (!preset) localStorage.removeItem(DRAFT);
       router.push("/mesa/" + id);
     } catch (e) { setError((e as Error).message); setBusy(false); }
   };
@@ -94,7 +97,7 @@ export function CriarCampanha({ username }: { username: string }) {
   };
   const fmt = FORMATS.find((f) => f[0] === d.format)![1];
   const dot = (ok: boolean): React.CSSProperties => ({ width: 10, height: 10, borderRadius: "50%", flex: "none", ...(ok ? { background: "#7FB069" } : { border: "1px solid var(--color-off)", boxSizing: "border-box" }) });
-  const coverBg = d.cover ? { background: `url(/api/files/${d.cover}) center/cover` } : { background: "repeating-linear-gradient(135deg, var(--color-card) 0 12px, var(--color-deep) 12px 24px)" };
+  const coverBg = d.cover ? { background: `url(/api/files/${d.cover}) center/cover` } : preset ? { background: `url(${preset.cover}) center/cover` } : { background: "repeating-linear-gradient(135deg, var(--color-card) 0 12px, var(--color-deep) 12px 24px)" };
 
   return (
     <div style={{ minHeight: "100vh", background: "var(--color-bg)", backgroundImage: "linear-gradient(180deg, var(--color-card) 0%, var(--color-bg) 100%)", color: "var(--color-text)" }}>
@@ -113,6 +116,7 @@ export function CriarCampanha({ username }: { username: string }) {
           <p className="sig" aria-hidden="true" style={{ margin: "0 0 6px", fontSize: 22, color: "var(--color-accent)" }}>nova campanha</p>
           <h1 style={{ margin: "0 0 6px", fontSize: 40, color: "var(--color-title)" }}>Criar campanha</h1>
           <p className="hint" style={{ fontSize: 16 }}>Configure a mesa uma vez. Depois disso, tudo é gerenciado na tela da sessão.</p>
+          {preset && <p role="status" style={{ margin: "12px 0 0", padding: "10px 14px", borderRadius: 10, border: "1px solid var(--color-gold)", background: "rgb(var(--gold-rgb) / 0.12)", fontSize: 14 }}>Missão pronta: <b>{preset.title}</b>. Nome, sinopse, NEX, formato e capa já vêm preenchidos (mude o que quiser). Ao criar, a mesa abre com {preset.counts} da missão.</p>}
         </div>
 
         <ol aria-label="Etapas" style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", gap: 12 }}>
@@ -137,7 +141,7 @@ export function CriarCampanha({ username }: { username: string }) {
                 <label className="lb">Nome da campanha<input className="f" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="Ex.: O Segredo na Floresta" /></label>
                 <div className="lb">Imagem de capa
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center" }}>
-                    <div style={{ width: 240, height: 120, borderRadius: 12, border: "1px dashed var(--color-accent)", ...coverBg, display: "flex", alignItems: "center", justifyContent: "center", textTransform: "none", letterSpacing: 0, color: "var(--color-muted)", fontSize: 13 }}>{d.cover ? "" : "capa 16:9"}</div>
+                    <div style={{ width: 240, height: 120, borderRadius: 12, border: "1px dashed var(--color-accent)", ...coverBg, display: "flex", alignItems: "center", justifyContent: "center", textTransform: "none", letterSpacing: 0, color: "var(--color-muted)", fontSize: 13 }}>{d.cover || preset ? "" : "capa 16:9"}</div>
                     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                       <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" tabIndex={-1} onChange={(e) => cover(e.target.files?.[0])} />
                       <button type="button" onClick={() => fileRef.current?.click()} style={{ ...gold, padding: "0 16px", alignSelf: "flex-start" }}>Enviar imagem</button>

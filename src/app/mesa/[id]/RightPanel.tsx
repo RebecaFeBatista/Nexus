@@ -182,7 +182,7 @@ export function RightPanel({ v, act, open, setOpen, tab, setTab, chan, pickChan,
   };
   const openVault = async () => {
     if (vault) return setVault(null);
-    try { setVault(await call<VaultItem[]>("/api/vault?kind=" + vaultKind)); setAdding(false); } catch (e) { setNote((e as Error).message); }
+    try { setVault(await call<VaultItem[]>("/api/vault?kind=" + vaultKind + "&camp=" + v.id)); setAdding(false); } catch (e) { setNote((e as Error).message); }
   };
   const useVault = async (it: VaultItem) => {
     if (it.kind === "pista") await act("clue.add", { text: it.data.desc || it.name, kind: it.data.clue, vis: "gm" });

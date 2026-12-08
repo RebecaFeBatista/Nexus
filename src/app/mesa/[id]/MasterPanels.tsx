@@ -98,9 +98,9 @@ export function MediaTray({ v, act, pos, dur, current, say }: { v: TableView; ac
   const want = useRef<"map" | "track" | "sfx" | "amb">("map");
   const [busy, setBusy] = useState(false);
   const [vmaps, setVmaps] = useState<VaultItem[]>([]);
-  useEffect(() => { if (open && tab === "mapa") call<VaultItem[]>("/api/vault?kind=mapa").then(setVmaps).catch(() => {}); }, [open, tab]);
+  useEffect(() => { if (open && tab === "mapa") call<VaultItem[]>("/api/vault?kind=mapa&camp=" + v.id).then(setVmaps).catch(() => {}); }, [open, tab]);
   const [vsounds, setVsounds] = useState<VaultItem[]>([]);
-  useEffect(() => { if (open && tab !== "mapa") call<VaultItem[]>("/api/vault?kind=" + (tab === "musica" ? "musica" : tab === "efeitos" ? "efeito" : "atmosfera")).then(setVsounds).catch(() => {}); else setVsounds([]); }, [open, tab]);
+  useEffect(() => { if (open && tab !== "mapa") call<VaultItem[]>("/api/vault?kind=" + (tab === "musica" ? "musica" : tab === "efeitos" ? "efeito" : "atmosfera") + "&camp=" + v.id).then(setVsounds).catch(() => {}); else setVsounds([]); }, [open, tab]);
   const m = v.state.media, scene = v.state.scene;
   const maps = mapsOf(v), tracks = tracksOf(m);
   const ambOn = [...AMBS.filter(([id]) => m.amb[id]?.on).map(([, n]) => n), ...(m.ambs ?? []).filter((s) => m.amb[ambKey(s.url)]?.on).map((s) => s.name)];

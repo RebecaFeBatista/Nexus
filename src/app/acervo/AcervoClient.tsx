@@ -24,7 +24,9 @@ const TABS: { kind: VaultKind; label: string; one: string; icon: string; hint: s
 const norm = (x: string) => x.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 type Draft = { id: number | null; kind: VaultKind; name: string; data: VaultData };
 
-export function AcervoClient({ initial }: { initial: VaultItem[] }) {
+export function AcervoClient({ initial, camps }: { initial: VaultItem[]; camps: { id: number; name: string }[] }) {
+  /** Filtro por campanha: "" = tudo, "0" = sem campanha, ou o id da campanha. */
+  const [camp, setCamp] = useState("");
   const [items, setItems] = useState(initial);
   const [kind, setKind] = useState<VaultKind>("npc");
   const [q, setQ] = useState("");
@@ -35,7 +37,7 @@ export function AcervoClient({ initial }: { initial: VaultItem[] }) {
   const meta = TABS.find((t) => t.kind === kind)!;
 
   useEffect(() => { const a = new URLSearchParams(window.location.search).get("aba"); const t = TABS.find((x) => x.kind === a || norm(x.label) === a); if (t) setKind(t.kind); }, []);
-  const list = useMemo(() => items.filter((i) => i.kind === kind && (!q.trim() || norm(i.name + " " + i.data.desc + " " + (i.data.el || "")).includes(norm(q.trim())))), [items, kind, q]);
+  const list = useMemo(() => items.filter((i) => i.kind === kind && (!camp || (camp === "0" ? !i.data.camps.length : i.data.camps.includes(Number(camp)))) && (!q.trim() || norm(i.name + " " + i.data.desc + " " + (i.data.el || "")).includes(norm(q.trim())))), [items, kind, q, camp]);
   const viewed = items.find((i) => i.id === view && i.kind === "ameaca");
 
   const set = (patch: Partial<VaultData>) => setDraft((d) => d && { ...d, data: { ...d.data, ...patch } });
@@ -87,8 +89,9 @@ export function AcervoClient({ initial }: { initial: VaultItem[] }) {
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <input className="f" style={{ maxWidth: 320 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder={"Buscar " + meta.label.toLowerCase()} aria-label="Buscar no acervo" />
+          {camps.length > 0 && <span style={{ width: 240 }}><GlideSelect label="Filtrar por campanha" options={[{ value: "", label: "Todas as campanhas" }, ...camps.map((c) => ({ value: String(c.id), label: c.name })), { value: "0", label: "Sem campanha" }]} value={camp} onChange={setCamp} /></span>}
           <span className="hint flex-1">{meta.hint}</span>
-          <button className="btn btn-gold" onClick={() => { setDraft({ id: null, kind, name: "", data: emptyData(kind) }); setView(null); setError(""); }}>+ {fem ? "Nova" : "Novo"} {meta.one}</button>
+          <button className="btn btn-gold" onClick={() => { setDraft({ id: null, kind, name: "", data: { ...emptyData(kind), camps: Number(camp) > 0 ? [Number(camp)] : [] } }); setView(null); setError(""); }}>+ {fem ? "Nova" : "Novo"} {meta.one}</button>
         </div>
         {error && <p role="alert" className="m-0 rounded-lg border border-err px-3 py-2 text-sm text-err">{error}</p>}
 
@@ -162,6 +165,17 @@ export function AcervoClient({ initial }: { initial: VaultItem[] }) {
                 <label className="lb">Ações, ataques e dano<textarea className="f" maxLength={4000} value={st.combat} onChange={(e) => setStat({ combat: e.target.value })} placeholder={"Garras: 3d20+10, dano 2d8+6 corte\nGrito: todos em 9m fazem Vontade DT 20…"} /></label>
               </>
             )}
+            {camps.length > 0 && (
+              <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
+                <legend className="lb p-0">Campanhas</legend>
+                <p className="hint m-0">Marque para {fem ? "ela" : "ele"} aparecer só nessas mesas. Sem nenhuma marcada, aparece em todas.</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {camps.map((c) => { const on = draft.data.camps.includes(c.id); return (
+                    <button key={c.id} type="button" aria-pressed={on} onClick={() => set({ camps: on ? draft.data.camps.filter((x) => x !== c.id) : [...draft.data.camps, c.id] })} className={"min-h-9 cursor-pointer rounded-full px-3.5 text-sm " + (on ? "border border-gold bg-gold text-bg" : "border border-line bg-bg text-text")}>{c.name}</button>
+                  ); })}
+                </div>
+              </fieldset>
+            )}
             <div className="flex flex-wrap gap-3">
               <button type="submit" className="btn btn-gold" disabled={busy || (isAudioKind(kind) && !draft.data.audio)}>{draft.id ? "Salvar alterações" : "Salvar no acervo"}</button>
               <button type="button" className="btn btn-ghost" onClick={() => setDraft(null)}>Cancelar</button>
@@ -178,6 +192,7 @@ export function AcervoClient({ initial }: { initial: VaultItem[] }) {
                   {kind !== "mapa" && <span className="flex h-[64px] w-[64px] flex-none items-center justify-center rounded-[10px] border border-line text-accent" style={{ background: it.data.img ? `var(--color-bg) url(${it.data.img}) center 20%/cover no-repeat` : "var(--color-bg)", borderColor: c ?? undefined }}>{!it.data.img && <Icon d={meta.icon} size={24} />}</span>}
                   <div className="min-w-0 flex-1">
                     <p className="m-0 overflow-hidden text-ellipsis whitespace-nowrap text-[17px] font-semibold text-title">{it.name}</p>
+                    {it.data.camps.length > 0 && <p className="m-0 overflow-hidden text-ellipsis whitespace-nowrap text-xs text-accent">{it.data.camps.map((id) => camps.find((c) => c.id === id)?.name).filter(Boolean).join(" · ") || "Campanha apagada"}</p>}
                     {kind === "ameaca" && it.data.stats && <p className="m-0 text-[13px] text-muted">VD {it.data.stats.vd} · {it.data.stats.kind} · PV {it.data.stats.pv} · Def {it.data.stats.def}</p>}
                     {kind === "pista" && <p className="m-0 text-[13px] text-muted">{it.data.clue === "principal" ? "Pista principal" : "Pista complementar"}</p>}
                     {it.data.el && <p className="m-0 flex items-center gap-1.5 text-[13px]" style={{ color: c ?? undefined }}><ElementIcon el={it.data.el} />{it.data.el}</p>}

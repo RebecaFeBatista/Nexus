@@ -1,0 +1,410 @@
+{
+ "title": "Brumas de Vento Baixo",
+ "nex": 45,
+ "players": "4 a 5 agentes de NEX 45%, patente Agente Especial ou superior; recomendada para jogadores experientes",
+ "synopsis": "Voltando exaustos de uma missão perigosa, os agentes são engolidos por uma neblina que não se dissipa e acabam na pequena cidade de Vento Baixo, onde a noite parece não ter fim. Os moradores, barricados e apavorados, pedem socorro contra coisas que saem das brumas. O grupo precisa decidir se investiga o caso agora, com poucos recursos, ou se volta à base para se preparar, deixando a cidade à própria sorte.",
+ "roteiro": [
+  {
+   "titulo": "Preparação: Pontos de Arrependimento",
+   "texto": "Antes de começar, faça três perguntas de sim/não a cada jogador (sente-se responsável pela morte de alguém? arrepende-se de algo que disse ou deixou de dizer? há uma escolha que hoje faria diferente?). Cada 'sim' vale 1 ponto de arrependimento, anotado na ficha. As criaturas atacam primeiro quem tem mais pontos, e novas perguntas aparecem ao fim de algumas cenas. A missão é aberta e pouco linear: leia tudo antes de narrar e registre mortes de NPCs e decisões marcantes."
+  },
+  {
+   "titulo": "Prólogo: Emboscada nas Brumas",
+   "texto": "A missão começa logo após outra: em série, os agentes mantêm PV, PE e equipamento como terminaram; avulsa, começam com metade de PV e PE e equipamento de patente Operador. Forçados a acampar na neblina, fazem um descanso nos ermos e são atacados por 1 enraizado desperto para cada 2 personagens; as criaturas trocam de alvo assim que envenenam alguém. Depois, celulares e GPS falham e o grupo chega à placa de Vento Baixo, onde o prefeito Reinaldo Duran pede ajuda com sinceridade (Intuição confirma) e os leva à prefeitura barricada."
+  },
+  {
+   "titulo": "Prólogo: Conversa com Reinaldo",
+   "texto": "Reinaldo conta que os ataques e as brumas começaram há três semanas, que as criaturas arrastam os mortos para a floresta, que quem tentou fugir pela mata morreu e que a polícia de fora nunca chegou. Ciências DT 20 explica a 'noite eterna' pelo nevoeiro persistente; Intuição DT 20 mostra que ele sente pena dos policiais de fora; Ocultismo DT 15 identifica as criaturas como enraizados, de Morte. A cidade está sem celular e internet, mas Giuliano, o T.I. da delegacia, tem os arquivos antigos."
+  },
+  {
+   "titulo": "Uma Escolha Difícil",
+   "texto": "Avise os jogadores de que a decisão muda o rumo da história. Ficar: investigam com os recursos que têm, mas mais testemunhas continuam vivas. Partir: a ida e volta à base levaria dois dias (dentro da névoa é impossível prever); o grupo volta com PV e PE cheios e equipamento normal, porém um jogador rola 1d8 para definir qual NPC morreu na ausência (1 Reinaldo, 2 Matilda, 3 Venâncio, 4 Ramiro, 5 Santiago, 6 Marina, 7 Giuliano, 8 Mônica). Não há escolha certa."
+  },
+  {
+   "titulo": "Cena 1: A Cidade de Vento Baixo",
+   "texto": "Diante de um mapa turístico, Reinaldo e/ou Matilda apresentam os locais; delegacia, poço e centro histórico são alcançáveis sem brumas, camping e Machado Madeiras não. Ambos sofrem da Insanidade das Brumas e esqueceram todos os nomes próprios (Intuição DT 10 a 25 conforme o trecho revela isso). Diplomacia DT 15 faz Matilda contar que o prefeito perdeu a filha; Intuição DT 15 nota que Reinaldo evita o nome dela. Diplomacia DT 25 convence Matilda a ceder a camionete reforçada (sem motorista). Se um dos dois morreu, o outro conduz a cena; Reinaldo viúvo fica seco e desleixado."
+  },
+  {
+   "titulo": "Cena 2: Investigando (estrutura)",
+   "texto": "Os agentes escolhem a ordem dos cinco locais: A camping, B poço, C Machado Madeiras, D centro histórico, E delegacia. Cada visita é uma cena nova e a ordem tem consequências: depois de dois locais investigados o camping é atacado e morre um NPC (Santiago; se indisponível Marina, depois Ramiro, depois Venâncio, quando o camping é abandonado). Atravessar o nevoeiro aciona a Cena X."
+  },
+  {
+   "titulo": "Local A1: Administração do Camping",
+   "texto": "Após cruzar as brumas (Cena X), Ramiro recebe o grupo e apresenta Marina, Santiago e Venâncio na tenda central do Camping Anjo Retornado. Cada um responde a seu modo: Santiago feriu uma criatura com uma tocha (Ocultismo DT 20: enraizados são vulneráveis a Energia; DT 25: estes agem sob influência externa); Marina viu uma criatura do tamanho de uma jovem com olhos dourados (Ocultismo DT 20: Conhecimento; DT 25: Conhecimento e Morte podem se combinar); Venâncio culpa o Anjo Retornado e, com Diplomacia DT 20, revela o arrependimento de não ter viajado com a família. Intuição DT 20 nota Ramiro evitando citar Venâncio. Santiago pode se juntar ao grupo se alguém sugerir pesquisar os documentos antigos."
+  },
+  {
+   "titulo": "Local A2: A Tenda Atacada",
+   "texto": "Investigação com urgência Média (4 rodadas); com Santiago presente vira Alta (3 rodadas) e ele é o alvo. Vinhas pretas: Investigação DT 20 (duas criaturas em conflito, vítima atacada pelas costas), Sobrevivência ou Tática DT 25 (rastros ignoram alguns colchonetes, que eram de crianças), Medicina DT 20 (sangue arterial), Ocultismo DT 20 (lodo da Morte). Cortes na lona: Investigação DT 20 e Sobrevivência DT 25. Itens pessoais: até 2 itens de categoria 0; Investigação DT 20 acha o diário de Venâncio. Com Marina: Ocultismo DT 20 e Sobrevivência DT 20 sobre a criatura de olhos dourados. Com Santiago: Sobrevivência DT 25 mostra que as criaturas se refugiam nas brumas."
+  },
+  {
+   "titulo": "Local A3: Novo Ataque",
+   "texto": "Três enraizados despertos atacam um campista (ou Santiago) por causa do arrependimento que ele carrega; role a Iniciativa de cada um separadamente. O campista morre no quarto ataque sofrido, Santiago aguenta quatro; cada 10 PV curados anulam um ataque. Um agente com arrependimento que ataque um enraizado pode virar alvo, e as criaturas podem gastar ação completa para se esconder nas brumas (camuflagem total). Se o grupo deduzir que Santiago foi atacado pelo arrependimento, ele se afasta e depois tenta fugir sozinho de carro. Ao fim, pergunte: sente culpa pela(s) morte(s)? acha que tudo isso é sua culpa?"
+  },
+  {
+   "titulo": "Local B: O Poço",
+   "texto": "Praça isolada pela névoa, com corpos de policiais e moradores; urgência Alta (3 rodadas). Policiais: Investigação DT 25 (cortes no pescoço e braço esquerdo); revistar cada um dos três corpos rende 1d6-2 rolagens na tabela de equipamento policial (1d4: arma de fogo tática cat. I; cat. II; proteção leve; 2 itens operacionais até cat. I). Moradores: Investigação DT 25 e Medicina DT 25 revelam um segundo padrão, corações perfurados e arrancados. Estátua do Santo Retornado: Atualidades DT 15 (presente de cidade-irmã, Aurora) e Religião DT 20 (simbologia). No poço, vinhas pretas atravessam as paredes rumo à cidade."
+  },
+  {
+   "titulo": "Local B2: Combate na Praça",
+   "texto": "Após as 3 rodadas, dois cadáveres se erguem como enraizados despertos, priorizando quem tem mais arrependimento. No fim da terceira rodada de combate (ou quando ambos caírem), a Xilosapien sai das brumas atacando para matar; vencê-la aqui é quase impossível sem o Enigma de Medo. Ela não persegue quem foge pelo caminho de chegada, mas ataca a cada rodada quem tentar as brumas. Quando todos saem, o local some na névoa. Depois, um teste único de Ocultismo em grupo dá informações cumulativas (10 Conhecimento e Morte; 15 vulnerabilidades de Morte; 20 controle mental e alteração da realidade; 25 há como parar as brumas; 30 é de Medo e tem um Enigma)."
+  },
+  {
+   "titulo": "Local C1: Confusão Armada",
+   "texto": "A pé rumo à madeireira, os agentes são tomados por monstros e alvejados: perigo complexo com 5d6 de dano balístico por personagem ao fim de cada rodada. Termina quando alguém acumula 5 avanços, o grupo causa 150 de dano aos atiradores (alcance longo) ou dois agentes caem a 0 PV. Ações: Analisar Terreno (Tática DT 20), Avançar (Atletismo ou Acrobacia DT 20), Chamar Atenção (Vontade DT 15; sofre 7d6, reduz 2d6 dos outros, +5 em Negociar na rodada seguinte), Disparar (Pontaria DT 25), Esgueirar-se (Furtividade DT 20; meio avanço e dano 1d6), Negociar (Diplomacia DT 20; -1d6, três sucessos dão -2d6 até o fim), Pegar Cobertura (Reflexos DT 15; -1d6, +1d6 a cada 5 acima), Usar Ritual (dano de todos +1d6)."
+  },
+  {
+   "titulo": "Local C2: Conversa com os Atiradores",
+   "texto": "O desfecho depende de como o tiroteio terminou. Se o grupo causou 150 de dano, o atirador Maurício está morrendo e há dois turnos para salvá-lo; se ele morrer, os atiradores partem para enterrá-lo e não ajudam mais (registre, pesa no final). Operários e seguranças da madeireira, eles contam que as criaturas não sangram, viram lodo e parecem preferir certas pessoas, e encaminham os agentes à sede. Se Mônica estiver morta, um atirador assume a conversa e aponta os arquivos."
+  },
+  {
+   "titulo": "Local C3: Conversa com Mônica Campos",
+   "texto": "No escritório fortificado, a administradora explica que a empresa veio a convite de Reinaldo e forneceu madeira para a prefeitura, o ginásio e o teatro, enfrentando oposição de Eliana e de Jamila, filha do prefeito. Intuição DT 20 percebe a relutância dela em falar de Jamila; sob insistência admite que a morte da jovem foi o 'início do fim' e indica os arquivos da empresa e da delegacia. Ela desaconselha a floresta e manda o grupo antes a Eliana; se já falaram com a ex-prefeita, entrega um lança-chamas com 2 combustíveis e mostra o caminho (Cena 3)."
+  },
+  {
+   "titulo": "Local C4: Os Arquivos da Companhia",
+   "texto": "Investigação com urgência Média (4 rodadas até a chegada das criaturas). Arquivo com cadeado: Crime DT 25 ou Atletismo DT 30 libera 'Primeiros Protestos' e 'Possível Fechamento das Operações' (uma ação para ler cada); ao lerem o segundo, Mônica confessa o arrependimento e a urgência cai 1 rodada. Backup criptografado: Tecnologia treinado, depois veterano (ou Santiago) revela os estudos e as lendas das brumas; Atualidades ou Ocultismo DT 20 (ou Marina) conclui que uma entidade guardiã se alimenta de arrependimento. No zero, enraizados despertos entram pelas janelas (mais criaturas se Santiago estiver junto); Mônica aguenta três ataques, Santiago quatro. Se viva, Mônica lacra a sala."
+  },
+  {
+   "titulo": "Local D: Centro Histórico",
+   "texto": "Bairro abandonado e pouco perigoso. Antiga prefeitura: vasculhar rende as 'Mensagens entre Reinaldo e Eliana'; no porão barricado há um único enraizado desperto, que fica imóvel a menos que mexam com ele ou que algum agente tenha arrependimento de grau 5 ou mais, a quem ataca até a morte. Posto de saúde: Investigação DT 20 encontra 1d6 cicatrizantes. Biblioteca: Eliana Carvalho conversa abertamente sobre os 'guardiões', a simpatia dos objetos pessoais na porta e Jamila (entrega os pincéis dela), mas não quer deter as criaturas; Marina e Ramiro acrescentam falas se estiverem presentes."
+  },
+  {
+   "titulo": "Local E: Delegacia",
+   "texto": "Giuliano, sozinho no prédio em ruínas, recebe os agentes com entusiasmo: oferece a biblioteca virtual, os arquivos policiais (documento 'A Prisão de Jamila e Eliana') e até 3 itens de categoria 1 e 2 de categoria 2, incluindo armas e munição, sobretudo se Santiago estiver com o grupo. Se Giuliano estiver morto, o saguão está tomado por 3 enraizados despertos; depois do combate o corpo é achado segurando um colar de Ogum e o grupo procura documentos e recursos por conta própria."
+  },
+  {
+   "titulo": "Cena X: Entrando nas Brumas",
+   "texto": "Na primeira vez por cena em área de brumas, cada personagem sofre 4d6 de dano mental (Vontade reduz à metade). Quem ficar perturbado ganha um traço: 1º esquece nomes próprios; 2º revive traumas (+2 pontos de arrependimento); 3º em diante fica desconfiado e se isola. Encontro e DT por vez nas brumas: 1ª, 2 enraizados despertos, DT 17; 2ª, 2 despertos e 1 enraizado, DT 20; 3ª, 3 enraizados, DT 23; 4ª, 2 enraizados e Xilosapien, DT 26; 5ª ou mais, 2 despertos, 1 enraizado e Xilosapien, +1 desperto por vez além da 5ª, DT 29. Após o combate, escapar é teste estendido aberto (3 sucessos antes de 3 falhas, cada perícia uma vez); falha total gera novo encontro."
+  },
+  {
+   "titulo": "Interlúdio: Descansando",
+   "texto": "Não há lugar seguro nem confortável na cidade: todo descanso é precário e a noite nunca termina. Cada vez que os agentes descansarem, role 1d8 na tabela de NPC morto (a mesma das consequências de partir) para definir quem morre naquela noite."
+  },
+  {
+   "titulo": "Cena 3: A Floresta Enevoada",
+   "texto": "O caminho passa pela Machado Madeiras (Local C); ir direto é possível, mas desaconselhado pelos NPCs. Na mata o grupo é totalmente envolvido pela névoa: resolva como a Cena X, com a diferença de que o teste de navegação pode servir tanto para voltar à cidade quanto para avançar até a clareira da cena final."
+  },
+  {
+   "titulo": "Cena 4: O Coração que Ainda Sofre",
+   "texto": "Na clareira, a Xilosapien avança para o confronto final. No início de cada rodada todos têm uma visão de seu maior arrependimento e a criatura grita junto, como se também sofresse. Quando ela fica machucada, a máscara quebra e revela o rosto de uma jovem; se os agentes a reconhecerem e gritarem o nome dela, a criatura fica atordoada por uma rodada. Sem resolver o Enigma de Medo (o arrependimento e a cena da morte), a luta é muito difícil."
+  },
+  {
+   "titulo": "Epílogo",
+   "texto": "Derrotada, a criatura se desfaz em lodo, restando ossos humanos marcados com sigilos, e a névoa começa a se dissipar. Conforme quem sobreviveu: Reinaldo recupera os nomes e, se souber da filha e ninguém conversar com ele, tira a própria vida em poucos dias; Matilda se desculpa com Eliana; Venâncio passa a esperar o Anjo; Ramiro, Santiago e Giuliano pedem para entrar na Ordem (viram aliados na próxima missão se aceitos); Marina fica para ajudar a cidade; Mônica promete responsabilizar a empresa."
+  }
+ ],
+ "npcs": [
+  {
+   "name": "Reinaldo Duran",
+   "desc": "Prefeito de Vento Baixo, na casa dos 60 anos, grisalho, rosto alongado, nariz pontudo e bigode fino, com ar de grande empresário de cidade pequena. Ex-policial, casado com Matilda.",
+   "notes": "Sincero no pedido de ajuda. Elegeu-se há dois anos prometendo modernizar a cidade e trouxe a Machado Madeiras. Pai de Jamila, a ativista cuja morte originou a Xilosapien; assinou o encerramento da investigação e evita o assunto (Intuição DT 15). Afetado pela Insanidade das Brumas: esqueceu todos os nomes próprios, inclusive o da filha, e não percebe isso; o efeito cessa com a destruição da criatura. Culpa Eliana pela morte de Jamila e se arrepende de não tê-la ouvido. Detém as melhores armas da cidade, com seus guarda-costas. Resultado 1 na tabela de NPC morto. No epílogo, se descobrir que a criatura era a filha e ninguém conversar com ele, comete suicídio em alguns dias."
+  },
+  {
+   "name": "Matilda Duran",
+   "desc": "Secretária e atual esposa do prefeito, madrasta de Jamila. Veio para a cidade depois que Reinaldo assumiu a prefeitura.",
+   "notes": "Substitui Reinaldo na Cena 1 se ele morrer; sabe o mesmo, exceto o que é exclusivo dele. Também esqueceu os nomes próprios. Desconfia de Eliana, que retém documentos na biblioteca alegando um incêndio de cerca de três anos atrás. Estimulou o marido a contratar seguranças. Diplomacia DT 15: revela que ele perdeu a filha. Diplomacia DT 25: cede a camionete reforçada para chegar ao camping, mas o motorista morreu. Organizou o envio de mantimentos aos campistas. Resultado 2 na tabela; se morrer, Reinaldo fica seco e desleixado. No epílogo, pede desculpas a Eliana."
+  },
+  {
+   "name": "Venâncio Florbela",
+   "desc": "Proprietário e antigo administrador do Camping Anjo Retornado, herdado da família. Magro, cabelos pretos curtos, aparência doente e um braço na tipoia.",
+   "notes": "Único do camping sob a Insanidade das Brumas: refere-se a todos por função ou apelido. Foi agarrado no pescoço e no braço esquerdo no último ataque enquanto olhava uma foto da família. Diplomacia DT 20: arrepende-se de não ter saído de férias com eles para provar que dava conta do camping. Acredita que tudo é obra do Anjo Retornado, que o teria visitado na infância; o diário dele está na tenda atacada. Resultado 3 na tabela. No epílogo, crê que os agentes foram enviados pelo Anjo."
+  },
+  {
+   "name": "Ramiro Torres",
+   "desc": "Campista estrangeiro que assumiu a administração do camping. Alto, branco, de longos cabelos pretos lisos; fala espanhol. Irmão de Marina.",
+   "notes": "Líder prestativo; acha que os ataques são punição divina. Desconfia do prefeito e respeita Eliana pela pauta ambiental. Intuição DT 20: evita mencionar que Venâncio estava no ataque. Aliado (Apêndice A): Inspirar o Grupo, no começo do turno o agente gasta 3 PE para conceder 1d8+1 PV temporários a si e aliados em alcance curto. Resultado 4 na tabela. No epílogo pede para entrar na Ordem."
+  },
+  {
+   "name": "Santiago Jueves",
+   "desc": "Nômade digital, técnico de banco de dados de uma multinacional. Alto, gordo, cabelos loiros na altura dos ombros, forte e de coração enorme.",
+   "notes": "Carrega grande arrependimento (trabalhar para uma farmacêutica que produz remédios viciantes e nunca ter se declarado a Marina), o que atrai enraizados: muda a urgência da tenda atacada e acrescenta criaturas nos arquivos da companhia. Aguenta quatro ataques. Amigo de jogos online de Giuliano (guilda 'Los Hermanos Brabos'). Decifra os backups da madeireira. Se concluírem diante dele que foi atacado pelo arrependimento, abandona o grupo e tenta fugir sozinho pelas brumas. Aliado: +1 dado em testes com dispositivos eletrônicos; Força Amiga, ao atacar gaste 1 PE e, se acertar, cause +1d8 de dano. Resultado 5 na tabela. No epílogo pede para entrar na Ordem."
+  },
+  {
+   "name": "Marina Torres",
+   "desc": "Campista curiosa, irmã de Ramiro, de cabelos pretos curtos e uma tatuagem de coração perto de um dos olhos. Pratica ioga e adora a natureza.",
+   "notes": "Viu de perto, sem ser atacada, uma criatura com proporções de uma jovem e luz dourada nos olhos. Conheceu Eliana em um fórum de campistas. Com ela presente surgem pistas extras na tenda, nos arquivos e na biblioteca, onde confronta Eliana. Com os colegas, compara as criaturas à Madremonte. Aliada: +1 dado em Sobrevivência; Auxílio Investigativo, no começo de uma rodada de investigação gaste 2 PE para ter uma ação de investigação adicional. Resultado 6 na tabela. No epílogo fica na cidade e promete ajudar a Ordem."
+  },
+  {
+   "name": "Giuliano",
+   "desc": "Técnico de informática da delegacia, último que restou no prédio. Devoto de Ogum, usa um colar azul com pingente do orixá.",
+   "notes": "Extremamente prestativo: dá acesso aos arquivos policiais (documento 'A Prisão de Jamila e Eliana'), à biblioteca virtual e a até 3 itens de categoria 1 e 2 de categoria 2. Arrepende-se de ter chamado o amigo Santiago para a cidade. Resultado 7 na tabela: se morrer, a delegacia fica tomada por 3 enraizados despertos. No epílogo pede para entrar na Ordem e acompanhar Santiago."
+  },
+  {
+   "name": "Mônica Campos",
+   "desc": "Administradora regional da Machado Madeiras. Usa óculos e terninho, tem cabelo curto cacheado, uma pinta ao lado direito dos lábios e ar analítico.",
+   "notes": "Não é dona da empresa. Sabe que as criaturas preferem certas pessoas, sem entender o motivo. Evita falar de Jamila (Intuição DT 20). A carta do superintendente Leonardo Buffon mostra que a jovem foi morta por uma máquina da empresa e que o caso foi abafado; Mônica se arrepende de não ter suspendido as operações. Aguenta três ataques. Entrega um lança-chamas com 2 combustíveis quando o grupo vai à floresta depois de falar com Eliana. Resultado 8 na tabela. No epílogo promete responsabilizar a empresa."
+  },
+  {
+   "name": "Eliana Carvalho",
+   "desc": "Antiga prefeita, ativista ambiental, senhora de óculos de leitura que vive na biblioteca do centro histórico, único prédio não barricado.",
+   "notes": "Perdeu a eleição para Reinaldo depois de um incêndio. Era amiga próxima de Jamila, liderou os protestos com ela, foi presa junto e presenciou a morte da jovem. Chama as criaturas de guardiões da floresta, acredita que a cidade recebe o que merece e não quer detê-las; não é atacada. Viu um guardião pequeno de olhos dourados que lembrava Jamila. Conhece o folclore: quem morre perto da floresta vira guardião, e objetos pessoais pendurados na porta os afastam. Entrega os pincéis de Jamila; conta os detalhes da morte só se o grupo já souber como foi. Guardou as mensagens trocadas com Reinaldo."
+  },
+  {
+   "name": "Jamila Duran",
+   "desc": "Filha de Reinaldo, jovem ativista ambiental que protestava contra a madeireira. Já está morta quando a missão começa.",
+   "notes": "Segredo central. Morreu na floresta diante dos manifestantes, decapitada e com o braço esquerdo arrancado por uma máquina da Machado Madeiras; magoada com o pai, queria acabar com os negócios dele. Tornou-se a Xilosapien, o que explica os ferimentos padrão das vítimas (pescoço e braço esquerdo) e o fato de a criatura poupar crianças e pessoas sem arrependimento. Gritar o nome dela quando a máscara quebra atordoa a criatura por uma rodada."
+  },
+  {
+   "name": "Maurício e os atiradores",
+   "desc": "Operários e seguranças da madeireira que guardam a entrada da floresta com armas remendadas, roupas sujas e curativos improvisados.",
+   "notes": "Atiram nos agentes por confundi-los com criaturas (perigo complexo do Local C1). Se o grupo causar 150 de dano, Maurício fica morrendo e há dois turnos para salvá-lo; se morrer, os atiradores deixam de estar disponíveis para ajudar, o que pesa no fim da missão. Não têm ficha de combate."
+  }
+ ],
+ "ameacas": [
+  {
+   "name": "Enraizado Desperto",
+   "el": "Morte",
+   "desc": "Figura humanoide de vinhas, galhos e lodo preto que anima cadáveres e sai das brumas; um brilho dourado passa por seus olhos. Criatura de Morte com traço de Conhecimento.",
+   "notes": "Persegue quem carrega arrependimento, priorizando os personagens com mais pontos. No prólogo muda de alvo assim que envenena alguém. Foge do fogo e usa as brumas como refúgio: com uma ação completa esconde-se nelas e fica sob camuflagem total. Ao morrer vira lodo, galhos e ossos podres. Role a Iniciativa de cada um separadamente.",
+   "stats": {
+    "vd": 60,
+    "kind": "Criatura",
+    "size": "Médio",
+    "pv": 80,
+    "def": 21,
+    "mov": 9,
+    "attrs": [
+     2,
+     3,
+     1,
+     1,
+     2
+    ],
+    "skills": [
+     [
+      2,
+      10
+     ],
+     [
+      2,
+      10
+     ],
+     [
+      2,
+      5
+     ],
+     [
+      3,
+      10
+     ],
+     [
+      1,
+      5
+     ]
+    ],
+    "sense": "Percepção às cegas",
+    "pp": "DT 20 · 2d6 mental · imune com NEX 35%+",
+    "imun": "",
+    "res": "Conhecimento 5, Corte 5, Impacto 5, Perfuração 5, Morte 10",
+    "vul": "Energia, Fogo",
+    "combat": "PV 80 (machucado 40). Deslocamento 9m (6 quadrados).\nLodo Inflamável: ao sofrer dano de Energia ou fogo, perde todas as resistências a dano por uma rodada.\nVeneno Pútrido: na primeira vez na cena em que um personagem sofre dano do punho espinhento, fica envenenado; no início de cada turno faz Fortitude DT 20: se falhar sofre 1d12 de Morte, se passar cura-se do veneno.\nPadrão, Agredir: Punho Espinhento, corpo a corpo x2, teste 3O+10, dano 2d6+6 impacto mais 2d12 Morte.\nPadrão, Revelar Destino: um personagem em alcance curto sofre 2d6 de dano mental e fica confuso (Vontade DT 20 reduz o dano à metade e evita a condição); cada personagem só pode ser alvo uma vez por cena."
+   }
+  },
+  {
+   "name": "Xilosapien",
+   "el": "Medo",
+   "desc": "Aberração de quatro metros, de Morte, Conhecimento e Medo: um corpo humano arrebentado por vinhas de lodo que servem de tentáculos, coberto de sigilos dourados e com uma máscara de carne, pele e osso sobre o rosto. Amplifica as brumas e se alimenta de arrependimento.",
+   "notes": "É Jamila Duran. Ataca primeiro quem tem mais pontos de arrependimento; não ataca crianças nem pessoas sem arrependimento. No poço não persegue quem foge pelo caminho de chegada. Na cena final, todos revivem um arrependimento no início de cada rodada; quando fica machucada a máscara quebra, e gritar o nome de Jamila a deixa atordoada por uma rodada. O bloco cita uma regeneração de vida (perdida ao resolver o enigma) sem informar o valor. No cabeçalho do bloco constam Morte e Conhecimento; o texto a descreve também como criatura de Medo.",
+   "stats": {
+    "vd": 200,
+    "kind": "Criatura",
+    "size": "Grande",
+    "pv": 400,
+    "def": 35,
+    "mov": 12,
+    "attrs": [
+     2,
+     4,
+     2,
+     2,
+     4
+    ],
+    "skills": [
+     [
+      2,
+      15
+     ],
+     [
+      2,
+      15
+     ],
+     [
+      4,
+      15
+     ],
+     [
+      2,
+      10
+     ],
+     [
+      2,
+      10
+     ]
+    ],
+    "sense": "Percepção às cegas",
+    "pp": "DT 30 · 4d8 mental · imune com NEX 65%+",
+    "imun": "Conhecimento, Morte",
+    "res": "Balístico 10, Corte 20, Impacto 20, Perfuração 20",
+    "vul": "Energia",
+    "combat": "PV 400 (machucado 200). Deslocamento 12m (8 quadrados). Atletismo 4O+15.\nPadrão, Agredir: Tentáculos Marcados, corpo a corpo x3, teste 4O+25, dano 3d6+12 Morte e 3d8 Conhecimento.\nReação, Revelar Face Verdadeira: uma vez por cena, ao ficar machucada, remove a máscara; todos em alcance médio sofrem 5d6 de dano mental (Vontade DT 25 reduz à metade). Quem ficar perturbado por esse dano sofre efeitos da Insanidade das Brumas.\nMovimento, Tentáculos: projeta raízes em até três seres em alcance médio, que ficam agarrados (Reflexos DT 25 evita). Com uma ação de movimento pode arrastar até três agarrados para outros pontos em alcance médio de si. O ser pode tentar se soltar normalmente em seu turno; no fim de cada turno agarrado sofre 4d6 de dano de Conhecimento.\nCompleta, Terror Verdadeiro: usa um ser agarrado para projetar a imagem da morte dele; todos em alcance médio, inclusive o agarrado, sofrem 6d6 de dano mental (Vontade DT 25 reduz à metade). O agarrado também sofre 6d6 de Morte (Fortitude DT 25 reduz à metade).\nEnigma de Medo, parte Conhecimento: o arrependimento da canalizadora precisa ser resolvido diante dela, para que entenda que chegou a um ponto final. Efeito: perde parte das habilidades de Conhecimento, perde a imunidade a Conhecimento e fica vulnerável a Sangue.\nEnigma de Medo, parte Morte: reproduzir a cena do sofrimento dela com outro personagem, à vista da criatura. Ela perde o controle e, em seu turno, faz de tudo para impedir o sofrimento, inclusive atacando os agressores. Quando impede, as vinhas viram lodo: perde os ataques de tentáculos e a imunidade a Morte e recebe vulnerabilidade a Energia e fogo.\nCom as duas partes resolvidas: perde a regeneração de vida e sua resistência a dano passa a 5. Dominada só pelo Medo, tenta eliminar todos até ser destruída."
+   }
+  }
+ ],
+ "pistas": [
+  {
+   "name": "Criaturas são enraizados",
+   "desc": "Na conversa com Reinaldo, Ocultismo DT 15: pela descrição e pelo confronto na estrada, são enraizados, criaturas de Morte que viram lodo, galhos e ossos ao morrer.",
+   "clue": "complementar"
+  },
+  {
+   "name": "Nomes esquecidos",
+   "desc": "Reinaldo, Matilda e Venâncio não conseguem dizer nomes próprios, nem os deles. Intuição DT 10 a 25 ao longo da Cena 1 revela o padrão, efeito da Insanidade das Brumas em quem ficou tempo demais na névoa.",
+   "clue": "complementar"
+  },
+  {
+   "name": "A filha do prefeito",
+   "desc": "Diplomacia DT 15 com Matilda: Reinaldo perdeu a filha em uma situação complicada. Pressionado, ele deixa escapar que assinou o fim da investigação na delegacia (Intuição DT 15 nota a esquiva).",
+   "clue": "principal"
+  },
+  {
+   "name": "Fuga do fogo",
+   "desc": "Relato de Santiago no camping. Ocultismo DT 20: enraizados são vulneráveis a Energia, mas é estranho fugirem de fogo comum; DT 25: estão despertos e sob algum efeito externo.",
+   "clue": "complementar"
+  },
+  {
+   "name": "A criatura de olhos dourados",
+   "desc": "Marina viu um ser de vinhas do tamanho de uma jovem, com luz dourada nos olhos, que não atacou ninguém. Ocultismo DT 20 liga a luz dourada ao Conhecimento; na tenda, com Marina, Sobrevivência DT 20 mostra que ele foi direto aos colchonetes das crianças, agitou-se e se escondeu.",
+   "clue": "principal"
+  },
+  {
+   "name": "Crianças poupadas",
+   "desc": "Na tenda atacada, Sobrevivência ou Tática DT 25 mostra rastros que passam por alguns colchonetes sem atacar; Marina ou Santiago explicam que ali dormiam crianças.",
+   "clue": "principal"
+  },
+  {
+   "name": "Lodo da Morte na tenda",
+   "desc": "Vinhas pretas e manchas no colchão. Investigação DT 20: duas criaturas em conflito, vítima atacada pelas costas; Medicina DT 20: perda de sangue arterial; Ocultismo DT 20: as manchas pretas são lodo da Morte.",
+   "clue": "complementar"
+  },
+  {
+   "name": "Refúgio nas brumas",
+   "desc": "Com Santiago, fora da tenda, Sobrevivência DT 25: as criaturas tomam o caminho mais curto até a névoa, indicando ligação profunda com ela.",
+   "clue": "complementar"
+  },
+  {
+   "name": "Diário de Venâncio",
+   "desc": "Investigação DT 20 entre os itens da tenda; leva uma cena (meia hora) para ler. Narra a visita do Anjo Retornado na infância (um braço, uma asa, sete dedos, marcas douradas, pegadas de sangue invertidas) e o arrependimento de nunca ter contado a ninguém.",
+   "clue": "complementar"
+  },
+  {
+   "name": "Alvos são os arrependidos",
+   "desc": "Dedução a partir dos ataques a Santiago, ao campista que brigou com a família e a Mônica, somada aos relatos dos atiradores e da própria Mônica de que as criaturas preferem certas pessoas.",
+   "clue": "principal"
+  },
+  {
+   "name": "Pescoço e braço esquerdo",
+   "desc": "Nos corpos dos policiais do poço, Investigação DT 25: cortes no pescoço e no braço esquerdo, os mesmos pontos em que Venâncio foi agarrado e os ferimentos que mataram Jamila.",
+   "clue": "principal"
+  },
+  {
+   "name": "Corações arrancados",
+   "desc": "Nos moradores mortos perto das brumas, Investigação DT 25 acha furos no peito e Medicina DT 25 confirma que os corações foram perfurados e arrancados, um padrão diferente dos enraizados.",
+   "clue": "complementar"
+  },
+  {
+   "name": "Estátua do Santo Retornado",
+   "desc": "Criança de quatro asas com orquídea e pena; a placa diz ser presente da cidade de Aurora à irmã Amanhecer. Atualidades DT 15 explica a tradição das cidades-irmãs; Religião DT 20 interpreta os símbolos e nota que o santo não consta em textos sagrados. Remete à missão Espinhos da Aurora Escarlate.",
+   "clue": "complementar"
+  },
+  {
+   "name": "Vinhas no poço",
+   "desc": "Basta iluminar o interior do poço: grandes vinhas pretas atravessam as paredes em direção à cidade e se contorcem diante do fogo, sem sair do lugar.",
+   "clue": "complementar"
+  },
+  {
+   "name": "Natureza da Xilosapien",
+   "desc": "Teste único de Ocultismo em grupo após o combate na praça, cumulativo: 10 Conhecimento e Morte; 15 vulnerabilidades de Morte; 20 controle mental e alteração da realidade; 25 as brumas podem ser interrompidas; 30 é criatura de Medo e tem um Enigma ligado à forma como foi criada.",
+   "clue": "principal"
+  },
+  {
+   "name": "Primeiros Protestos",
+   "desc": "Arquivo trancado da madeireira (Crime DT 25 ou Atletismo DT 30). Jamila e Eliana lideraram protestos junto ao poço e depois um protesto mascarado de 'entidades de vinhas e raízes'; para a empresa, as duas precisavam ser silenciadas.",
+   "clue": "complementar"
+  },
+  {
+   "name": "Possível Fechamento das Operações (Pista 1)",
+   "desc": "Mesmo arquivo trancado. Carta amassada do superintendente Leonardo Buffon a Mônica: uma ativista foi decapitada e perdeu um braço para uma máquina da empresa, na floresta, diante dos manifestantes e da antiga prefeita, e a companhia gasta recursos para abafar o caso.",
+   "clue": "principal"
+  },
+  {
+   "name": "Lendas da entidade guardiã",
+   "desc": "Backup dos logs de consulta: Tecnologia treinado e depois veterano (ou Santiago) revela que a empresa conhecia as lendas das brumas; Atualidades ou Ocultismo DT 20 (ou Marina) conclui que a floresta abriga uma entidade vingativa que se alimenta de arrependimento.",
+   "clue": "principal"
+  },
+  {
+   "name": "Mensagens entre Reinaldo e Eliana",
+   "desc": "Encontradas ao investigar a antiga prefeitura. Mostram a disputa entre os dois, o afastamento de Jamila do pai e a mensagem final de Reinaldo culpando Eliana pela morte da filha e admitindo o próprio arrependimento.",
+   "clue": "principal"
+  },
+  {
+   "name": "Folclore dos guardiões",
+   "desc": "Conversa com Eliana na biblioteca: quem morre perto da floresta torna-se guardião e volta para atormentar conhecidos; pendurar objetos pessoais na porta os afasta. Ela viu um guardião de olhos dourados que lembrava Jamila e entrega os pincéis da jovem.",
+   "clue": "principal"
+  },
+  {
+   "name": "A Prisão de Jamila e Eliana",
+   "desc": "Documento policial entregue por Giuliano na delegacia (ou achado ali se ele estiver morto): as duas foram presas pelo protesto de máscaras contra a Machado Madeiras, gritando que os espíritos se revoltariam e que todos se arrependeriam.",
+   "clue": "complementar"
+  }
+ ],
+ "locais": [
+  {
+   "name": "Prefeitura",
+   "desc": "Prédio novo de madeira da região, barricado e cheio de moradores armados; base de Reinaldo e Matilda e onde está o mapa da cidade. Guarda as melhores armas, com os seguranças do prefeito."
+  },
+  {
+   "name": "Delegacia",
+   "desc": "Em ruínas e parcialmente tomada pela névoa, palco dos primeiros ataques. Giuliano mantém os arquivos de todos os casos no computador; acessível sem cruzar brumas."
+  },
+  {
+   "name": "Poço",
+   "desc": "Praça de paralelepípedos com o poço de pedra e a estátua do Santo Retornado, cercada pela névoa e coberta de corpos. Primeiro local atacado; após a aparição da Xilosapien fica inacessível."
+  },
+  {
+   "name": "Centro Histórico",
+   "desc": "Bairro antigo e abandonado, reunindo a antiga prefeitura, a biblioteca e o posto de saúde. As brumas pararam de avançar por ali; acessível sem cruzá-las."
+  },
+  {
+   "name": "Antiga Prefeitura",
+   "desc": "Construção de pedra marcada por um incêndio e evacuada. Guarda as mensagens entre Reinaldo e Eliana e, no porão barricado, um único enraizado desperto."
+  },
+  {
+   "name": "Biblioteca",
+   "desc": "Um dos prédios mais antigos, com fachada de orquídeas esculpidas e sem barricadas. Eliana Carvalho vive ali com os documentos antigos da cidade."
+  },
+  {
+   "name": "Posto de Saúde",
+   "desc": "Posto simples abandonado às pressas. Investigação DT 20 encontra 1d6 cicatrizantes."
+  },
+  {
+   "name": "Camping Anjo Retornado",
+   "desc": "Principal atração turística, isolada pelas brumas, com 10 a 20 campistas liderados por Ramiro, Marina e Santiago. Tem a tenda central de lona de circo e a tenda atacada, perto da floresta."
+  },
+  {
+   "name": "Machado Madeiras",
+   "desc": "Sede da madeireira na entrada da floresta, transformada em forte por operários e seguranças armados. Abriga o escritório de Mônica e a sala de arquivos; só se chega cruzando as brumas e, no trecho final, a pé."
+  },
+  {
+   "name": "Floresta Enevoada",
+   "desc": "Floresta de pinheiros em área de preservação, origem das brumas. Em uma clareira no seu interior acontece o confronto final com a Xilosapien."
+  },
+  {
+   "name": "Áreas de brumas",
+   "desc": "Regiões marcadas no mapa como de extremo perigo. Entrar nelas aciona a Cena X: dano mental, encontros que pioram a cada vez e teste estendido para escapar."
+  },
+  {
+   "name": "Entrada da cidade",
+   "desc": "Placa de boas-vindas ao lado de duas viaturas quebradas e cobertas de vinhas, onde Reinaldo aborda os agentes."
+  }
+ ]
+}

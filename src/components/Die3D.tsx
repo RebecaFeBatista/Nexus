@@ -82,19 +82,32 @@ export function setDiceAnim(on: boolean) { try { localStorage.setItem(PREF, on ?
 export function useDiceAnim() {
   return useSyncExternalStore((cb) => { subs.add(cb); window.addEventListener("storage", cb); return () => { subs.delete(cb); window.removeEventListener("storage", cb); }; }, readPref, () => true);
 }
-/** Tipos de dado que têm modelo 3D. O d100 usa o corpo do d10. */
+/** Tipos de dado que têm modelo 3D. O d100 são dois d10. */
 export const has3D = (faces: number) => faces === 100 || faces in SOLIDS;
 
 /**
  * Um dado 3D controlado: sempre que `roll` muda, ele dá as voltas e para com `value` de frente, número em pé.
  * `ms` é quanto dura o giro; `dim` apaga o dado depois de parar (dado descartado num teste); `onDone` avisa quando ele para.
  */
-export function Die({ faces, value, roll = 0, size = 120, ms = ROLL_MS, dim = false, tone, onDone }: { faces: number; value: number; roll?: number; size?: number; ms?: number; dim?: boolean; tone?: string; onDone?: () => void }) {
-  const body = faces === 100 ? 10 : faces;
+type DieProps = { faces: number; value: number; roll?: number; size?: number; ms?: number; dim?: boolean; tone?: string; onDone?: () => void; kind?: "tens" | "units" };
+export function Die(p: DieProps) {
+  // d100 = dois d10, como na mesa de verdade: um de dezenas (00 a 90) e um de unidades (0 a 9); 00 + 0 vale 100
+  if (p.faces !== 100) return <One {...p} />;
+  const size = Math.round((p.size ?? 120) * 0.62);
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: Math.round(size * 0.08) }}>
+      <One {...p} faces={10} kind="tens" size={size} />
+      <One {...p} faces={10} kind="units" size={size} onDone={undefined} />
+    </span>
+  );
+}
+function One({ faces, value, roll = 0, size = 120, ms = ROLL_MS, dim = false, tone, onDone, kind }: DieProps) {
+  const body = faces;
   const geo = useMemo(() => solid(body), [body]);
-  // o que cada face mostra; no d100 as faces são dezenas e a da frente mostra o valor rolado
-  const frontValue = faces === 100 ? ((Math.ceil(value / 10) - 1) % 10) + 1 : Math.max(1, Math.min(body, value));
-  const text = (f: Face, front: boolean) => (faces === 100 ? (front ? String(value) : String((f.value * 10) % 100).padStart(2, "0")) : f.value + (body > 8 && (f.value === 6 || f.value === 9) ? "." : ""));
+  // nos d10 do d100 a face "10" faz o papel do zero
+  const digit = kind === "tens" ? Math.floor(value / 10) % 10 : value % 10;
+  const frontValue = kind ? digit || 10 : Math.max(1, Math.min(body, value));
+  const text = (f: Face) => (kind === "tens" ? String((f.value * 10) % 100).padStart(2, "0") : kind === "units" ? (f.value % 10) + (f.value === 6 || f.value === 9 ? "." : "") : f.value + (body > 8 && (f.value === 6 || f.value === 9) ? "." : ""));
   // começa parado em outra face e só então vai para o resultado, para a transição acontecer já na primeira vez
   const [st, setSt] = useState({ shown: frontValue === body ? 1 : body, spin: 0, settled: false });
   const done = useRef(onDone); done.current = onDone;
@@ -119,7 +132,7 @@ export function Die({ faces, value, roll = 0, size = 120, ms = ROLL_MS, dim = fa
             const front = g === f, on = front && st.settled && !dim;
             // arredonda tudo: servidor e navegador podem divergir na última casa decimal
             const xs = g.pts.map((p) => p[0] * s), ys = g.pts.map((p) => p[1] * s), x0 = r2(Math.min(...xs)), y0 = r2(Math.min(...ys)), w = r2(Math.max(...xs) - x0), h = r2(Math.max(...ys) - y0);
-            const label = text(g, front && st.settled), fs = r2(g.inr * s * (label.length > 2 ? 0.72 : body === 4 ? 0.95 : 1.12));
+            const label = text(g), fs = r2(g.inr * s * (label.length > 2 ? 0.72 : body === 4 ? 0.95 : 1.12));
             return (
               <svg key={g.value} width={w} height={h} viewBox={`${x0} ${y0} ${w} ${h}`} style={{ position: "absolute", left: x0, top: y0, transformOrigin: `${-x0}px ${-y0}px`, backfaceVisibility: "hidden", overflow: "visible", transform: m3d([...g.u, 0, ...g.v, 0, ...g.n, 0, g.c[0] * s, g.c[1] * s, g.c[2] * s, 1]) }}>
                 <polygon points={g.pts.map((p) => `${r2(p[0] * s)},${r2(p[1] * s)}`).join(" ")} fill={on ? hot : "var(--color-card)"} stroke={hot} strokeWidth={Math.max(1.2, size * 0.016)} strokeLinejoin="round" style={{ transition: "fill 200ms ease" }} />
