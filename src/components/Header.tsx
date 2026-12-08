@@ -16,7 +16,19 @@ export function Header({ username, avatar = null }: { username: string; avatar?:
   const [open, setOpen] = useState<"" | "bell" | "user">("");
   const [invites, setInvites] = useState<Invite[]>([]);
   const [error, setError] = useState("");
-  useEffect(() => { call<Invite[]>("/api/invites").then(setInvites).catch(() => {}); }, [path]);
+  const [fresh, setFresh] = useState<{ username: string; following: boolean }[]>([]);
+  const [online, setOnline] = useState(0);
+  useEffect(() => {
+    // também avisa o servidor que estou online; repete a cada minuto enquanto a página fica aberta
+    const beat = () => call<{ novos: { username: string; following: boolean }[]; online: number }>("/api/amigos?novos=1").then((r) => { setFresh(r.novos); setOnline(r.online); }).catch(() => {});
+    call<Invite[]>("/api/invites").then(setInvites).catch(() => {});
+    void beat();
+    const t = setInterval(() => { if (!document.hidden) void beat(); }, 60_000);
+    return () => clearInterval(t);
+  }, [path]);
+  const total = invites.length + fresh.length;
+  const followBack = async (name: string) => { try { await call("/api/amigos", "POST", { username: name }); setFresh((l) => l.filter((x) => x.username !== name)); } catch (e) { setError((e as Error).message); } };
+  const dismiss = async () => { setFresh([]); try { await call("/api/amigos", "PUT"); } catch { /* fica para a próxima */ } };
   useEffect(() => {
     if (!open) return;
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(""); };
@@ -44,15 +56,22 @@ export function Header({ username, avatar = null }: { username: string; avatar?:
       </nav>
       {open && <div onClick={() => setOpen("")} style={{ position: "fixed", inset: 0, zIndex: 40 }} />}
       <div style={{ position: "relative", zIndex: open === "bell" ? 50 : undefined }}>
-        <button type="button" aria-label={invites.length ? `Notificações: ${invites.length} convite(s)` : "Notificações"} aria-expanded={open === "bell"} onClick={() => setOpen(open === "bell" ? "" : "bell")}
+        <button type="button" aria-label={total ? `Notificações: ${total}` : "Notificações"} aria-expanded={open === "bell"} onClick={() => setOpen(open === "bell" ? "" : "bell")}
           style={{ position: "relative", minWidth: 44, minHeight: 44, borderRadius: 8, border: "1px solid var(--color-line)", background: "var(--color-bg)", color: "var(--color-text)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
           <Icon d={I.bell} />
-          {invites.length > 0 && <span aria-hidden="true" style={{ position: "absolute", top: -6, right: -6, minWidth: 20, height: 20, padding: "0 5px", boxSizing: "border-box", borderRadius: 99, background: "#E06A4E", color: "#0D0D0B", fontSize: 12, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center" }}>{invites.length}</span>}
+          {total > 0 && <span aria-hidden="true" style={{ position: "absolute", top: -6, right: -6, minWidth: 20, height: 20, padding: "0 5px", boxSizing: "border-box", borderRadius: 99, background: "#E06A4E", color: "#0D0D0B", fontSize: 12, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center" }}>{total}</span>}
         </button>
         {open === "bell" && (
           <div role="dialog" aria-label="Notificações" style={{ ...menu, width: 320, maxWidth: "88vw", display: "flex", flexDirection: "column", gap: 10 }}>
             <span style={{ fontSize: 13, color: "var(--color-muted)", textTransform: "uppercase", letterSpacing: "0.06em" }}>Notificações</span>
-            {invites.length === 0 && <p style={{ margin: 0, fontSize: 14, color: "var(--color-muted)" }}>Nenhum convite pendente.</p>}
+            {total === 0 && <p style={{ margin: 0, fontSize: 14, color: "var(--color-muted)" }}>Nada novo por aqui.</p>}
+            {fresh.map((p) => (
+              <div key={p.username} style={{ display: "flex", alignItems: "center", gap: 8, padding: 10, borderRadius: 10, background: "var(--color-bg)", border: "1px solid var(--color-line)" }}>
+                <span style={{ flex: 1, fontSize: 14 }}><strong style={{ color: "var(--color-title)" }}>{p.username}</strong> começou a seguir você{p.following ? " · vocês são amigos" : ""}</span>
+                {!p.following && <button type="button" className="btn btn-gold btn-sm" onClick={() => followBack(p.username)}>Seguir de volta</button>}
+              </div>
+            ))}
+            {fresh.length > 0 && <div style={{ display: "flex", gap: 8 }}><Link href="/amigos" onClick={() => setOpen("")} className="btn btn-ghost btn-sm" style={{ display: "flex", alignItems: "center" }}>Ver amigos</Link><button type="button" className="btn btn-ghost btn-sm" onClick={dismiss}>Marcar como visto</button></div>}
             {invites.map((inv) => (
               <div key={inv.campaignId} style={{ display: "flex", flexDirection: "column", gap: 8, padding: 10, borderRadius: 10, background: "var(--color-bg)", border: "1px solid var(--color-line)" }}>
                 <span style={{ fontSize: 14 }}><strong style={{ color: "var(--color-title)" }}>{inv.master}</strong> convidou você para <strong style={{ color: "var(--color-title)" }}>{inv.name}</strong></span>
@@ -74,6 +93,7 @@ export function Header({ username, avatar = null }: { username: string; avatar?:
         {open === "user" && (
           <div role="menu" style={{ ...menu, minWidth: 200, padding: 6, display: "flex", flexDirection: "column" }}>
             <Link role="menuitem" href="/?aba=fichas" onClick={() => setOpen("")} style={{ padding: "10px 12px", borderRadius: 8, color: "var(--color-text)" }}>Minhas fichas</Link>
+            <Link role="menuitem" href="/amigos" onClick={() => setOpen("")} style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 12px", borderRadius: 8, color: "var(--color-text)" }}>Amigos{online > 0 && <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12, color: "#7FB069" }}><span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: "50%", background: "#7FB069" }} />{online} online</span>}</Link>
             <Link role="menuitem" href="/conta" onClick={() => setOpen("")} style={{ padding: "10px 12px", borderRadius: 8, color: "var(--color-text)" }}>Minha conta</Link>
             <ThemePicker />
             <button role="menuitem" type="button" onClick={logout} style={{ padding: "10px 12px", borderRadius: 8, background: "transparent", border: 0, color: "var(--color-text)", font: "inherit", textAlign: "left", cursor: "pointer" }}>Sair</button>

@@ -52,6 +52,9 @@ export function CriarCampanha({ username, preset }: { username: string; preset?:
   const [busy, setBusy] = useState(false);
   const [host, setHost] = useState("nexus.app");
   const fileRef = useRef<HTMLInputElement>(null);
+  // amigos e seguidores para convidar com um clique
+  const [friends, setFriends] = useState<{ username: string; following: boolean; follower: boolean }[]>([]);
+  useEffect(() => { call<typeof friends>("/api/amigos").then(setFriends).catch(() => {}); }, []);
   const set = (patch: Partial<ReturnType<typeof blank>>) => setD((cur) => ({ ...cur, ...patch }));
   const toggle = (key: "tags" | "els", v: string) => set({ [key]: d[key].includes(v) ? d[key].filter((x) => x !== v) : [...d[key], v] });
 
@@ -218,6 +221,11 @@ export function CriarCampanha({ username, preset }: { username: string; preset?:
                     </div>
                   )}
                 </div>
+                {friends.some((f) => !invited.includes(f.username)) && (
+                  <div className="lb">Seus amigos
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8, textTransform: "none", letterSpacing: 0 }}>{friends.filter((f) => !invited.includes(f.username)).slice(0, 24).map((f) => <button key={f.username} type="button" onClick={() => invite(f.username)} title={f.following && f.follower ? "Amigo(a)" : f.following ? "Você segue" : "Segue você"} style={{ minHeight: 36, padding: "0 12px", borderRadius: 99, border: "1px dashed var(--color-accent)", background: "transparent", color: "var(--color-text)", font: '14px "Girassol", serif', cursor: "pointer" }}>+ {f.username}</button>)}</div>
+                  </div>
+                )}
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                   {invited.length === 0 && <p className="hint">Ninguém convidado ainda. Você também pode mandar o link ou o código.</p>}
                   {invited.map((n) => (
