@@ -2,9 +2,10 @@
 import { ask } from "@/components/Confirm";
 import { useEffect, useMemo, useState } from "react";
 import { call, upload } from "@/lib/client";
-import { ATTRS, EL_COLOR, ELEMENTS } from "@/lib/rules";
+import { ALCANCE, ATTRS, CATEGORIAS, EL_COLOR, ELEMENTS, EXECUCAO, RITUAL_COST } from "@/lib/rules";
+import { emptyHb, HAB_TIPOS, isHbKind, summary, type HbFields } from "@/lib/homebrew";
 import { THREAT_SKILLS } from "@/lib/threats";
-import { emptyData, emptyStats, isAudioKind, THREAT_KINDS, THREAT_SIZES, toThreat, type ThreatStats, type VaultData, type VaultItem, type VaultKind } from "@/lib/acervo";
+import { HB_LISTS, emptyData, emptyStats, isAudioKind, THREAT_KINDS, THREAT_SIZES, toThreat, type ThreatStats, type VaultData, type VaultItem, type VaultKind } from "@/lib/acervo";
 import { ElementIcon } from "@/components/ElementIcon";
 import { GlideSelect } from "@/components/GlideSelect";
 import { Icon, I } from "@/components/Icons";
@@ -20,6 +21,9 @@ const TABS: { kind: VaultKind; label: string; one: string; icon: string; hint: s
   { kind: "musica", label: "Músicas", one: "música", icon: I.music, hint: "Na mesa: “Mapa e som” → Música de fundo → “Do meu acervo”." },
   { kind: "efeito", label: "Efeitos", one: "efeito", icon: I.sfx, hint: "Na mesa: “Mapa e som” → Efeitos sonoros → “Do meu acervo”. Toca uma vez, por cima de tudo." },
   { kind: "atmosfera", label: "Atmosferas", one: "atmosfera", icon: I.wind, hint: "Na mesa: “Mapa e som” → Atmosfera → “Do meu acervo”. Toca em loop, misturada com as outras." },
+  { kind: "habilidade", label: "Habilidades", one: "habilidade", icon: I.star, hint: "Na ficha: Habilidades → “Do acervo”. Seus jogadores também podem copiar nas fichas deles." },
+  { kind: "ritual", label: "Rituais", one: "ritual", icon: I.sigil, hint: "Na ficha: Rituais → “Do acervo”. Seus jogadores também podem copiar nas fichas deles." },
+  { kind: "equip", label: "Equipamentos", one: "equipamento", icon: I.pack, hint: "Na ficha: Inventário → “Do acervo”. Seus jogadores também podem copiar nas fichas deles." },
 ];
 const norm = (x: string) => x.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 type Draft = { id: number | null; kind: VaultKind; name: string; data: VaultData };
@@ -54,7 +58,9 @@ export function AcervoClient({ initial, camps }: { initial: VaultItem[]; camps: 
     try { const up = await upload(f); setDraft((d) => d && { ...d, name: d.name || f.name.replace(/\.[^.]+$/, "").slice(0, 60), data: { ...d.data, audio: up.url } }); } catch (e) { setError((e as Error).message); }
     setBusy(false);
   };
-  const fem = kind === "ameaca" || kind === "musica" || kind === "atmosfera";
+  const setHb = (patch: Partial<HbFields>) => setDraft((d) => d && { ...d, data: { ...d.data, hb: { ...(d.data.hb ?? emptyHb(HB_LISTS)), ...patch } } });
+  const hbKind = isHbKind(kind) ? kind : null, hb = draft?.data.hb;
+  const fem = kind === "ameaca" || kind === "musica" || kind === "atmosfera" || kind === "habilidade";
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!draft) return;
@@ -79,7 +85,7 @@ export function AcervoClient({ initial, camps }: { initial: VaultItem[]; camps: 
     <main className="mx-auto max-w-[1360px] px-5 pb-16 pt-9 md:px-10">
       <section aria-labelledby="acervo-h" className="flex flex-col gap-[18px]">
         <div><p className="sig mb-1.5 mt-0 text-xl text-accent" aria-hidden="true">acervo</p><h1 id="acervo-h" className="m-0 text-[40px] text-title">Meu acervo</h1></div>
-        <p className="m-0 text-sm text-muted">Suas criações de mestre: NPCs, ameaças, itens, pistas, mapas, músicas, efeitos sonoros e atmosferas. Ficam na sua conta e podem ser usadas em qualquer campanha que você mestrar.</p>
+        <p className="m-0 text-sm text-muted">Suas criações de mestre: NPCs, ameaças, itens, pistas, mapas, músicas, efeitos sonoros e atmosferas, além das suas habilidades, rituais e equipamentos próprios para as fichas. Ficam na sua conta e podem ser usadas em qualquer campanha que você mestrar.</p>
         <div role="tablist" aria-label="Tipo" className="flex flex-wrap gap-1.5 border-b border-line pb-2.5">
           {TABS.map((t) => { const n = items.filter((i) => i.kind === t.kind).length, on = kind === t.kind; return (
             <button key={t.kind} role="tab" aria-selected={on} onClick={() => { setKind(t.kind); setDraft(null); setView(null); setQ(""); }} className={"flex min-h-10 cursor-pointer items-center gap-2 rounded-lg px-3.5 text-sm " + (on ? "border border-gold bg-gold text-bg" : "border border-line bg-transparent text-text")}>
@@ -105,7 +111,7 @@ export function AcervoClient({ initial, camps }: { initial: VaultItem[]; camps: 
                 <label className="btn btn-dash btn-sm flex items-center justify-center" style={{ opacity: busy ? 0.6 : 1 }}>{busy ? "Enviando…" : draft.data.audio ? "Trocar áudio" : "Enviar áudio"}<input type="file" accept="audio/*,video/mp4" className="sr-only" disabled={busy} onChange={(e) => { void onAudio(e.target.files?.[0]); e.target.value = ""; }} /></label>
                 <span className="hint">MP3, M4A, OGG ou WAV · até 4 MB{kind === "atmosfera" ? " · toca em loop na mesa" : ""}</span>
               </div>
-              ) : (
+              ) : hbKind ? null : (
               <div className="flex flex-col items-center gap-2">
                 <span className="ph flex items-center justify-center rounded-xl border border-line text-accent" style={{ width: kind === "mapa" ? 240 : 140, height: kind === "mapa" ? 180 : 140, ...(draft.data.img ? { background: `var(--color-bg) url(${draft.data.img}) center ${kind === "mapa" ? "" : "20%"}/${kind === "mapa" ? "contain" : "cover"} no-repeat` } : {}) }}>{!draft.data.img && <Icon d={meta.icon} size={32} />}</span>
                 {kind === "npc" && <PresetImagePicker value={draft.data.img} onChange={(img) => set({ img })} />}
@@ -117,7 +123,7 @@ export function AcervoClient({ initial, camps }: { initial: VaultItem[]; camps: 
               )}
               <div className="flex min-w-[260px] flex-1 flex-col gap-3">
                 <label className="lb">{kind === "pista" ? "Título (só para você achar depois)" : "Nome"}<input className="f" autoFocus required maxLength={80} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
-                {kind !== "mapa" && kind !== "pista" && !isAudioKind(kind) && (
+                {kind !== "mapa" && kind !== "pista" && !isAudioKind(kind) && kind !== "habilidade" && kind !== "equip" && (
                   <div className="lb">Elemento
                     <GlideSelect label="Elemento" options={[{ value: "", label: kind === "ameaca" ? "Realidade (sem elemento)" : "Nenhum" }, ...ELEMENTS.map((e) => ({ value: e, label: e }))]} value={draft.data.el ?? ""} onChange={(e) => set({ el: e || null })} />
                   </div>
@@ -127,7 +133,24 @@ export function AcervoClient({ initial, camps }: { initial: VaultItem[]; camps: 
                     <GlideSelect label="Tipo de pista" options={[{ value: "principal", label: "Pista principal" }, { value: "complementar", label: "Pista complementar" }]} value={draft.data.clue} onChange={(c) => set({ clue: c === "principal" ? "principal" : "complementar" })} />
                   </div>
                 )}
-                {kind !== "mapa" && !isAudioKind(kind) && <label className="lb">{kind === "pista" ? "Texto da pista (o que os jogadores leem)" : kind === "ameaca" ? "Descrição e habilidades" : "Descrição (os jogadores veem quando você mostrar)"}<textarea className="f" maxLength={2000} value={draft.data.desc} onChange={(e) => set({ desc: e.target.value })} /></label>}
+                {hbKind === "habilidade" && hb && <div className="lb">Tipo<GlideSelect label="Tipo de habilidade" options={HAB_TIPOS} value={hb.tipo} onChange={(tipo) => setHb({ tipo })} /></div>}
+                {hbKind === "ritual" && hb && (
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="lb">Círculo<GlideSelect label="Círculo" options={[1, 2, 3, 4].map((n) => ({ value: String(n), label: n + "º círculo · " + RITUAL_COST[n - 1] + " PE" }))} value={String(hb.circ)} onChange={(v) => setHb({ circ: Number(v) })} /></div>
+                    <div className="lb">Execução<GlideSelect label="Execução" options={EXECUCAO} value={hb.exec} onChange={(exec) => setHb({ exec })} /></div>
+                    <div className="lb">Alcance<GlideSelect label="Alcance" options={ALCANCE} value={hb.alcance} onChange={(alcance) => setHb({ alcance })} /></div>
+                    <label className="lb">Alvo<input className="f" maxLength={200} value={hb.alvo} onChange={(e) => setHb({ alvo: e.target.value })} /></label>
+                    <label className="lb">Duração<input className="f" maxLength={200} value={hb.dur} onChange={(e) => setHb({ dur: e.target.value })} /></label>
+                    <label className="lb">Resistência<input className="f" maxLength={200} placeholder="Teste de resistência" value={hb.resist} onChange={(e) => setHb({ resist: e.target.value })} /></label>
+                  </div>
+                )}
+                {hbKind === "equip" && hb && (
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="lb">Categoria<GlideSelect label="Categoria" options={CATEGORIAS} value={hb.cat} onChange={(cat) => setHb({ cat })} /></div>
+                    {num("Espaços", hb.esp, (esp) => setHb({ esp }), 99)}
+                  </div>
+                )}
+                {kind !== "mapa" && !isAudioKind(kind) && <label className="lb">{hbKind === "habilidade" ? "Custo em PE e descrição" : hbKind === "ritual" ? "Efeito" : hbKind === "equip" ? "Descrição (aparece na lista ao copiar para a ficha)" : kind === "pista" ? "Texto da pista (o que os jogadores leem)" : kind === "ameaca" ? "Descrição e habilidades" : "Descrição (os jogadores veem quando você mostrar)"}<textarea className="f" maxLength={2000} value={draft.data.desc} onChange={(e) => set({ desc: e.target.value })} /></label>}
                 <label className="lb">Observações do mestre (só você vê)<textarea className="f" maxLength={4000} value={draft.data.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="Segredos, motivações, como usar na história…" /></label>
               </div>
             </div>
@@ -195,6 +218,7 @@ export function AcervoClient({ initial, camps }: { initial: VaultItem[]; camps: 
                     <p className="m-0 overflow-hidden text-ellipsis whitespace-nowrap text-[17px] font-semibold text-title">{it.name}</p>
                     {it.data.camps.length > 0 && <p className="m-0 overflow-hidden text-ellipsis whitespace-nowrap text-xs text-accent">{it.data.camps.map((id) => camps.find((c) => c.id === id)?.name).filter(Boolean).join(" · ") || "Campanha apagada"}</p>}
                     {kind === "ameaca" && it.data.stats && <p className="m-0 text-[13px] text-muted">VD {it.data.stats.vd} · {it.data.stats.kind} · PV {it.data.stats.pv} · Def {it.data.stats.def}</p>}
+                    {isHbKind(it.kind) && it.data.hb && <p className="m-0 text-[13px] text-muted">{summary(it.kind, { name: it.name, desc: it.data.desc, el: null, hb: it.data.hb })}</p>}
                     {kind === "pista" && <p className="m-0 text-[13px] text-muted">{it.data.clue === "principal" ? "Pista principal" : "Pista complementar"}</p>}
                     {it.data.el && <p className="m-0 flex items-center gap-1.5 text-[13px]" style={{ color: c ?? undefined }}><ElementIcon el={it.data.el} />{it.data.el}</p>}
                   </div>
@@ -204,12 +228,12 @@ export function AcervoClient({ initial, camps }: { initial: VaultItem[]; camps: 
                 {it.data.notes && <p className="m-0 rounded-lg border border-dashed border-off px-2.5 py-2 text-[13px] text-muted" style={{ display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>Obs.: {it.data.notes}</p>}
                 <div className="mt-auto flex flex-wrap gap-2">
                   {kind === "ameaca" && <button className="btn btn-line btn-sm" aria-pressed={view === it.id} onClick={() => setView(view === it.id ? null : it.id)}>{view === it.id ? "Fechar ficha" : "Ver ficha"}</button>}
-                  <button className="btn btn-ghost btn-sm" onClick={() => { setDraft({ id: it.id, kind: it.kind, name: it.name, data: { ...it.data, stats: it.data.stats ? { ...it.data.stats } : null } }); setError(""); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Editar</button>
+                  <button className="btn btn-ghost btn-sm" onClick={() => { setDraft({ id: it.id, kind: it.kind, name: it.name, data: { ...it.data, stats: it.data.stats ? { ...it.data.stats } : null, hb: it.data.hb ? { ...it.data.hb } : null } }); setError(""); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Editar</button>
                   <button className="btn btn-ghost btn-sm" style={{ color: "#E06A4E", borderColor: "#E06A4E" }} onClick={() => void remove(it)}>Apagar</button>
                 </div>
               </article>
             ); })}
-            {!list.length && <p className="ph m-0 rounded-xl p-8 text-center text-sm text-muted" style={{ gridColumn: "1 / -1" }}>{q.trim() ? "Nada encontrado." : `Você ainda não tem ${meta.label.toLowerCase()} no acervo. Crie aqui ou, dentro da mesa, use “Salvar no acervo”.`}</p>}
+            {!list.length && <p className="ph m-0 rounded-xl p-8 text-center text-sm text-muted" style={{ gridColumn: "1 / -1" }}>{q.trim() ? "Nada encontrado." : `Você ainda não tem ${meta.label.toLowerCase()} no acervo. Crie aqui ou, ${hbKind ? "na ficha" : "dentro da mesa"}, use “Salvar no acervo”.`}</p>}
           </div>
           {viewed && <ThreatSheet key={viewed.id} t={toThreat(viewed)} onClose={() => setView(null)} />}
         </div>

@@ -1,9 +1,12 @@
 // Acervo do mestre: coisas personalizadas (NPCs, ameaças, itens, pistas, mapas) guardadas na conta
 // e reaproveitadas em qualquer campanha. Este arquivo roda no servidor e no navegador (sem banco).
-import { ELEMENTS } from "./rules";
+import { ALCANCE, CATEGORIAS, ELEMENTS, EXECUCAO } from "./rules";
+import { cleanHb, emptyHb, isHbKind, type HbFields, type HbLists } from "./homebrew";
 import { findThreat, slugOf, type Threat } from "./threats";
 
-export const VAULT_KINDS = ["npc", "ameaca", "item", "pista", "mapa", "musica", "atmosfera", "efeito"] as const;
+export const VAULT_KINDS = ["npc", "ameaca", "item", "pista", "mapa", "musica", "atmosfera", "efeito", "habilidade", "ritual", "equip"] as const;
+/** Listas de regras que o homebrew aceita. */
+export const HB_LISTS: HbLists = { elements: ELEMENTS, exec: EXECUCAO, alcance: ALCANCE, cats: CATEGORIAS };
 /** Tipos do acervo que guardam um arquivo de áudio em vez de imagem. */
 export const isAudioKind = (k: string) => k === "musica" || k === "atmosfera" || k === "efeito";
 export type VaultKind = (typeof VAULT_KINDS)[number];
@@ -13,6 +16,8 @@ export type ThreatStats = {
   sense: string; pp: string; imun: string; res: string; vul: string; combat: string;
 };
 export type VaultData = { desc: string; notes: string; img: string | null; audio: string | null; el: string | null; clue: "principal" | "complementar"; stats: ThreatStats | null;
+  /** Campos de habilidade, ritual ou equipamento (homebrew para as fichas). */
+  hb: HbFields | null;
   /** Campanhas a que o registro pertence. Vazio = aparece em todas. */
   camps: number[] };
 export type VaultItem = { id: number; kind: VaultKind; name: string; data: VaultData };
@@ -20,7 +25,7 @@ export type VaultItem = { id: number; kind: VaultKind; name: string; data: Vault
 export const THREAT_KINDS = ["Criatura", "Pessoa", "Animal", "Relíquia"] as const;
 export const THREAT_SIZES = ["Minúsculo", "Pequeno", "Médio", "Grande", "Enorme", "Colossal"] as const;
 export const emptyStats = (): ThreatStats => ({ vd: 20, kind: "Criatura", size: "Médio", pv: 30, def: 15, mov: 9, attrs: [1, 1, 1, 1, 1], skills: [[1, 0], [1, 0], [1, 0], [1, 0], [1, 0]], sense: "", pp: "", imun: "", res: "", vul: "", combat: "" });
-export const emptyData = (kind: VaultKind): VaultData => ({ desc: "", notes: "", img: null, audio: null, el: null, clue: "complementar", stats: kind === "ameaca" ? emptyStats() : null, camps: [] });
+export const emptyData = (kind: VaultKind): VaultData => ({ desc: "", notes: "", img: null, audio: null, el: null, clue: "complementar", stats: kind === "ameaca" ? emptyStats() : null, hb: isHbKind(kind) ? emptyHb(HB_LISTS) : null, camps: [] });
 
 const FILE = /^(\/api\/files\/\d+|\/img\/(personagens|prontas)\/[a-z0-9/-]+\.(png|webp))$/;
 /** Só aceita imagens enviadas para o próprio Nexus ou que já vêm com ele (retratos padrão e material das missões prontas). */
@@ -31,7 +36,7 @@ const int = (v: unknown, a: number, b: number) => Math.max(a, Math.min(b, Math.r
 /** Limpa o que veio do navegador antes de gravar. */
 export function cleanData(kind: VaultKind, raw: unknown): VaultData {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const d: VaultData = { desc: str(r.desc, 2000), notes: str(r.notes, 4000), img: fileUrl(r.img), audio: fileUrl(r.audio), el: (ELEMENTS as readonly string[]).includes(String(r.el)) ? String(r.el) : null, clue: r.clue === "principal" ? "principal" : "complementar", stats: null,
+  const d: VaultData = { desc: str(r.desc, 2000), notes: str(r.notes, 4000), img: fileUrl(r.img), audio: fileUrl(r.audio), el: (ELEMENTS as readonly string[]).includes(String(r.el)) ? String(r.el) : null, clue: r.clue === "principal" ? "principal" : "complementar", stats: null, hb: isHbKind(kind) ? cleanHb(r.hb, HB_LISTS) : null,
     camps: [...new Set((Array.isArray(r.camps) ? r.camps : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 30) };
   if (kind === "ameaca") {
     const s = (r.stats && typeof r.stats === "object" ? r.stats : {}) as Record<string, unknown>, e = emptyStats();

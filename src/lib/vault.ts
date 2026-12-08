@@ -1,6 +1,7 @@
 // Acervo do mestre no banco. Só no servidor.
 import { all, get, run } from "./db";
 import { HttpError } from "./mesa";
+import { isHbKind, type HbOption } from "./homebrew";
 import { cleanData, inCamp, isAudioKind, toThreat, VAULT_KINDS, type VaultItem, type VaultKind } from "./acervo";
 
 type Row = { id: number; kind: VaultKind; name: string; data: string };
@@ -13,6 +14,16 @@ export async function vaultOf(userId: number, kind?: unknown, campId?: number): 
   const rows = k ? await all<Row>("SELECT id, kind, name, data FROM vault WHERE user_id = ? AND kind = ? ORDER BY name COLLATE NOCASE", userId, k)
     : await all<Row>("SELECT id, kind, name, data FROM vault WHERE user_id = ? ORDER BY name COLLATE NOCASE", userId);
   return rows.map(toItem);
+}
+/** Homebrew que a ficha pode copiar: o do dono e o dos mestres das campanhas em que a ficha está.
+ *  Do mestre vai só o que é habilidade, ritual ou equipamento, sem observações. */
+export async function homebrewFor(userId: number, sheetId: number): Promise<HbOption[]> {
+  const out = new Map<number, HbOption>();
+  const add = (it: VaultItem, mine: boolean) => { if (isHbKind(it.kind) && it.data.hb && !out.has(it.id)) out.set(it.id, { id: it.id, kind: it.kind, name: it.name, desc: it.data.desc, el: it.data.el, hb: it.data.hb, mine }); };
+  for (const it of await vaultOf(userId)) add(it, true);
+  const camps = await all<{ id: number; owner_id: number }>("SELECT c.id, c.owner_id FROM members m JOIN campaigns c ON c.id = m.campaign_id WHERE m.sheet_id = ? AND m.user_id = ?", sheetId, userId);
+  for (const c of camps) if (c.owner_id !== userId) for (const it of await vaultOf(c.owner_id)) if (inCamp(it, c.id)) add(it, false);
+  return [...out.values()].sort((a, b) => a.name.localeCompare(b.name, "pt"));
 }
 export const customThreats = async (userId: number) => (await vaultOf(userId, "ameaca")).map(toThreat);
 
