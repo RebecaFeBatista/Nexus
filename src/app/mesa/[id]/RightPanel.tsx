@@ -14,6 +14,8 @@ type Props = {
   v: TableView; act: Act; open: boolean; setOpen: (o: boolean) => void; tab: RightTab; setTab: (t: RightTab) => void;
   chan: string; pickChan: (c: string) => void; unread: Record<string, number>;
   hiddenRoll: boolean; setHiddenRoll: (h: boolean) => void; onRoll: (expr: string) => void;
+  /** NPC da biblioteca a abrir já em edição (vindo de "+ NPC" ou do painel do token). */
+  focusLib?: number | null; onFocused?: () => void;
 };
 
 const Lock = () => <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>;
@@ -23,7 +25,7 @@ const clueBox = (border: string): React.CSSProperties => ({ padding: 12, borderR
 const pill = (on: boolean): React.CSSProperties => ({ minHeight: 34, padding: "0 12px", borderRadius: 99, cursor: "pointer", font: `500 13px ${FONT}`, display: "flex", alignItems: "center", gap: 6, ...(on ? { background: "var(--color-gold)", color: "#0D0D0B", border: 0 } : { background: "#0D0D0B", color: "var(--color-text)", border: "1px solid var(--color-line)" }) });
 
 /** Painel da direita: Chat e Pistas (jogador) ou NPCs, Itens, Pistas e Chat (mestre). */
-export function RightPanel({ v, act, open, setOpen, tab, setTab, chan, pickChan, unread, hiddenRoll, setHiddenRoll, onRoll }: Props) {
+export function RightPanel({ v, act, open, setOpen, tab, setTab, chan, pickChan, unread, hiddenRoll, setHiddenRoll, onRoll, focusLib, onFocused }: Props) {
   const { isMaster, me } = v;
   const sz = useSize(isMaster ? 380 : 360, 260, 600);
   const tabs: RightTab[] = isMaster ? ["npcs", "itens", "clues", "chat"] : ["chat", "clues"];
@@ -51,6 +53,13 @@ export function RightPanel({ v, act, open, setOpen, tab, setTab, chan, pickChan,
   const log = v.messages.filter((m) => (cur === "all" ? m.scope !== "priv" : m.scope === "priv" && m.peer === peer));
   useEffect(() => { logEnd.current?.scrollIntoView({ block: "end" }); }, [log.length, tab, cur, open]);
   useEffect(() => { setAdding(false); setOpenCard(null); setQuery(""); setVault(null); setNote(""); }, [tab]);
+  useEffect(() => {
+    if (!focusLib || tab !== "npcs") return;
+    const l = v.library.find((x) => x.id === focusLib);
+    if (!l) return; // ainda não chegou pelo tempo real; tenta de novo quando a biblioteca atualizar
+    setForm({ id: l.id, name: l.name, meta: l.meta, kind: "complementar", img: l.img, notes: l.notes }); setAdding(true); setVault(null); setQuery("");
+    onFocused?.();
+  }, [focusLib, tab, v.library]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -218,7 +227,7 @@ export function RightPanel({ v, act, open, setOpen, tab, setTab, chan, pickChan,
                   {!isNote && c.vis !== "gm" && <button type="button" onClick={() => { c.show("gm"); setOpenCard(null); }} style={{ ...pill(false), borderStyle: "dashed" }}>Ocultar de novo</button>}
                 </div>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                  {c.lib && tab === "npcs" && <button type="button" onClick={() => { void act("token.add", { kind: "npc", name: c.name, img: c.img }); setNote(`Token de ${c.name} colocado no mapa.`); }} style={small}>Pôr no mapa</button>}
+                  {c.lib && tab === "npcs" && <button type="button" onClick={() => { void act("token.add", { kind: "npc", lib: c.lib!.id }); setNote(`Token de ${c.name} colocado no mapa.`); }} style={small}>Pôr no mapa</button>}
                   {c.lib && <button type="button" onClick={() => { setForm({ ...EMPTY, id: c.lib!.id, name: c.name, meta: c.meta, img: c.img ?? null, notes: c.notes ?? "" }); setAdding(true); setVault(null); setOpenCard(null); }} style={small}>Editar</button>}
                   {!isNote && <button type="button" onClick={() => void toVault(c)} style={small}>Salvar no acervo</button>}
                   <button type="button" onClick={() => { c.remove(); setOpenCard(null); }} style={{ ...small, borderColor: "#E06A4E", color: "#E06A4E" }}>Apagar</button>

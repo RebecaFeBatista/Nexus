@@ -15,7 +15,7 @@ export const mapsOf = (v: TableView) => [...BASE_MAPS, ...v.state.scene.maps];
 const mmss = (s: number) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
 
 /** Painel esquerdo do mestre: ordem de combate. */
-export function CombatPanel({ v, act, open, setOpen, onSheet, onPicker, onSelect }: { v: TableView; act: Act; open: boolean; setOpen: (o: boolean) => void; onSheet: (t: Token) => void; onPicker: () => void; onSelect: (id: string) => void }) {
+export function CombatPanel({ v, act, open, setOpen, onSheet, onPicker, onNpc, onSelect }: { onNpc: () => void; v: TableView; act: Act; open: boolean; setOpen: (o: boolean) => void; onSheet: (t: Token) => void; onPicker: () => void; onSelect: (id: string) => void }) {
   const sz = useSize(340, 220, 560);
   const { combat, tokens } = v.state;
   const rows = (combat.active ? combat.order.map((o) => ({ t: tokens.find((x) => x.id === o.tokenId), init: o.init as number | null })) : tokens.map((t) => ({ t, init: null as number | null }))).filter((r): r is { t: Token; init: number | null } => !!r.t);
@@ -73,9 +73,10 @@ export function CombatPanel({ v, act, open, setOpen, onSheet, onPicker, onSelect
                 </div>
               );
             })}
-            <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 4 }}>
               <button type="button" onClick={onPicker} style={{ ...DASHED, flex: 1 }}>+ Criatura</button>
-              <button type="button" disabled={!combat.active} onClick={() => act("combat.next")} style={{ flex: 1, minHeight: 44, borderRadius: 10, border: 0, background: "var(--color-gold)", color: "#0D0D0B", font: `600 14px ${FONT}`, cursor: combat.active ? "pointer" : "not-allowed", opacity: combat.active ? 1 : 0.5, boxShadow: SHADOW }}>Próximo turno</button>
+              <button type="button" onClick={onNpc} title="Cria o NPC no mapa e abre o cadastro dele (imagem, descrição, observações)" style={{ ...DASHED, flex: 1 }}>+ NPC</button>
+              <button type="button" disabled={!combat.active} onClick={() => act("combat.next")} style={{ flex: "1 1 100%", minHeight: 44, borderRadius: 10, border: 0, background: "var(--color-gold)", color: "#0D0D0B", font: `600 14px ${FONT}`, cursor: combat.active ? "pointer" : "not-allowed", opacity: combat.active ? 1 : 0.5, boxShadow: SHADOW }}>Próximo turno</button>
             </div>
             <button type="button" onClick={() => act("combat.init")} style={{ minHeight: 44, borderRadius: 10, border: "1px solid var(--color-line)", background: "var(--color-card)", color: "var(--color-text)", font: `500 14px ${FONT}`, cursor: "pointer", boxShadow: SHADOW }}>Rolar iniciativa de todos</button>
             {combat.active && <button type="button" onClick={() => act("combat.end")} style={{ minHeight: 36, border: 0, background: "none", color: "var(--color-muted)", font: `13px ${FONT}`, cursor: "pointer", textDecoration: "underline" }}>Encerrar combate</button>}

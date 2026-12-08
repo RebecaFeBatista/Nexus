@@ -39,6 +39,10 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
   const [menu, setMenu] = useState<"buff" | "debuff" | null>(null);
   /** Painel do token: fechado por padrão (só o lápis aparece); abre pelo lápis. */
   const [edit, setEdit] = useState(false);
+  const [focusLib, setFocusLib] = useState<number | null>(null);
+  const addNpc = async () => editNpc((await act<{ lib: number | null }>("token.add", { kind: "npc", name: "NPC" }))?.lib);
+  /** Abre a aba NPCs com o registro já em edição (imagem, descrição, observações). */
+  const editNpc = (lib: number | null | undefined) => { if (!lib) return; setTab("npcs"); setRight(true); setFocusLib(lib); };
   const [amt, setAmt] = useState("5");
   const [resK, setResK] = useState<"pv" | "pe" | "san">("pv");
   const [picker, setPicker] = useState(false);
@@ -212,6 +216,7 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
             {selTk.rings.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}><span style={{ ...small, width: "100%" }}>Anéis ativos · clique para remover</span>{selTk.rings.map((r) => <button key={r.l} type="button" onClick={() => toggleRing(r.t, r.l)} style={{ minHeight: 30, padding: "0 10px", borderRadius: 99, border: 0, cursor: "pointer", font: `500 12px ${FONT}`, color: "#0D0D0B", background: RINGC[r.t] }}>{r.l} ×</button>)}</div>}
           </>
         )}
+        {isMaster && selTk.kind === "npc" && !selTk.threat && <button type="button" onClick={async () => editNpc((await act<{ lib: number }>("token.npc", { id: selTk.id }))?.lib)} style={{ ...OUTLINE, minHeight: 36, fontSize: 13 }}>Imagem, descrição e observações</button>}
         {hasSheet && <button type="button" onClick={() => openToken(selTk)} style={{ ...OUTLINE, minHeight: 36, fontSize: 13 }}>Ver ficha</button>}
         {canEdit && (
           <>
@@ -245,7 +250,7 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
     <div style={{ position: "absolute", top: 12, left: 12, zIndex: 17, display: "flex", flexDirection: "column", gap: 8, maxWidth: "calc(100% - 24px)" }}>
       <div style={{ display: "flex", gap: 6 }}>
         <button type="button" aria-expanded={picker} onClick={() => { setPicker(!picker); setSel(null); }} style={{ ...GOLD, minHeight: 36, padding: "0 12px", borderRadius: 8, fontSize: 13 }}>+ Token de criatura</button>
-        <button type="button" onClick={() => act("token.add", { kind: "npc", name: "NPC" })} style={{ ...OUTLINE, minHeight: 36, padding: "0 12px", borderRadius: 8, fontSize: 13, background: "rgba(13,13,11,.85)" }}>+ NPC</button>
+        <button type="button" onClick={addNpc} style={{ ...OUTLINE, minHeight: 36, padding: "0 12px", borderRadius: 8, fontSize: 13, background: "rgba(13,13,11,.85)" }}>+ NPC</button>
       </div>
       {picker && (
         <div style={{ width: 290, maxWidth: "100%", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 8, padding: 10, borderRadius: 12, background: "rgb(var(--card-rgb) / 0.97)", border: "1px solid var(--color-accent)", boxShadow: "0 12px 28px rgba(0,0,0,.6)" }}>
@@ -377,7 +382,7 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
       </header>
 
       <div className="mesa-body" style={{ flex: 1, minHeight: 0, display: "flex" }}>
-        {isMaster ? <CombatPanel v={v} act={act} open={left} setOpen={setLeft} onSheet={openToken} onPicker={() => { setPicker(true); setSel(null); }} onSelect={select} /> : agents}
+        {isMaster ? <CombatPanel v={v} act={act} open={left} setOpen={setLeft} onSheet={openToken} onPicker={() => { setPicker(true); setSel(null); }} onNpc={addNpc} onSelect={select} /> : agents}
 
         <main className="mesa-main" style={{ flex: isMaster ? "999 1 520px" : "999 1 560px", minWidth: 0, minHeight: 0, padding: 20, boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 16, overflowY: "auto" }}>
           {isMaster && (
@@ -391,7 +396,7 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
             <div className="ph" style={{ flex: 1, minHeight: 340, borderRadius: 16, border: "1px solid var(--color-line)", display: "flex", alignItems: "center", justifyContent: "center", padding: 24, textAlign: "center", color: "var(--color-muted)" }}>O mestre ocultou a cena. Aguarde a próxima revelação…</div>
           ) : (
             <MapBoard state={state} isMaster={isMaster} meId={me.id} selected={sel} turnToken={turn?.tokenId ?? null} onSelect={select} onEdit={edit || !(isMaster || (selTk?.kind === "pc" && selTk.userId === me.id)) ? undefined : () => setEdit(true)} onMove={moveToken}
-              onRemove={(tid) => { void act("token.remove", { id: tid }); select(null); }} onCrop={isMaster ? (c) => void act("scene", { crop: c }) : undefined} onBackground={() => setPicker(false)}
+              onRemove={(tid) => { void act("token.remove", { id: tid }); select(null); }} onCrop={isMaster ? (c) => void act("scene", { crop: c }) : undefined} onFog={isMaster ? (f) => void act("scene", { fog: f }) : undefined} onBackground={() => setPicker(false)}
               border={isMaster ? "2px solid var(--color-gold)" : "1px solid " + (pc || "var(--color-line)")} glow={pc ? `inset 0 0 90px ${pc}47` : undefined}>
               {presence && !(isMaster && picker) && (
                 <span style={{ position: "absolute", top: isMaster ? 58 : 14, left: 14, zIndex: 15, display: "flex", alignItems: "center", gap: 8, padding: "6px 12px 6px 6px", borderRadius: 99, background: "rgba(13,13,11,0.85)", fontSize: 13, pointerEvents: "none" }}><ElementBadge el={presence} size={28} />Presença paranormal: {presence}</span>
@@ -417,7 +422,7 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
           {isMaster ? <MediaTray v={v} act={act} pos={audio.pos} dur={audio.dur} current={audio.current} say={say} /> : diceTray}
         </main>
 
-        <RightPanel v={v} act={act} open={right} setOpen={setRight} tab={tab} setTab={setTab} chan={chan} pickChan={pickChan} unread={unread} hiddenRoll={hiddenRoll} setHiddenRoll={setHiddenRoll} onRoll={rollCmd} />
+        <RightPanel v={v} act={act} open={right} setOpen={setRight} tab={tab} setTab={setTab} chan={chan} pickChan={pickChan} unread={unread} hiddenRoll={hiddenRoll} setHiddenRoll={setHiddenRoll} onRoll={rollCmd} focusLib={focusLib} onFocused={() => setFocusLib(null)} />
       </div>
 
       {openMember?.sheet?.full && openMember.sheetId && (

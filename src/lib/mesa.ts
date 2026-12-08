@@ -11,15 +11,39 @@ import type { User } from "./auth";
 export type Ring = { t: "buff" | "debuff"; l: string };
 export type Token = {
   id: string; kind: "pc" | "npc"; name: string; userId?: number; sheetId?: number; threat?: string; el?: string; img?: string | null;
+  /** NPC da biblioteca da campanha ligado a este token (nome e imagem andam juntos). */
+  lib?: number;
   shape: "circle" | "square" | "free"; cut?: boolean; size: "s" | "m" | "l" | "xl"; x: number; y: number; rings: Ring[]; pv?: number; pvMax?: number; def?: number;
 };
 export type TableState = {
   tokens: Token[];
   combat: { active: boolean; round: number; turn: number; order: { tokenId: string; name: string; init: number; kind: string }[] };
-  scene: { hidden: boolean; map: string | null; presence: string | null; maps: { src: string; name: string }[]; crops: Record<string, Crop> };
+  scene: { hidden: boolean; map: string | null; presence: string | null; maps: { src: string; name: string }[]; crops: Record<string, Crop>;
+    /** Névoa por mapa: se o mapa tem entrada aqui, começa todo coberto e cada operação revela (ou cobre de novo) um retângulo. */
+    fog: Record<string, FogOp[]> };
   ep: { serie: number; missao: number; episodio: number };
   media: Media;
 };
+/** Retângulo da névoa em % do mapa. Sem `hide` revela; com `hide` cobre de novo. */
+export type FogOp = { x: number; y: number; w: number; h: number; hide?: boolean;
+  /** Formato: retângulo (padrão), "c" = círculo/elipse inscrito na caixa, "p" = traço livre (polígono em `pts`: x0,y0,x1,y1…). */
+  s?: "c" | "p"; pts?: number[] };
+const inFog = (o: FogOp, x: number, y: number) => {
+  if (x < o.x || x > o.x + o.w || y < o.y || y > o.y + o.h) return false;
+  if (o.s === "c") { const rx = o.w / 2, ry = o.h / 2; return rx > 0 && ry > 0 && ((x - o.x - rx) / rx) ** 2 + ((y - o.y - ry) / ry) ** 2 <= 1; }
+  if (o.s === "p" && o.pts) {
+    let inside = false; const p = o.pts;
+    for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > y) !== (p[j + 1] > y) && x < ((p[j] - p[i]) * (y - p[i + 1])) / (p[j + 1] - p[i + 1]) + p[i]) inside = !inside;
+    return inside;
+  }
+  return true;
+};
+/** O ponto está visível para os jogadores? Vale a última operação que o contém; sem nenhuma, está coberto. */
+export function fogShows(ops: FogOp[] | undefined, x: number, y: number) {
+  if (!ops) return true;
+  for (let i = ops.length - 1; i >= 0; i--) { const o = ops[i]; if (inFog(o, x, y)) return !o.hide; }
+  return false;
+}
 /** Recorte do mapa em % de cada borda. */
 export type Crop = { l: number; t: number; r: number; b: number };
 export type Sound = { name: string; url: string };
@@ -46,7 +70,7 @@ export type TableView = {
 };
 
 export const defaultState = (): TableState => ({
-  tokens: [], combat: { active: false, round: 1, turn: 0, order: [] }, scene: { hidden: false, map: "/img/mapas/mapa-1.png", presence: null, maps: [], crops: {} }, ep: { serie: 1, missao: 1, episodio: 1 },
+  tokens: [], combat: { active: false, round: 1, turn: 0, order: [] }, scene: { hidden: false, map: "/img/mapas/mapa-1.png", presence: null, maps: [], crops: {}, fog: {} }, ep: { serie: 1, missao: 1, episodio: 1 },
   media: { track: 0, on: false, at: 0, pos: 0, loop: true, fade: true, vol: 70, amb: {}, tracks: [], sfx: [] },
 });
 export const defaultCampData = (): CampData => ({
@@ -98,8 +122,13 @@ function membersFor(cid: number, data: CampData, viewerId: number, isMaster: boo
 
 function stateFor(state: TableState, isMaster: boolean): TableState {
   if (isMaster) return state;
-  if (state.scene.hidden) return { ...state, tokens: [], scene: { ...state.scene, map: null, maps: [], crops: {} }, combat: { ...state.combat, order: [] } };
-  return { ...state, tokens: state.tokens.map((t) => (t.kind === "npc" ? { ...t, pv: undefined, pvMax: undefined, def: undefined } : t)) };
+  if (state.scene.hidden) return { ...state, tokens: [], scene: { ...state.scene, map: null, maps: [], crops: {}, fog: {} }, combat: { ...state.combat, order: [] } };
+  // sob a névoa o jogador não recebe os NPCs/ameaças (nem na iniciativa); os agentes sempre aparecem
+  const ops = state.scene.map ? state.scene.fog[state.scene.map] : undefined;
+  const tokens = state.tokens.filter((t) => t.kind === "pc" || fogShows(ops, t.x, t.y));
+  const seen = new Set(tokens.map((t) => t.id));
+  return { ...state, tokens: tokens.map((t) => (t.kind === "npc" ? { ...t, pv: undefined, pvMax: undefined, def: undefined } : t)),
+    combat: { ...state.combat, order: state.combat.order.filter((o) => seen.has(o.tokenId)) }, scene: { ...state.scene, fog: ops && state.scene.map ? { [state.scene.map]: ops } : {} } };
 }
 
 type MsgRow = { id: number; user_id: number | null; who: string; scope: Msg["scope"]; peer: number | null; kind: Msg["kind"]; text: string; payload: string | null; created_at: string };
@@ -163,6 +192,15 @@ export function runAction(cid: number, user: User, a: any): unknown {
   const commit = () => { saveState(cid, state); pushState(cid, state); };
   const token = (id: string) => { const t = state.tokens.find((x) => x.id === id); if (!t) throw new HttpError(404, "Token não encontrado."); return t; };
   const canEdit = (t: Token) => isMaster || (t.kind === "pc" && t.userId === user.id);
+  /** Cria um NPC na biblioteca da campanha; nomes repetidos ganham número ("NPC 2"). */
+  const newNpc = (base: string, img: string | null, number = true) => {
+    const names = (db().prepare("SELECT name FROM library WHERE campaign_id = ? AND tab = 'npcs'").all(cid) as { name: string }[]).map((r) => r.name);
+    let name = base, i = 1;
+    while (number && names.includes(name)) name = base + " " + ++i;
+    const info = db().prepare("INSERT INTO library (campaign_id, tab, name, meta, img, notes) VALUES (?,?,?,?,?,?)").run(cid, "npcs", name, "", img, "");
+    pushLibrary(cid);
+    return { id: Number(info.lastInsertRowid), name, img };
+  };
   let customs: Threat[] | null = null;
   const custom = () => (customs ??= customThreats(row.owner_id));
 
@@ -196,7 +234,13 @@ export function runAction(cid: number, user: User, a: any): unknown {
         const key = th ? (th.custom ? customKey(th.custom) : th.name) : undefined;
         const n = state.tokens.filter((t) => t.threat && t.threat === key).length;
         const cut = !!th && !th.custom && CUTOUT.has(th.slug);
-        state.tokens.push({ id: newId(), kind: "npc", name: th ? th.name + (n ? " " + (n + 1) : "") : str(a.name, 40) || "NPC", threat: key, el: th?.el, img: th ? th.img : fileUrl(a.img),
+        // NPC solto: fica ligado a um registro da aba NPCs (o indicado, ou um novo), para o mestre editar imagem e observações.
+        let lib: { id: number; name: string; img: string | null } | undefined;
+        if (!th) {
+          lib = a.lib ? (db().prepare("SELECT id, name, img FROM library WHERE id = ? AND campaign_id = ? AND tab = 'npcs'").get(Number(a.lib), cid) as typeof lib) : undefined;
+          if (!lib) lib = newNpc(str(a.name, 40) || "NPC", fileUrl(a.img));
+        }
+        state.tokens.push({ id: newId(), kind: "npc", name: th ? th.name + (n ? " " + (n + 1) : "") : lib!.name.slice(0, 40), threat: key, el: th?.el, img: th ? th.img : lib!.img, lib: lib?.id,
           shape: cut ? "free" : "circle", cut, size: (th && (SIZE_TOKEN[th.size] as Token["size"])) || "m", x: 60 + Math.random() * 20, y: 30 + Math.random() * 30, rings: [], pv: th?.pv, pvMax: th?.pv, def: th?.def });
       } else {
         if (isMaster) throw new HttpError(400, "O mestre não tem token de agente.");
@@ -204,7 +248,16 @@ export function runAction(cid: number, user: User, a: any): unknown {
         state.tokens.push({ id: newId(), kind: "pc", name: mySheet?.name || user.username, userId: user.id, sheetId: mine?.sheet_id ?? undefined,
           img: mySheet?.portrait ? "/api/files/" + mySheet.portrait : null, shape: "circle", size: "m", x: 35 + Math.random() * 20, y: 55 + Math.random() * 20, rings: [] });
       }
-      return commit();
+      commit();
+      return { lib: state.tokens[state.tokens.length - 1].lib ?? null };
+    }
+    case "token.npc": {
+      // Garante que um token de NPC antigo (sem registro) tenha o seu registro na aba NPCs.
+      master();
+      const t = token(String(a.id));
+      if (t.kind !== "npc" || t.threat) throw new HttpError(400, "Este token não é um NPC.");
+      if (!t.lib || !db().prepare("SELECT 1 FROM library WHERE id = ? AND campaign_id = ?").get(t.lib, cid)) { t.lib = newNpc(t.name, t.img ?? null, false).id; commit(); }
+      return { lib: t.lib };
     }
     case "token.move": {
       const t = token(String(a.id));
@@ -220,7 +273,7 @@ export function runAction(cid: number, user: User, a: any): unknown {
       if (["s", "m", "l", "xl"].includes(p.size)) t.size = p.size;
       if (isMaster) {
         if (Array.isArray(p.rings)) t.rings = p.rings.slice(0, 8).map((r: any) => ({ t: r.t === "buff" ? "buff" : "debuff", l: str(r.l, 24) })).filter((r: Ring) => r.l);
-        if (p.name !== undefined) t.name = str(p.name, 40) || t.name;
+        if (p.name !== undefined) { t.name = str(p.name, 40) || t.name; if (t.lib) { db().prepare("UPDATE library SET name = ? WHERE id = ? AND campaign_id = ?").run(t.name, t.lib, cid); pushLibrary(cid); } }
         if (p.pvMax !== undefined && t.kind === "npc") { t.pvMax = clamp(p.pvMax, 1, 99999); t.pv = Math.min(t.pv ?? t.pvMax, t.pvMax); }
         if (p.pv !== undefined && t.kind === "npc") t.pv = clamp(p.pv, 0, t.pvMax ?? 9999);
       }
@@ -269,6 +322,26 @@ export function runAction(cid: number, user: User, a: any): unknown {
       if (a.map !== undefined) state.scene.map = a.map ? str(a.map, 200) : null;
       if (a.presence !== undefined) state.scene.presence = a.presence ? str(a.presence, 20) : null;
       if (a.addMap && str(a.addMap.src, 200)) { state.scene.maps = [...state.scene.maps, { src: str(a.addMap.src, 200), name: str(a.addMap.name, 40) || "Mapa enviado" }].slice(-12); state.scene.map = str(a.addMap.src, 200); }
+      if (a.fog && state.scene.map) {
+        const key = state.scene.map, f = a.fog, cur = state.scene.fog[key];
+        if (f.on === true && !cur) state.scene.fog[key] = [];
+        if (f.on === false) delete state.scene.fog[key];
+        if (f.clear) state.scene.fog[key] = [];
+        if (f.undo && cur) state.scene.fog[key] = cur.slice(0, -1);
+        if (f.add) {
+          const r1 = (n: unknown, lo: number, hi: number) => Math.round(clamp(n, lo, hi) * 10) / 10;
+          let o: FogOp | null = null;
+          if (f.add.s === "p" && Array.isArray(f.add.pts) && f.add.pts.length >= 6) {
+            const pts = (f.add.pts as unknown[]).slice(0, 400).map((n) => r1(n, 0, 100));
+            if (pts.length % 2) pts.pop();
+            const xs = pts.filter((_, i) => i % 2 === 0), ys = pts.filter((_, i) => i % 2 === 1);
+            const x = Math.min(...xs), y = Math.min(...ys);
+            o = { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y, s: "p", pts };
+          } else o = { x: r1(f.add.x, -100, 100), y: r1(f.add.y, -100, 100), w: r1(f.add.w, 0, 300), h: r1(f.add.h, 0, 300), ...(f.add.s === "c" ? { s: "c" as const } : {}) };
+          if (f.add.hide) o.hide = true;
+          if (o.w >= 0.5 && o.h >= 0.5) state.scene.fog[key] = [...(state.scene.fog[key] || []), o].slice(-120);
+        }
+      }
       if (a.crop !== undefined && state.scene.map) {
         const c = a.crop, key = state.scene.map;
         if (!c) delete state.scene.crops[key];
@@ -314,6 +387,9 @@ export function runAction(cid: number, user: User, a: any): unknown {
       if (!name) throw new HttpError(400, "Dê um nome.");
       const info = db().prepare("UPDATE library SET name = ?, meta = ?, img = ?, notes = ? WHERE id = ? AND campaign_id = ?").run(name, str(a.meta, 2000), fileUrl(a.img), str(a.notes, 4000), Number(a.id), cid);
       if (!info.changes) throw new HttpError(404, "Não encontrado.");
+      // tokens ligados a este NPC acompanham nome e imagem
+      const linked = state.tokens.filter((t) => t.lib === Number(a.id));
+      if (linked.length) { for (const t of linked) { t.name = name.slice(0, 40); t.img = fileUrl(a.img); if (!t.img && t.shape === "free") t.shape = "circle"; } commit(); }
       return pushLibrary(cid);
     }
     case "lib.show": {
