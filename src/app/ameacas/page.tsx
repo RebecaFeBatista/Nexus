@@ -13,7 +13,7 @@ export default async function Ameacas() {
   for (const r of rows) (saved[r.threat] ??= []).push(r.campaign_id);
   return (
     <>
-      <Header username={user.username} />
+      <Header username={user.username} avatar={user.avatar} />
       <AmeacasClient camps={camps} initialSaved={saved} />
     </>
   );

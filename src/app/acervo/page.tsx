@@ -9,7 +9,7 @@ export default async function Acervo() {
   const user = await requireUser("/acervo");
   return (
     <>
-      <Header username={user.username} />
+      <Header username={user.username} avatar={user.avatar} />
       <AcervoClient initial={await vaultOf(user.id)} />
     </>
   );

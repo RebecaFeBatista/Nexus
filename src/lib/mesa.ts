@@ -79,6 +79,11 @@ export const defaultCampData = (): CampData => ({
 });
 
 type CampRow = { id: number; owner_id: number; name: string; code: string; data: string; state: string; rev: number };
+/** Comandos que apagam uma campanha e tudo o que depende dela (não conta com chaves estrangeiras ligadas no banco). */
+export const campaignDeletes = (id: number) => [
+  ...["messages", "clues", "campaign_threats", "invites", "library", "presence", "members"].map((t) => ({ sql: `DELETE FROM ${t} WHERE campaign_id = ?`, args: [id] as unknown[] })),
+  { sql: "DELETE FROM campaigns WHERE id = ?", args: [id] as unknown[] },
+];
 export class HttpError extends Error { constructor(public status: number, msg: string) { super(msg); } }
 export class Conflict extends Error { constructor() { super("Conflito de revisão."); } }
 

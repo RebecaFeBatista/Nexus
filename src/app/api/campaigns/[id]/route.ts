@@ -1,6 +1,6 @@
 import { api, body } from "@/lib/http";
 import { batch, run } from "@/lib/db";
-import { HttpError, loadCampaign, tableView } from "@/lib/mesa";
+import { campaignDeletes, HttpError, loadCampaign, tableView } from "@/lib/mesa";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -9,8 +9,7 @@ export const GET = api<Ctx>(async (_req, user, { params }) => await tableView(Nu
 export const DELETE = api<Ctx>(async (_req, user, { params }) => {
   const id = Number((await params).id);
   if ((await loadCampaign(id)).row.owner_id !== user.id) throw new HttpError(403, "Só o mestre pode apagar a campanha.");
-  // apaga os dependentes explicitamente: não depende de o banco estar com chaves estrangeiras ligadas
-  await batch([...["messages", "clues", "campaign_threats", "invites", "library", "presence", "members"].map((t) => ({ sql: `DELETE FROM ${t} WHERE campaign_id = ?`, args: [id] })), { sql: "DELETE FROM campaigns WHERE id = ?", args: [id] }]);
+  await batch(campaignDeletes(id));
 });
 
 /** Edita os dados gerais da campanha (nome, sinopse, agenda e visibilidade). Só o mestre. */
