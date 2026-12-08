@@ -1,4 +1,5 @@
 "use client";
+import { ask } from "@/components/Confirm";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -66,8 +67,19 @@ export function FichaClient({ id, initial, back }: { id: number; initial: Sheet;
     if (!file) return;
     try { const f = await upload(file); up({ portrait: f.id }); } catch (e) { setNote((e as Error).message); }
   };
+  const importPdf = async (file?: File) => {
+    if (!file) return;
+    try {
+      const { sheetFromPdf } = await import("@/lib/pdfImport");
+      const data = await sheetFromPdf(await file.arrayBuffer());
+      if (!await ask({ title: `Importar "${data.name || file.name}"?`, text: "Os campos preenchidos no PDF substituem os desta ficha.", ok: "Importar" })) return;
+      up(data);
+      setEditAttrs(false);
+      setNote("Ficha importada do PDF. Confira os ataques e as habilidades: o PDF guarda esses campos como texto livre.");
+    } catch (e) { setNote((e as Error).message || "Não consegui ler este PDF."); }
+  };
   const remove = async () => {
-    if (!confirm("Apagar esta ficha? Não dá para desfazer.")) return;
+    if (!await ask({ title: "Apagar esta ficha?", text: "Não dá para desfazer.", ok: "Apagar", danger: true })) return;
     await call("/api/sheets/" + id, "DELETE");
     router.push("/?aba=fichas"); router.refresh();
   };
@@ -92,6 +104,9 @@ export function FichaClient({ id, initial, back }: { id: number; initial: Sheet;
         </span>
         <span className="text-sm text-muted" aria-live="polite">{statusText}</span>
         <ThemeButton />
+        <label className="btn btn-line cursor-pointer" title="Preenche esta ficha a partir da ficha de agente oficial em PDF editável">Importar PDF
+          <input type="file" accept="application/pdf,.pdf" className="sr-only" onChange={(e) => { void importPdf(e.target.files?.[0]); e.target.value = ""; }} />
+        </label>
         <button onClick={() => window.print()} className="btn btn-line">Exportar PDF</button>
         <button onClick={save} disabled={status === "saving"} className="btn btn-gold">Salvar ficha</button>
       </header>
@@ -212,7 +227,7 @@ export function FichaClient({ id, initial, back }: { id: number; initial: Sheet;
               <section className="card min-w-0 flex-[999_1_600px]">
                 <div className="mb-3 flex flex-wrap items-center gap-3">
                   <h2 className="h2 !mb-0 flex-1">Perícias</h2>
-                  <button onClick={() => confirm("Zerar o treino de todas as perícias?") && up({ treino: {}, outros: {} })} className="btn btn-ghost btn-sm no-print">Limpar perícias</button>
+                  <button onClick={async () => { if (await ask({ title: "Limpar perícias?", text: "Zera o treino e os outros bônus de todas as perícias.", ok: "Limpar", danger: true })) up({ treino: {}, outros: {} }); }} className="btn btn-ghost btn-sm no-print">Limpar perícias</button>
                 </div>
                 <div className="skill-grid grid gap-2 border-b border-line px-2 pb-2 text-[11px] uppercase tracking-wider text-muted">
                   <span>Perícia</span><span>Dados</span><span>Treino</span><span>Outros</span><span>Bônus</span><span />

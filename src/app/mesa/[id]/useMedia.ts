@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { Media, Sound } from "@/lib/mesa";
+import { ambKey } from "@/lib/acervo";
 
 export const BASE_TRACKS: (Sound & { dur: number })[] = [
   { name: "Introdução", url: "/audio/introducao.mp4", dur: 71.35 },
@@ -47,6 +48,7 @@ export function useMedia(media: Media, sfxSignal: { url: string; n: number } | n
   const audio = useRef<HTMLAudioElement | null>(null);
   const ctx = useRef<AudioContext | null>(null);
   const layers = useRef<Record<string, Layer>>({});
+  const loops = useRef<Record<string, HTMLAudioElement>>({});
   const [blocked, setBlocked] = useState(false);
   const [pos, setPos] = useState(0);
   const [dur, setDur] = useState(0);
@@ -72,7 +74,7 @@ export function useMedia(media: Media, sfxSignal: { url: string; n: number } | n
     a.addEventListener("timeupdate", tick); a.addEventListener("loadedmetadata", tick); a.addEventListener("ended", end);
     return () => { a.removeEventListener("timeupdate", tick); a.removeEventListener("loadedmetadata", tick); a.removeEventListener("ended", end); };
   }, []);
-  useEffect(() => () => { audio.current?.pause(); Object.values(layers.current).forEach((l) => l.stop()); layers.current = {}; ctx.current?.close().catch(() => {}); }, []);
+  useEffect(() => () => { audio.current?.pause(); Object.values(layers.current).forEach((l) => l.stop()); layers.current = {}; Object.values(loops.current).forEach((a) => a.pause()); loops.current = {}; ctx.current?.close().catch(() => {}); }, []);
   useEffect(() => {
     const a = audio.current;
     if (!a) return;
@@ -89,7 +91,7 @@ export function useMedia(media: Media, sfxSignal: { url: string; n: number } | n
   }, [src, media.on, media.at, media.pos, vol, unlocked]);
 
   // atmosfera
-  const ambKey = JSON.stringify(media.amb);
+  const ambState = JSON.stringify(media.amb);
   useEffect(() => {
     const anyOn = Object.values(media.amb).some((x) => x.on);
     if (!anyOn && !ctx.current) return;
@@ -107,7 +109,22 @@ export function useMedia(media: Media, sfxSignal: { url: string; n: number } | n
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ambKey, vol, unlocked]);
+  }, [ambState, vol, unlocked]);
+
+  // atmosferas enviadas pelo mestre: arquivos de áudio em loop, cada um com o seu volume
+  const ambsKey = JSON.stringify(media.ambs ?? []);
+  useEffect(() => {
+    const want = new Map((media.ambs ?? []).map((s) => [ambKey(s.url), s.url]));
+    for (const [id, a] of Object.entries(loops.current)) if (!want.has(id) || !media.amb[id]?.on) { a.pause(); delete loops.current[id]; }
+    for (const [id, url] of want) {
+      const st = media.amb[id];
+      if (!st?.on) continue;
+      const a = (loops.current[id] ??= Object.assign(new Audio(url), { loop: true }));
+      a.volume = Math.max(0, Math.min(1, (st.vol / 100) * vol));
+      if (a.paused) a.play().then(() => setBlocked(false)).catch((e: Error) => { if (e.name === "NotAllowedError") setBlocked(true); });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ambState, ambsKey, vol, unlocked]);
 
   // efeitos: tocam uma vez por cima de tudo
   useEffect(() => {

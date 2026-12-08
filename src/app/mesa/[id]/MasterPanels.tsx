@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { TableView, Token } from "@/lib/mesa";
 import { EL_COLOR, ELEMENTS } from "@/lib/rules";
 import { call, upload } from "@/lib/client";
-import type { VaultItem } from "@/lib/acervo";
+import { ambKey, type VaultItem } from "@/lib/acervo";
 import { ElementIcon } from "@/components/ElementIcon";
 import { Icon, I } from "@/components/Icons";
 import { Avatar, DASHED, FONT, panel, railBtn, SHADOW, useSize, vertical } from "./ui";
@@ -95,23 +95,38 @@ export function MediaTray({ v, act, pos, dur, current, say }: { v: TableView; ac
   const [tab, setTab] = useState<(typeof MEDIA_TABS)[number][0]>("mapa");
   const sz = useSize(300, 140, 560);
   const file = useRef<HTMLInputElement>(null);
-  const want = useRef<"map" | "track" | "sfx">("map");
+  const want = useRef<"map" | "track" | "sfx" | "amb">("map");
   const [busy, setBusy] = useState(false);
   const [vmaps, setVmaps] = useState<VaultItem[]>([]);
   useEffect(() => { if (open && tab === "mapa") call<VaultItem[]>("/api/vault?kind=mapa").then(setVmaps).catch(() => {}); }, [open, tab]);
+  const [vsounds, setVsounds] = useState<VaultItem[]>([]);
+  useEffect(() => { if (open && (tab === "musica" || tab === "atmos")) call<VaultItem[]>("/api/vault?kind=" + (tab === "musica" ? "musica" : "atmosfera")).then(setVsounds).catch(() => {}); else setVsounds([]); }, [open, tab]);
   const m = v.state.media, scene = v.state.scene;
   const maps = mapsOf(v), tracks = tracksOf(m);
-  const ambOn = AMBS.filter(([id]) => m.amb[id]?.on).map(([, n]) => n);
-  const pick = (kind: "map" | "track" | "sfx") => { want.current = kind; if (file.current) { file.current.accept = kind === "map" ? "image/png,image/jpeg,image/webp" : "audio/*,video/mp4"; file.current.value = ""; file.current.click(); } };
+  const ambOn = [...AMBS.filter(([id]) => m.amb[id]?.on).map(([, n]) => n), ...(m.ambs ?? []).filter((s) => m.amb[ambKey(s.url)]?.on).map((s) => s.name)];
+  const pick = (kind: "map" | "track" | "sfx" | "amb") => { want.current = kind; if (file.current) { file.current.accept = kind === "map" ? "image/png,image/jpeg,image/webp" : "audio/*,video/mp4"; file.current.value = ""; file.current.click(); } };
   const onFile = async (f?: File) => {
     if (!f) return;
     setBusy(true);
     try {
       const up = await upload(f), name = f.name.replace(/\.[^.]+$/, "").slice(0, 40);
       if (want.current === "map") await act("scene", { addMap: { src: up.url, name } });
+      else if (want.current === "amb") { await act("media", { addAmb: { url: up.url, name } }); await act("media", { amb: { id: ambKey(up.url), on: true, vol: 50 } }); }
       else await act("media", want.current === "track" ? { addTrack: { url: up.url, name } } : { addSfx: { url: up.url, name } });
     } catch (e) { say((e as Error).message); }
     setBusy(false);
+  };
+  const ambs = m.ambs ?? [];
+  /** Sons do acervo (músicas ou atmosferas, conforme a aba) que ainda não estão nesta mesa. */
+  const fromVault = (has: (url: string) => boolean, add: (it: VaultItem) => void) => {
+    const rest = vsounds.filter((x) => x.data.audio && !has(x.data.audio));
+    if (!rest.length) return null;
+    return (
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+        <span style={{ fontSize: 12, color: "var(--color-muted)" }}>Do meu acervo:</span>
+        {rest.map((x) => <button key={x.id} type="button" title="Adicionar a esta mesa" onClick={() => add(x)} style={chipBtn(false)}>+ {x.name}</button>)}
+      </div>
+    );
   };
   const chipBtn = (on: boolean): React.CSSProperties => ({ minHeight: 40, padding: "0 14px", borderRadius: 8, cursor: "pointer", font: `500 13px ${FONT}`, ...(on ? { background: "rgb(var(--gold-rgb) / 0.18)", color: "var(--color-title)", border: "1px solid var(--color-gold)" } : { background: "transparent", color: "var(--color-text)", border: "1px solid var(--color-line)" }) });
 
@@ -183,6 +198,7 @@ export function MediaTray({ v, act, pos, dur, current, say }: { v: TableView; ac
                 <span style={{ flex: 1 }} />
                 <button type="button" disabled={busy} onClick={() => pick("track")} style={{ ...DASHED, minHeight: 40, fontSize: 13, borderRadius: 8 }}>{busy ? "Enviando…" : "+ Adicionar música"}</button>
               </div>
+              {fromVault((url) => tracks.some((t) => t.url === url), (x) => void act("media", { addTrack: { url: x.data.audio, name: x.name } }))}
             </div>
           )}
           {tab === "efeitos" && (
@@ -212,8 +228,22 @@ export function MediaTray({ v, act, pos, dur, current, say }: { v: TableView; ac
                     </div>
                   );
                 })}
+                {ambs.map((s, i) => {
+                  const id = ambKey(s.url), st = m.amb[id] || { on: false, vol: 50 };
+                  return (
+                    <div key={id} style={{ display: "flex", flexDirection: "column", gap: 8, padding: 10, borderRadius: 10, background: "#0D0D0B", border: "1px solid " + (st.on ? "var(--color-gold)" : "var(--color-line)") }}>
+                      <span style={{ display: "flex", gap: 4 }}>
+                        <button type="button" aria-pressed={st.on} onClick={() => act("media", { amb: { id, on: !st.on, vol: st.vol } })} style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minHeight: 36, padding: "0 10px", borderRadius: 8, border: 0, cursor: "pointer", font: `500 14px ${FONT}`, ...(st.on ? { background: "var(--color-gold)", color: "#0D0D0B" } : { background: "var(--color-card)", color: "var(--color-text)" }) }}><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.name}</span><span style={{ fontSize: 11, opacity: 0.8, flex: "none" }}>{st.on ? "tocando" : "desligado"}</span></button>
+                        <button type="button" aria-label={"Remover atmosfera " + s.name} onClick={() => act("media", { delAmb: i })} style={{ width: 32, borderRadius: 8, border: "1px solid var(--color-line)", background: "#0D0D0B", color: "var(--color-muted)", cursor: "pointer" }}>×</button>
+                      </span>
+                      <input type="range" min={0} max={100} defaultValue={st.vol} key={st.vol} aria-label={"Volume de " + s.name} onPointerUp={(e) => act("media", { amb: { id, vol: Number(e.currentTarget.value) } })} onKeyUp={(e) => act("media", { amb: { id, vol: Number(e.currentTarget.value) } })} style={{ width: "100%", accentColor: "var(--color-gold)" }} />
+                    </div>
+                  );
+                })}
+                <button type="button" disabled={busy} onClick={() => pick("amb")} style={{ ...DASHED, borderRadius: 10, minHeight: 84 }}>{busy ? "Enviando…" : "+ Enviar atmosfera"}</button>
               </div>
-              <p style={{ margin: 0, fontSize: 12, color: "var(--color-muted)" }}>Camadas em loop que se misturam. Ligue várias para montar o clima da cena.</p>
+              {fromVault((url) => ambs.some((t) => t.url === url), (x) => void act("media", { addAmb: { url: x.data.audio, name: x.name } }))}
+              <p style={{ margin: 0, fontSize: 12, color: "var(--color-muted)" }}>Camadas em loop que se misturam. Ligue várias para montar o clima da cena. Envie seus próprios áudios (até 4 MB) para tocar em loop.</p>
             </>
           )}
         </div>

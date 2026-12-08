@@ -1,4 +1,5 @@
 "use client";
+import { ask } from "@/components/Confirm";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { call } from "@/lib/client";
@@ -366,7 +367,7 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
         {isMaster ? (
           <>
             <button type="button" onClick={() => setModal("invite")} style={OUTLINE}>Convidar jogadores</button>
-            <button type="button" onClick={() => { if (window.confirm("Encerrar o episódio " + state.ep.episodio + "? O combate termina e o próximo episódio começa.")) void act("episode.end"); }} style={GOLD}>Encerrar episódio</button>
+            <button type="button" onClick={async () => { if (await ask({ title: "Encerrar o episódio " + state.ep.episodio + "?", text: "O combate termina e o próximo episódio começa.", ok: "Encerrar" })) void act("episode.end"); }} style={GOLD}>Encerrar episódio</button>
           </>
         ) : (
           <>

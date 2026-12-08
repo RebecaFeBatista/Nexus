@@ -3,20 +3,22 @@
 import { ELEMENTS } from "./rules";
 import { findThreat, slugOf, type Threat } from "./threats";
 
-export const VAULT_KINDS = ["npc", "ameaca", "item", "pista", "mapa"] as const;
+export const VAULT_KINDS = ["npc", "ameaca", "item", "pista", "mapa", "musica", "atmosfera"] as const;
+/** Tipos do acervo que guardam um arquivo de áudio em vez de imagem. */
+export const isAudioKind = (k: string) => k === "musica" || k === "atmosfera";
 export type VaultKind = (typeof VAULT_KINDS)[number];
 /** Ficha de ameaça personalizada. Perícias na ordem de THREAT_SKILLS; cada uma é [dados, bônus]. */
 export type ThreatStats = {
   vd: number; kind: string; size: string; pv: number; def: number; mov: number; attrs: number[]; skills: [number, number][];
   sense: string; pp: string; imun: string; res: string; vul: string; combat: string;
 };
-export type VaultData = { desc: string; notes: string; img: string | null; el: string | null; clue: "principal" | "complementar"; stats: ThreatStats | null };
+export type VaultData = { desc: string; notes: string; img: string | null; audio: string | null; el: string | null; clue: "principal" | "complementar"; stats: ThreatStats | null };
 export type VaultItem = { id: number; kind: VaultKind; name: string; data: VaultData };
 
 export const THREAT_KINDS = ["Criatura", "Pessoa", "Animal", "Relíquia"] as const;
 export const THREAT_SIZES = ["Minúsculo", "Pequeno", "Médio", "Grande", "Enorme", "Colossal"] as const;
 export const emptyStats = (): ThreatStats => ({ vd: 20, kind: "Criatura", size: "Médio", pv: 30, def: 15, mov: 9, attrs: [1, 1, 1, 1, 1], skills: [[1, 0], [1, 0], [1, 0], [1, 0], [1, 0]], sense: "", pp: "", imun: "", res: "", vul: "", combat: "" });
-export const emptyData = (kind: VaultKind): VaultData => ({ desc: "", notes: "", img: null, el: null, clue: "complementar", stats: kind === "ameaca" ? emptyStats() : null });
+export const emptyData = (kind: VaultKind): VaultData => ({ desc: "", notes: "", img: null, audio: null, el: null, clue: "complementar", stats: kind === "ameaca" ? emptyStats() : null });
 
 const FILE = /^\/api\/files\/\d+$/;
 /** Só aceita imagens enviadas para o próprio Nexus. */
@@ -27,7 +29,7 @@ const int = (v: unknown, a: number, b: number) => Math.max(a, Math.min(b, Math.r
 /** Limpa o que veio do navegador antes de gravar. */
 export function cleanData(kind: VaultKind, raw: unknown): VaultData {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const d: VaultData = { desc: str(r.desc, 2000), notes: str(r.notes, 4000), img: fileUrl(r.img), el: (ELEMENTS as readonly string[]).includes(String(r.el)) ? String(r.el) : null, clue: r.clue === "principal" ? "principal" : "complementar", stats: null };
+  const d: VaultData = { desc: str(r.desc, 2000), notes: str(r.notes, 4000), img: fileUrl(r.img), audio: fileUrl(r.audio), el: (ELEMENTS as readonly string[]).includes(String(r.el)) ? String(r.el) : null, clue: r.clue === "principal" ? "principal" : "complementar", stats: null };
   if (kind === "ameaca") {
     const s = (r.stats && typeof r.stats === "object" ? r.stats : {}) as Record<string, unknown>, e = emptyStats();
     const arr = (v: unknown) => (Array.isArray(v) ? v : []);
@@ -56,3 +58,6 @@ export function toThreat(it: VaultItem): Threat {
 /** Acha a ameaça de um token: do livro (pelo nome) ou do acervo do mestre (chave "@id"). */
 export const resolveThreat = (key: string | undefined, custom: Threat[]): Threat | null =>
   !key ? null : key.startsWith("@") ? custom.find((c) => c.custom === Number(key.slice(1))) ?? null : findThreat(key);
+
+/** Chave de uma atmosfera enviada dentro de media.amb (as embutidas usam o próprio id, ex.: "chuva"). */
+export const ambKey = (url: string) => "f" + url.split("/").pop();

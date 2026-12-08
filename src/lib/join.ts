@@ -59,7 +59,7 @@ export async function listCampaigns(userId: number) {
   , userId, userId);
   return rows.map((r) => {
     const d = { ...defaultCampData(), ...JSON.parse(r.data) } as CampData;
-    return { id: r.id, name: r.name, role: r.owner_id === userId ? "Mestre" : "Jogador", players: r.players, format: d.format, cover: d.cover, firstDate: d.firstDate, firstTime: d.firstTime };
+    return { id: r.id, name: r.name, role: r.owner_id === userId ? "Mestre" : "Jogador", players: r.players, format: d.format, cover: d.cover, firstDate: d.firstDate, firstTime: d.firstTime, freq: d.freq, synopsis: d.synopsis, vis: d.vis };
   });
 }
 
