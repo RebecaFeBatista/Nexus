@@ -7,6 +7,6 @@ export const dynamic = "force-dynamic";
 // "Jogar": vai direto para a mesa mais recente; sem mesa, abre "Entrar com código" na Home.
 export default async function Jogar() {
   const user = await requireUser("/jogar");
-  const games = listCampaigns(user.id);
+  const games = await listCampaigns(user.id);
   redirect(games.length ? "/mesa/" + games[0].id : "/?entrar=1");
 }

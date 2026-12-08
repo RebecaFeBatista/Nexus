@@ -12,7 +12,7 @@ export default async function Convite({ params }: { params: Promise<{ code: stri
   const user = await requireUser("/convite/" + code);
   let id: number;
   try {
-    id = joinByCode(code, user);
+    id = await joinByCode(code, user);
   } catch (e) {
     return (
       <main className="flex min-h-screen items-center justify-center p-5">

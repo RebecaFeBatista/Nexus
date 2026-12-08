@@ -8,6 +8,7 @@ export async function call<T = unknown>(url: string, method = "GET", data?: unkn
 }
 
 export async function upload(file: File): Promise<{ id: number; url: string }> {
+  if (file.size > 4 * 1024 * 1024) throw new Error("O arquivo pode ter até 4 MB.");
   const fd = new FormData();
   fd.append("file", file);
   const res = await fetch("/api/files", { method: "POST", body: fd });

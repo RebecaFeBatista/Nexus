@@ -165,7 +165,6 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
               onPointerMove={(e) => {
                 const d = dragRef.current; if (!d || d.id !== t.id) return;
                 const q = pos(e); d.moved = true; setDrag({ id: t.id, ...q });
-                const now = Date.now(); if (now - d.last > 90) { d.last = now; onMove(t.id, q.x, q.y); }
               }}
               onPointerUp={(e) => { const d = dragRef.current; dragRef.current = null; if (d?.moved) { const q = pos(e); onMove(t.id, q.x, q.y); } setTimeout(() => setDrag((c) => (c?.id === t.id ? null : c)), 250); }}
               onPointerCancel={() => { dragRef.current = null; setDrag(null); }}

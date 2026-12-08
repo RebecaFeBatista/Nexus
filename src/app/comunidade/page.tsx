@@ -10,7 +10,7 @@ export default async function Page() {
   return (
     <>
       <Header username={user.username} />
-      <Comunidade tables={publicCampaigns(user.id)} />
+      <Comunidade tables={await publicCampaigns(user.id)} />
     </>
   );
 }

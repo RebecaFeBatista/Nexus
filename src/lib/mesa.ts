@@ -1,7 +1,6 @@
 // Lógica de servidor da mesa: o que cada participante enxerga e as ações em tempo real.
 import { randomBytes } from "node:crypto";
-import { db } from "./db";
-import { online, publish } from "./bus";
+import { all, get, run } from "./db";
 import { compute, currentRes, normalizeSheet, rollDice, rollText, type RollResult, type Sheet } from "./rules";
 import { CUTOUT, findThreat, SIZE_TOKEN, threatExpr, type Threat } from "./threats";
 import { customKey, fileUrl, resolveThreat } from "./acervo";
@@ -48,7 +47,7 @@ export function fogShows(ops: FogOp[] | undefined, x: number, y: number) {
 export type Crop = { l: number; t: number; r: number; b: number };
 export type Sound = { name: string; url: string };
 /** Som da mesa, controlado pelo mestre e tocado no navegador de todos. */
-export type Media = { track: number; on: boolean; at: number; pos: number; loop: boolean; fade: boolean; vol: number; amb: Record<string, { on: boolean; vol: number }>; tracks: Sound[]; sfx: Sound[] };
+export type Media = { track: number; on: boolean; at: number; pos: number; loop: boolean; fade: boolean; vol: number; amb: Record<string, { on: boolean; vol: number }>; tracks: Sound[]; sfx: Sound[]; fx?: { url: string; n: number } };
 /** NPC ou item da campanha. `notes` são observações só do mestre (nunca vão para os jogadores). */
 export type LibItem = { id: number; tab: "npcs" | "itens"; name: string; meta: string; el: string | null; vis: "gm" | "all" | "user"; peer: number | null; img: string | null; notes: string };
 export type CampData = {
@@ -67,47 +66,64 @@ export type TableView = {
   members: MemberView[]; state: TableState; messages: Msg[]; clues: Clue[]; hiddenClues: number; threats: string[]; onlineIds: number[]; library: LibItem[];
   /** Ameaças personalizadas do acervo do mestre (vazio para jogadores). */
   custom: Threat[];
+  rev: number;
 };
 
 export const defaultState = (): TableState => ({
   tokens: [], combat: { active: false, round: 1, turn: 0, order: [] }, scene: { hidden: false, map: "/img/mapas/mapa-1.png", presence: null, maps: [], crops: {}, fog: {} }, ep: { serie: 1, missao: 1, episodio: 1 },
-  media: { track: 0, on: false, at: 0, pos: 0, loop: true, fade: true, vol: 70, amb: {}, tracks: [], sfx: [] },
+  media: { track: 0, on: false, at: 0, pos: 0, loop: true, fade: true, vol: 70, amb: {}, tracks: [], sfx: [], fx: { url: "", n: 0 } },
 });
 export const defaultCampData = (): CampData => ({
   synopsis: "", cover: null, tags: [], format: "serie", nex: 5, maxPlayers: 4, rating: "16+", firstMission: "",
   rules: { approval: true, autoRoll: true, publicRolls: true, showBars: false, voice: true, optional: false }, optional: "", els: [], firstDate: "", firstTime: "20:00", freq: "Semanal", vis: "privada",
 });
 
-type CampRow = { id: number; owner_id: number; name: string; code: string; data: string; state: string };
+type CampRow = { id: number; owner_id: number; name: string; code: string; data: string; state: string; rev: number };
 export class HttpError extends Error { constructor(public status: number, msg: string) { super(msg); } }
+export class Conflict extends Error { constructor() { super("Conflito de revisão."); } }
 
-export function loadCampaign(id: number) {
-  const row = db().prepare("SELECT * FROM campaigns WHERE id = ?").get(id) as CampRow | undefined;
+export async function loadCampaign(id: number): Promise<{ row: CampRow; data: CampData; state: TableState; rev: number }> {
+  const row = await get<CampRow>("SELECT * FROM campaigns WHERE id = ?", id);
   if (!row) throw new HttpError(404, "Campanha não encontrada.");
   const data = { ...defaultCampData(), ...JSON.parse(row.data) } as CampData;
   data.rules = { ...defaultCampData().rules, ...data.rules };
   const st = JSON.parse(row.state);
   const state: TableState = { ...defaultState(), ...st, combat: { ...defaultState().combat, ...st.combat }, scene: { ...defaultState().scene, ...st.scene }, ep: { ...defaultState().ep, ...st.ep }, media: { ...defaultState().media, ...st.media } };
-  return { row, data, state };
+  return { row, data, state, rev: row.rev ?? 0 };
 }
-const saveState = (id: number, state: TableState) => db().prepare("UPDATE campaigns SET state = ? WHERE id = ?").run(JSON.stringify(state), id);
+const saveState = async (id: number, state: TableState, rev: number) => {
+  const result = await run("UPDATE campaigns SET state = ?, rev = rev + 1 WHERE id = ? AND rev = ?", JSON.stringify(state), id, rev);
+  if (result.changes === 0) throw new Conflict();
+  return result;
+};
+
+export async function bump(id: number): Promise<number> {
+  await run("UPDATE campaigns SET rev = rev + 1 WHERE id = ?", id);
+  return (await get<{ rev: number }>("SELECT rev FROM campaigns WHERE id = ?", id))?.rev ?? 0;
+}
+
+export async function online(cid: number): Promise<number[]> {
+  const now = Date.now();
+  const rows = await all<{ user_id: number }>("SELECT user_id FROM presence WHERE campaign_id = ? AND seen_at >= ?", cid, now - 15_000);
+  return rows.map((r) => r.user_id);
+}
 
 /** Papel do usuário na campanha (ou erro 403). */
-export function roleOf(row: CampRow, userId: number): "master" | "player" {
+export async function roleOf(row: CampRow, userId: number): Promise<"master" | "player"> {
   if (row.owner_id === userId) return "master";
-  const m = db().prepare("SELECT 1 FROM members WHERE campaign_id = ? AND user_id = ?").get(row.id, userId);
+  const m = await get("SELECT 1 FROM members WHERE campaign_id = ? AND user_id = ?", row.id, userId);
   if (!m) throw new HttpError(403, "Você não participa desta campanha.");
   return "player";
 }
 
 type MemberRow = { user_id: number; username: string; sheet_id: number | null; sdata: string | null };
-const memberRows = (cid: number) =>
-  db().prepare(`SELECT m.user_id, u.username, m.sheet_id, s.data AS sdata FROM members m JOIN users u ON u.id = m.user_id
-                LEFT JOIN sheets s ON s.id = m.sheet_id WHERE m.campaign_id = ? ORDER BY m.joined_at`).all(cid) as MemberRow[];
+const memberRows = async (cid: number) =>
+  await all<MemberRow>(`SELECT m.user_id, u.username, m.sheet_id, s.data AS sdata FROM members m JOIN users u ON u.id = m.user_id
+                LEFT JOIN sheets s ON s.id = m.sheet_id WHERE m.campaign_id = ? ORDER BY m.joined_at`, cid);
 
-function membersFor(cid: number, data: CampData, viewerId: number, isMaster: boolean): MemberView[] {
-  const on = online(cid);
-  return memberRows(cid).map((m) => {
+async function membersFor(cid: number, data: CampData, viewerId: number, isMaster: boolean): Promise<MemberView[]> {
+  const on = await online(cid);
+  return (await memberRows(cid)).map((m) => {
     let sheet: MemberView["sheet"] = null;
     if (m.sdata) {
       const s = normalizeSheet(JSON.parse(m.sdata), m.username);
@@ -136,45 +152,44 @@ const toMsg = (r: MsgRow): Msg => ({ id: r.id, userId: r.user_id, who: r.who, sc
 const canSeeMsg = (m: Msg, userId: number, isMaster: boolean) => m.scope === "all" || isMaster || (m.scope === "priv" && m.peer === userId);
 
 type ClueRow = { id: number; kind: Clue["kind"]; text: string; by_name: string | null; vis: Clue["vis"]; peer: number | null };
-function cluesFor(cid: number, userId: number, isMaster: boolean) {
-  const all = (db().prepare("SELECT id, kind, text, by_name, vis, peer FROM clues WHERE campaign_id = ? ORDER BY id").all(cid) as ClueRow[])
+async function cluesFor(cid: number, userId: number, isMaster: boolean) {
+  const rows = (await all<ClueRow>("SELECT id, kind, text, by_name, vis, peer FROM clues WHERE campaign_id = ? ORDER BY id", cid))
     .map((c): Clue => ({ id: c.id, kind: c.kind, text: c.text, by: c.by_name, vis: c.vis, peer: c.peer }));
-  if (isMaster) return { clues: all, hiddenClues: 0 };
-  const clues = all.filter((c) => c.vis === "all" || (c.vis === "user" && c.peer === userId));
-  return { clues, hiddenClues: all.filter((c) => c.kind !== "nota").length - clues.filter((c) => c.kind !== "nota").length };
+  if (isMaster) return { clues: rows, hiddenClues: 0 };
+  const clues = rows.filter((c) => c.vis === "all" || (c.vis === "user" && c.peer === userId));
+  return { clues, hiddenClues: rows.filter((c) => c.kind !== "nota").length - clues.filter((c) => c.kind !== "nota").length };
 }
 
-const libraryOf = (cid: number) => db().prepare("SELECT id, tab, name, meta, el, vis, peer, img, notes FROM library WHERE campaign_id = ? ORDER BY id").all(cid) as LibItem[];
+const libraryOf = async (cid: number) => await all<LibItem>("SELECT id, tab, name, meta, el, vis, peer, img, notes FROM library WHERE campaign_id = ? ORDER BY id", cid);
 /** O mestre vê tudo; o jogador só o que foi mostrado/entregue a ele, sem as observações do mestre. */
 const libraryFor = (lib: LibItem[], userId: number, isMaster: boolean): LibItem[] =>
   isMaster ? lib : lib.filter((l) => l.vis === "all" || (l.vis === "user" && l.peer === userId)).map((l) => ({ ...l, notes: "" }));
 
-export function tableView(cid: number, user: User): TableView {
-  const { row, data, state } = loadCampaign(cid);
-  const isMaster = roleOf(row, user.id) === "master";
-  const owner = db().prepare("SELECT username FROM users WHERE id = ?").get(row.owner_id) as { username: string };
-  const msgs = (db().prepare("SELECT * FROM (SELECT * FROM messages WHERE campaign_id = ? ORDER BY id DESC LIMIT 300) ORDER BY id").all(cid) as MsgRow[])
+export async function tableView(cid: number, user: User): Promise<TableView & { rev: number }> {
+  const { row, data, state, rev } = await loadCampaign(cid);
+  const isMaster = (await roleOf(row, user.id)) === "master";
+  const owner = await get<{ username: string }>("SELECT username FROM users WHERE id = ?", row.owner_id);
+  const msgs = (await all<MsgRow>("SELECT * FROM (SELECT * FROM messages WHERE campaign_id = ? ORDER BY id DESC LIMIT 300) ORDER BY id", cid))
     .map(toMsg).filter((m) => canSeeMsg(m, user.id, isMaster));
-  const threats = (db().prepare("SELECT threat FROM campaign_threats WHERE campaign_id = ?").all(cid) as { threat: string }[]).map((t) => t.threat);
-  return { id: row.id, name: row.name, code: row.code, data, isMaster, me: user, ownerId: row.owner_id, ownerName: owner.username,
-    members: membersFor(cid, data, user.id, isMaster), state: stateFor(state, isMaster), messages: msgs, ...cluesFor(cid, user.id, isMaster), threats, onlineIds: online(cid), library: libraryFor(libraryOf(cid), user.id, isMaster), custom: isMaster ? customThreats(row.owner_id) : [] };
+  const threats = (await all<{ threat: string }>("SELECT threat FROM campaign_threats WHERE campaign_id = ?", cid)).map((t) => t.threat);
+  return { id: row.id, name: row.name, code: row.code, data, isMaster, me: user, ownerId: row.owner_id, ownerName: owner!.username,
+    members: await membersFor(cid, data, user.id, isMaster), state: stateFor(state, isMaster), messages: msgs, ...(await cluesFor(cid, user.id, isMaster)), threats, onlineIds: await online(cid), library: libraryFor(await libraryOf(cid), user.id, isMaster), custom: isMaster ? await customThreats(row.owner_id) : [], rev };
 }
 
-// ---------- Eventos ----------
-export function pushState(cid: number, state: TableState) { publish(cid, "state", (s) => stateFor(state, s.isMaster)); }
-export function pushMembers(cid: number) { const { data } = loadCampaign(cid); publish(cid, "members", (s) => membersFor(cid, data, s.userId, s.isMaster)); }
-export function pushClues(cid: number) { publish(cid, "clues", (s) => cluesFor(cid, s.userId, s.isMaster)); }
-export function pushLibrary(cid: number) { const lib = libraryOf(cid); publish(cid, "library", (s) => libraryFor(lib, s.userId, s.isMaster)); }
-export function pushPresence(cid: number) { const ids = online(cid); publish(cid, "presence", () => ids); }
+// ---------- Revisão ----------
+export async function pushState(cid: number, _state: TableState) { await bump(cid); }
+export async function pushMembers(cid: number) { await bump(cid); }
+export async function pushClues(cid: number) { await bump(cid); }
+export async function pushLibrary(cid: number) { await bump(cid); }
 
-function addMsg(cid: number, m: Omit<Msg, "id" | "at">) {
-  const info = db().prepare("INSERT INTO messages (campaign_id, user_id, who, scope, peer, kind, text, payload) VALUES (?,?,?,?,?,?,?,?)")
-    .run(cid, m.userId, m.who, m.scope, m.peer, m.kind, m.text, m.payload ? JSON.stringify(m.payload) : null);
-  const msg = toMsg(db().prepare("SELECT * FROM messages WHERE id = ?").get(info.lastInsertRowid) as MsgRow);
-  publish(cid, "msg", (s) => (canSeeMsg(msg, s.userId, s.isMaster) ? msg : null));
+async function addMsg(cid: number, m: Omit<Msg, "id" | "at">) {
+  const info = await run("INSERT INTO messages (campaign_id, user_id, who, scope, peer, kind, text, payload) VALUES (?,?,?,?,?,?,?,?)",
+    cid, m.userId, m.who, m.scope, m.peer, m.kind, m.text, m.payload ? JSON.stringify(m.payload) : null);
+  const msg = toMsg((await get<MsgRow>("SELECT * FROM messages WHERE id = ?", info.lastId))!);
+  await bump(cid);
   return msg;
 }
-const system = (cid: number, text: string) => addMsg(cid, { userId: null, who: "Sistema", scope: "all", peer: null, kind: "system", text, payload: null });
+const system = async (cid: number, text: string) => await addMsg(cid, { userId: null, who: "Sistema", scope: "all", peer: null, kind: "system", text, payload: null });
 
 // ---------- Ações ----------
 const newId = () => randomBytes(5).toString("hex");
@@ -182,27 +197,27 @@ const clamp = (v: unknown, a: number, b: number) => Math.max(a, Math.min(b, Numb
 const str = (v: unknown, max = 2000) => String(v ?? "").trim().slice(0, max);
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-export function runAction(cid: number, user: User, a: any): unknown {
-  const { row, data, state } = loadCampaign(cid);
-  const isMaster = roleOf(row, user.id) === "master";
+export async function runAction(cid: number, user: User, a: any): Promise<unknown> {
+  const { row, data, state, rev } = await loadCampaign(cid);
+  const isMaster = (await roleOf(row, user.id)) === "master";
   const master = () => { if (!isMaster) throw new HttpError(403, "Só o mestre pode fazer isso."); };
-  const mine = memberRows(cid).find((m) => m.user_id === user.id);
+  const mine = (await memberRows(cid)).find((m) => m.user_id === user.id);
   const mySheet = mine?.sdata ? normalizeSheet(JSON.parse(mine.sdata), user.username) : null;
   const myName = isMaster ? "Mestre" : mySheet?.name || user.username;
-  const commit = () => { saveState(cid, state); pushState(cid, state); };
+  const commit = async () => { await saveState(cid, state, rev); };
   const token = (id: string) => { const t = state.tokens.find((x) => x.id === id); if (!t) throw new HttpError(404, "Token não encontrado."); return t; };
   const canEdit = (t: Token) => isMaster || (t.kind === "pc" && t.userId === user.id);
   /** Cria um NPC na biblioteca da campanha; nomes repetidos ganham número ("NPC 2"). */
-  const newNpc = (base: string, img: string | null, number = true) => {
-    const names = (db().prepare("SELECT name FROM library WHERE campaign_id = ? AND tab = 'npcs'").all(cid) as { name: string }[]).map((r) => r.name);
+  const newNpc = async (base: string, img: string | null, number = true) => {
+    const names = (await all<{ name: string }>("SELECT name FROM library WHERE campaign_id = ? AND tab = 'npcs'", cid)).map((r) => r.name);
     let name = base, i = 1;
     while (number && names.includes(name)) name = base + " " + ++i;
-    const info = db().prepare("INSERT INTO library (campaign_id, tab, name, meta, img, notes) VALUES (?,?,?,?,?,?)").run(cid, "npcs", name, "", img, "");
-    pushLibrary(cid);
-    return { id: Number(info.lastInsertRowid), name, img };
+    const info = await run("INSERT INTO library (campaign_id, tab, name, meta, img, notes) VALUES (?,?,?,?,?,?)", cid, "npcs", name, "", img, "");
+    await pushLibrary(cid);
+    return { id: info.lastId, name, img };
   };
   let customs: Threat[] | null = null;
-  const custom = () => (customs ??= customThreats(row.owner_id));
+  const custom = async () => (customs ??= await customThreats(row.owner_id));
 
   switch (a?.type) {
     case "chat": {
@@ -210,7 +225,7 @@ export function runAction(cid: number, user: User, a: any): unknown {
       if (!text) throw new HttpError(400, "Mensagem vazia.");
       if (a.channel === "priv") {
         const peer = isMaster ? Number(a.peer) : user.id;
-        if (!memberRows(cid).some((m) => m.user_id === peer)) throw new HttpError(400, "Jogador inválido.");
+        if (!(await memberRows(cid)).some((m) => m.user_id === peer)) throw new HttpError(400, "Jogador inválido.");
         return addMsg(cid, { userId: user.id, who: myName, scope: "priv", peer, kind: "chat", text, payload: null });
       }
       return addMsg(cid, { userId: user.id, who: myName, scope: "all", peer: null, kind: "chat", text, payload: null });
@@ -229,7 +244,7 @@ export function runAction(cid: number, user: User, a: any): unknown {
       if (a.kind === "npc") {
         master();
         // ameaça do livro (nome), ameaça do acervo do mestre (id) ou NPC solto (nome + imagem enviada)
-        const th = a.custom ? customThreats(row.owner_id).find((c) => c.custom === Number(a.custom)) ?? null : a.threat ? findThreat(String(a.threat)) : null;
+        const th = a.custom ? (await custom()).find((c) => c.custom === Number(a.custom)) ?? null : a.threat ? findThreat(String(a.threat)) : null;
         if ((a.custom || a.threat) && !th) throw new HttpError(404, "Ameaça não encontrada.");
         const key = th ? (th.custom ? customKey(th.custom) : th.name) : undefined;
         const n = state.tokens.filter((t) => t.threat && t.threat === key).length;
@@ -237,8 +252,8 @@ export function runAction(cid: number, user: User, a: any): unknown {
         // NPC solto: fica ligado a um registro da aba NPCs (o indicado, ou um novo), para o mestre editar imagem e observações.
         let lib: { id: number; name: string; img: string | null } | undefined;
         if (!th) {
-          lib = a.lib ? (db().prepare("SELECT id, name, img FROM library WHERE id = ? AND campaign_id = ? AND tab = 'npcs'").get(Number(a.lib), cid) as typeof lib) : undefined;
-          if (!lib) lib = newNpc(str(a.name, 40) || "NPC", fileUrl(a.img));
+          lib = a.lib ? await get<typeof lib>("SELECT id, name, img FROM library WHERE id = ? AND campaign_id = ? AND tab = 'npcs'", Number(a.lib), cid) : undefined;
+          if (!lib) lib = await newNpc(str(a.name, 40) || "NPC", fileUrl(a.img));
         }
         state.tokens.push({ id: newId(), kind: "npc", name: th ? th.name + (n ? " " + (n + 1) : "") : lib!.name.slice(0, 40), threat: key, el: th?.el, img: th ? th.img : lib!.img, lib: lib?.id,
           shape: cut ? "free" : "circle", cut, size: (th && (SIZE_TOKEN[th.size] as Token["size"])) || "m", x: 60 + Math.random() * 20, y: 30 + Math.random() * 30, rings: [], pv: th?.pv, pvMax: th?.pv, def: th?.def });
@@ -256,7 +271,7 @@ export function runAction(cid: number, user: User, a: any): unknown {
       master();
       const t = token(String(a.id));
       if (t.kind !== "npc" || t.threat) throw new HttpError(400, "Este token não é um NPC.");
-      if (!t.lib || !db().prepare("SELECT 1 FROM library WHERE id = ? AND campaign_id = ?").get(t.lib, cid)) { t.lib = newNpc(t.name, t.img ?? null, false).id; commit(); }
+      if (!t.lib || !(await get("SELECT 1 FROM library WHERE id = ? AND campaign_id = ?", t.lib, cid))) { t.lib = (await newNpc(t.name, t.img ?? null, false)).id; await commit(); }
       return { lib: t.lib };
     }
     case "token.move": {
@@ -273,7 +288,7 @@ export function runAction(cid: number, user: User, a: any): unknown {
       if (["s", "m", "l", "xl"].includes(p.size)) t.size = p.size;
       if (isMaster) {
         if (Array.isArray(p.rings)) t.rings = p.rings.slice(0, 8).map((r: any) => ({ t: r.t === "buff" ? "buff" : "debuff", l: str(r.l, 24) })).filter((r: Ring) => r.l);
-        if (p.name !== undefined) { t.name = str(p.name, 40) || t.name; if (t.lib) { db().prepare("UPDATE library SET name = ? WHERE id = ? AND campaign_id = ?").run(t.name, t.lib, cid); pushLibrary(cid); } }
+        if (p.name !== undefined) { t.name = str(p.name, 40) || t.name; if (t.lib) { await run("UPDATE library SET name = ? WHERE id = ? AND campaign_id = ?", t.name, t.lib, cid); await pushLibrary(cid); } }
         if (p.pvMax !== undefined && t.kind === "npc") { t.pvMax = clamp(p.pvMax, 1, 99999); t.pv = Math.min(t.pv ?? t.pvMax, t.pvMax); }
         if (p.pv !== undefined && t.kind === "npc") t.pv = clamp(p.pv, 0, t.pvMax ?? 9999);
       }
@@ -289,12 +304,13 @@ export function runAction(cid: number, user: User, a: any): unknown {
     }
     case "combat.init": {
       master();
-      const members = memberRows(cid);
+      const members = await memberRows(cid);
+      const combatCustoms = await custom();
       const lines: string[] = [];
       state.combat.order = state.tokens.map((t) => {
         let expr: string | null = "1d20";
         if (t.kind === "pc") { const m = members.find((x) => x.user_id === t.userId); if (m?.sdata) expr = compute(normalizeSheet(JSON.parse(m.sdata))).skill("Iniciativa").expr; }
-        else if (t.threat) expr = threatExpr(resolveThreat(t.threat, custom())?.skills[1] || "") || "1d20";
+        else if (t.threat) expr = threatExpr(resolveThreat(t.threat, combatCustoms)?.skills[1] || "") || "1d20";
         const r = rollDice("Iniciativa", expr!, "test")!;
         if (t.kind === "pc") lines.push(`${t.name} ${r.total}`);
         return { tokenId: t.id, name: t.name, init: r.total, kind: t.kind };
@@ -370,7 +386,7 @@ export function runAction(cid: number, user: User, a: any): unknown {
       if (a.addTrack && snd(a.addTrack)) m.tracks = [...m.tracks, snd(a.addTrack)!].slice(-12);
       if (a.addSfx && snd(a.addSfx)) m.sfx = [...m.sfx, snd(a.addSfx)!].slice(-24);
       if (a.delSfx !== undefined) m.sfx = m.sfx.filter((_, i) => i !== Number(a.delSfx));
-      if (a.sfx !== undefined) { const fx = m.sfx[Number(a.sfx)]; if (fx) publish(cid, "sfx", () => fx); return; }
+      if (a.sfx !== undefined) { const fx = m.sfx[Number(a.sfx)]; if (fx) { m.fx = { url: fx.url, n: (m.fx?.n ?? 0) + 1 }; await commit(); } return; }
       return commit();
     }
     case "lib.add": {
@@ -378,31 +394,31 @@ export function runAction(cid: number, user: User, a: any): unknown {
       const tab = a.tab === "itens" ? "itens" : "npcs";
       const name = str(a.name, 60);
       if (!name) throw new HttpError(400, "Dê um nome.");
-      db().prepare("INSERT INTO library (campaign_id, tab, name, meta, el, img, notes) VALUES (?,?,?,?,?,?,?)").run(cid, tab, name, str(a.meta, 2000), a.el ? str(a.el, 20) : null, fileUrl(a.img), str(a.notes, 4000));
-      return pushLibrary(cid);
+      await run("INSERT INTO library (campaign_id, tab, name, meta, el, img, notes) VALUES (?,?,?,?,?,?,?)", cid, tab, name, str(a.meta, 2000), a.el ? str(a.el, 20) : null, fileUrl(a.img), str(a.notes, 4000));
+      return await pushLibrary(cid);
     }
     case "lib.update": {
       master();
       const name = str(a.name, 60);
       if (!name) throw new HttpError(400, "Dê um nome.");
-      const info = db().prepare("UPDATE library SET name = ?, meta = ?, img = ?, notes = ? WHERE id = ? AND campaign_id = ?").run(name, str(a.meta, 2000), fileUrl(a.img), str(a.notes, 4000), Number(a.id), cid);
+      const info = await run("UPDATE library SET name = ?, meta = ?, img = ?, notes = ? WHERE id = ? AND campaign_id = ?", name, str(a.meta, 2000), fileUrl(a.img), str(a.notes, 4000), Number(a.id), cid);
       if (!info.changes) throw new HttpError(404, "Não encontrado.");
       // tokens ligados a este NPC acompanham nome e imagem
       const linked = state.tokens.filter((t) => t.lib === Number(a.id));
-      if (linked.length) { for (const t of linked) { t.name = name.slice(0, 40); t.img = fileUrl(a.img); if (!t.img && t.shape === "free") t.shape = "circle"; } commit(); }
-      return pushLibrary(cid);
+      if (linked.length) { for (const t of linked) { t.name = name.slice(0, 40); t.img = fileUrl(a.img); if (!t.img && t.shape === "free") t.shape = "circle"; } await commit(); }
+      return await pushLibrary(cid);
     }
     case "lib.show": {
       // Mostra um NPC / entrega um item para todos, para um jogador, ou oculta de novo.
       master();
-      const it = db().prepare("SELECT id, tab, name FROM library WHERE id = ? AND campaign_id = ?").get(Number(a.id), cid) as { id: number; tab: string; name: string } | undefined;
+      const it = await get<{ id: number; tab: string; name: string }>("SELECT id, tab, name FROM library WHERE id = ? AND campaign_id = ?", Number(a.id), cid);
       if (!it) throw new HttpError(404, "Não encontrado.");
       const vis = a.vis === "user" ? "user" : a.vis === "gm" ? "gm" : "all";
       const peer = vis === "user" ? Number(a.peer) : null;
-      const who = peer ? memberRows(cid).find((m) => m.user_id === peer) : null;
+      const who = peer ? (await memberRows(cid)).find((m) => m.user_id === peer) : null;
       if (vis === "user" && !who) throw new HttpError(400, "Jogador inválido.");
-      db().prepare("UPDATE library SET vis = ?, peer = ? WHERE id = ?").run(vis, peer, it.id);
-      pushLibrary(cid);
+      await run("UPDATE library SET vis = ?, peer = ? WHERE id = ?", vis, peer, it.id);
+      await pushLibrary(cid);
       const verb = it.tab === "itens" ? "entregou" : "mostrou";
       if (vis === "all") system(cid, `O mestre ${verb} ${it.name} para todos.`);
       if (vis === "user" && peer) addMsg(cid, { userId: null, who: "Sistema", scope: "priv", peer, kind: "system", text: `O mestre ${verb} ${it.name} só para você.`, payload: null });
@@ -410,8 +426,8 @@ export function runAction(cid: number, user: User, a: any): unknown {
     }
     case "lib.remove": {
       master();
-      db().prepare("DELETE FROM library WHERE id = ? AND campaign_id = ?").run(Number(a.id), cid);
-      return pushLibrary(cid);
+      await run("DELETE FROM library WHERE id = ? AND campaign_id = ?", Number(a.id), cid);
+      return await pushLibrary(cid);
     }
     case "episode": {
       master();
@@ -430,42 +446,42 @@ export function runAction(cid: number, user: User, a: any): unknown {
       if (!text) throw new HttpError(400, "Escreva a pista.");
       const kind = isMaster && (a.kind === "principal" || a.kind === "complementar") ? a.kind : "nota";
       const vis = isMaster && kind !== "nota" ? (a.vis === "all" ? "all" : "gm") : "all";
-      db().prepare("INSERT INTO clues (campaign_id, kind, text, by_name, vis) VALUES (?,?,?,?,?)").run(cid, kind, text, myName, vis);
-      return pushClues(cid);
+      await run("INSERT INTO clues (campaign_id, kind, text, by_name, vis) VALUES (?,?,?,?,?)", cid, kind, text, myName, vis);
+      return await pushClues(cid);
     }
     case "clue.reveal": {
       master();
       const vis = a.vis === "user" ? "user" : a.vis === "gm" ? "gm" : "all";
       const peer = vis === "user" ? Number(a.peer) : null;
       const by = vis === "gm" ? null : str(a.by, 60) || null;
-      db().prepare("UPDATE clues SET vis = ?, peer = ?, by_name = COALESCE(?, by_name) WHERE id = ? AND campaign_id = ?").run(vis, peer, by, Number(a.id), cid);
-      pushClues(cid);
+      await run("UPDATE clues SET vis = ?, peer = ?, by_name = COALESCE(?, by_name) WHERE id = ? AND campaign_id = ?", vis, peer, by, Number(a.id), cid);
+      await pushClues(cid);
       if (vis === "user" && peer) addMsg(cid, { userId: null, who: "Sistema", scope: "priv", peer, kind: "system", text: "O mestre revelou uma pista só para você. Veja em Pistas.", payload: null });
       if (vis === "all") system(cid, "O mestre revelou uma pista para todos. Veja em Pistas.");
       return;
     }
     case "clue.remove": {
-      const c = db().prepare("SELECT kind, by_name FROM clues WHERE id = ? AND campaign_id = ?").get(Number(a.id), cid) as { kind: string; by_name: string } | undefined;
+      const c = await get<{ kind: string; by_name: string }>("SELECT kind, by_name FROM clues WHERE id = ? AND campaign_id = ?", Number(a.id), cid);
       if (!c) return;
       if (!isMaster && !(c.kind === "nota" && c.by_name === myName)) throw new HttpError(403, "Você não pode apagar isto.");
-      db().prepare("DELETE FROM clues WHERE id = ?").run(Number(a.id));
-      return pushClues(cid);
+      await run("DELETE FROM clues WHERE id = ?", Number(a.id));
+      return await pushClues(cid);
     }
     case "res": {
       // Altera PV/PE/SAN atuais de uma ficha da mesa (dono ou mestre).
-      const m = memberRows(cid).find((x) => x.sheet_id === Number(a.sheetId));
+      const m = (await memberRows(cid)).find((x) => x.sheet_id === Number(a.sheetId));
       if (!m || !m.sdata) throw new HttpError(404, "Ficha não está nesta mesa.");
       if (!isMaster && m.user_id !== user.id) throw new HttpError(403, "Esta ficha não é sua.");
       const s = normalizeSheet(JSON.parse(m.sdata));
       const k = a.k as "pv" | "pe" | "san";
       if (!["pv", "pe", "san"].includes(k)) throw new HttpError(400, "Recurso inválido.");
       s.cur[k] = clamp(a.v, 0, compute(s).max[k]);
-      db().prepare("UPDATE sheets SET data = ?, updated_at = datetime('now') WHERE id = ?").run(JSON.stringify(s), m.sheet_id);
-      return pushMembers(cid);
+      await run("UPDATE sheets SET data = ?, updated_at = datetime('now') WHERE id = ?", JSON.stringify(s), m.sheet_id);
+      return await pushMembers(cid);
     }
     case "cast": {
       // Conjura um ritual da ficha: gasta PE e avisa a mesa.
-      const m = memberRows(cid).find((x) => x.sheet_id === Number(a.sheetId));
+      const m = (await memberRows(cid)).find((x) => x.sheet_id === Number(a.sheetId));
       if (!m || !m.sdata) throw new HttpError(404, "Ficha não está nesta mesa.");
       if (!isMaster && m.user_id !== user.id) throw new HttpError(403, "Esta ficha não é sua.");
       const s = normalizeSheet(JSON.parse(m.sdata));
@@ -474,16 +490,16 @@ export function runAction(cid: number, user: User, a: any): unknown {
       const cost = [1, 3, 6, 10][r.circ - 1] ?? 1, pe = currentRes(s).pe;
       if (pe < cost) throw new HttpError(400, "PE insuficiente para conjurar.");
       s.cur.pe = pe - cost;
-      db().prepare("UPDATE sheets SET data = ?, updated_at = datetime('now') WHERE id = ?").run(JSON.stringify(s), m.sheet_id);
-      pushMembers(cid);
+      await run("UPDATE sheets SET data = ?, updated_at = datetime('now') WHERE id = ?", JSON.stringify(s), m.sheet_id);
+      await pushMembers(cid);
       return addMsg(cid, { userId: null, who: "Ritual · " + (r.el || "Sem elemento"), scope: "all", peer: null, kind: "system", text: `${s.name || m.username} conjurou ${r.nome || "um ritual"} (${r.circ}º círculo) · −${cost} PE`, payload: null });
     }
     case "sheet.pick": {
       if (isMaster) throw new HttpError(400, "O mestre não joga com ficha.");
       const sid = Number(a.sheetId);
-      const sh = db().prepare("SELECT data FROM sheets WHERE id = ? AND user_id = ?").get(sid, user.id) as { data: string } | undefined;
+      const sh = await get<{ data: string }>("SELECT data FROM sheets WHERE id = ? AND user_id = ?", sid, user.id);
       if (!sh) throw new HttpError(404, "Ficha não encontrada.");
-      db().prepare("UPDATE members SET sheet_id = ? WHERE campaign_id = ? AND user_id = ?").run(sid, cid, user.id);
+      await run("UPDATE members SET sheet_id = ? WHERE campaign_id = ? AND user_id = ?", sid, cid, user.id);
       const s = normalizeSheet(JSON.parse(sh.data));
       const t = state.tokens.find((x) => x.kind === "pc" && x.userId === user.id);
       if (t) { t.name = s.name || user.username; t.sheetId = sid; t.img = s.portrait ? "/api/files/" + s.portrait : null; commit(); }
@@ -495,10 +511,10 @@ export function runAction(cid: number, user: User, a: any): unknown {
   }
 }
 
-export function newCode() {
+export async function newCode(): Promise<string> {
   const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   for (;;) {
     const code = Array.from(randomBytes(6), (b) => abc[b % abc.length]).join("");
-    if (!db().prepare("SELECT 1 FROM campaigns WHERE code = ?").get(code)) return code;
+    if (!(await get("SELECT 1 FROM campaigns WHERE code = ?", code))) return code;
   }
 }

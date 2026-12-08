@@ -10,7 +10,7 @@ export default async function Acervo() {
   return (
     <>
       <Header username={user.username} />
-      <AcervoClient initial={vaultOf(user.id)} />
+      <AcervoClient initial={await vaultOf(user.id)} />
     </>
   );
 }

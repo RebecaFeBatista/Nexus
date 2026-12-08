@@ -1,7 +1,20 @@
 import { api, body } from "@/lib/http";
-import { runAction } from "@/lib/mesa";
+import { Conflict, HttpError, runAction, tableView } from "@/lib/mesa";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-// Todas as ações da mesa (chat, dados, tokens, combate, pistas...) passam por aqui; o resultado chega a todos por SSE.
-export const POST = api<Ctx>(async (req, user, { params }) => ({ ok: true, result: runAction(Number((await params).id), user, await body(req)) ?? null }));
+// Todas as ações da mesa passam por aqui; o view devolvido evita esperar a próxima consulta.
+export const POST = api<Ctx>(async (req, user, { params }) => {
+  const cid = Number((await params).id);
+  const action = await body(req);
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      const result = await runAction(cid, user, action);
+      return { ok: true, result: result ?? null, view: await tableView(cid, user) };
+    } catch (e) {
+      if (e instanceof Conflict && attempt < 3) continue;
+      throw e;
+    }
+  }
+  throw new HttpError(409, "A mesa mudou, tente de novo.");
+});

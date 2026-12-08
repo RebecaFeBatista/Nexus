@@ -16,6 +16,7 @@ import { SheetDrawer } from "./SheetDrawer";
 import { RightPanel, type RightTab } from "./RightPanel";
 import { CombatPanel, MediaTray } from "./MasterPanels";
 import { useMedia, tracksOf } from "./useMedia";
+import { useSync } from "./useSync";
 import { Avatar, BTN, FONT, GOLD, OUTLINE, panel, railBtn, SHADOW, useSize, vertical } from "./ui";
 
 const DICE = [4, 6, 8, 10, 12, 20];
@@ -53,7 +54,6 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
   const [history, setHistory] = useState<RollResult[]>([]);
   const [hiddenRoll, setHiddenRoll] = useState(false);
   const [toast, setToast] = useState("");
-  const [live, setLive] = useState(false);
   const [showCode, setShowCode] = useState(false);
   const [modal, setModal] = useState<"" | "invite" | "episode">("");
   const [sfx, setSfx] = useState<{ url: string; n: number } | null>(null);
@@ -63,34 +63,30 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
 
   const say = useCallback((t: string) => { setToast(t); setTimeout(() => setToast((cur) => (cur === t ? "" : cur)), 4000); }, []);
   const act = useCallback(async <T = unknown,>(type: string, payload: Record<string, unknown> = {}): Promise<T | null> => {
-    try { return (await call<{ result: T }>(`/api/campaigns/${id}/action`, "POST", { type, ...payload })).result; }
+    try {
+      const out = await call<{ result: T; view: TableView }>(`/api/campaigns/${id}/action`, "POST", { type, ...payload });
+      if (out.view) setV(out.view);
+      return out.result;
+    }
     catch (e) { say((e as Error).message); return null; }
   }, [id, say]);
 
-  // ---- tempo real (SSE) ----
-  useEffect(() => {
-    const es = new EventSource(`/api/campaigns/${id}/events`);
-    let first = true;
-    const on = <T,>(ev: string, fn: (d: T) => void) => es.addEventListener(ev, (e) => fn(JSON.parse((e as MessageEvent).data) as T));
-    es.addEventListener("hello", () => {
-      setLive(true);
-      if (!first) call<TableView>(`/api/campaigns/${id}`).then(setV).catch(() => {}); // reconectou: ressincroniza
-      first = false;
+  const onSyncedView = useCallback((next: TableView, prev: TableView) => {
+    setV((cur) => {
+      for (const m of next.messages) {
+        if (m.userId !== me.id && !prev.messages.some((x) => x.id === m.id)) {
+          const k = m.scope === "priv" ? "priv:" + m.peer : "all", s = seen.current;
+          if (!(s.right && s.tab === "chat" && s.chan === k)) setUnread((u) => ({ ...u, [k]: (u[k] || 0) + 1 }));
+        }
+      }
+      const nextFx = next.state.media.fx;
+      if (nextFx?.n && nextFx.n !== prev.state.media.fx?.n) {
+        setSfx({ url: nextFx.url, n: nextFx.n });
+      }
+      return next;
     });
-    on<TableState>("state", (state) => setV((c) => ({ ...c, state })));
-    on<MemberView[]>("members", (members) => setV((c) => ({ ...c, members })));
-    on<{ clues: Clue[]; hiddenClues: number }>("clues", (d) => setV((c) => ({ ...c, ...d })));
-    on<LibItem[]>("library", (library) => setV((c) => ({ ...c, library })));
-    on<number[]>("presence", (onlineIds) => setV((c) => ({ ...c, onlineIds, members: c.members.map((m) => ({ ...m, online: onlineIds.includes(m.userId) })) })));
-    on<{ url: string }>("sfx", (d) => setSfx((p) => ({ url: d.url, n: (p?.n || 0) + 1 })));
-    on<Msg>("msg", (m) => {
-      setV((c) => (c.messages.some((x) => x.id === m.id) ? c : { ...c, messages: [...c.messages, m].slice(-400) }));
-      const k = m.scope === "priv" ? "priv:" + m.peer : "all", s = seen.current;
-      if (m.userId !== me.id && !(s.right && s.tab === "chat" && s.chan === k)) setUnread((u) => ({ ...u, [k]: (u[k] || 0) + 1 }));
-    });
-    es.onerror = () => setLive(false);
-    return () => es.close();
-  }, [id, me.id]);
+  }, [me.id]);
+  const { live } = useSync(id, initial, onSyncedView);
 
   const { state } = v;
   const media = state.media;

@@ -1,120 +1,63 @@
-import Database from "better-sqlite3";
+import { createClient, type Client, type InValue } from "@libsql/client";
 import fs from "node:fs";
 import path from "node:path";
+import { SCHEMA } from "./schema";
 
-// Banco embutido: um arquivo SQLite em ./data/nexus.db (criado sozinho na primeira execução).
-const g = globalThis as unknown as { __nexusDb?: Database.Database };
+const g = globalThis as unknown as { __nexusDb?: Client; __nexusSchema?: Promise<void> };
 
-function open() {
-  const dir = path.join(process.cwd(), "data");
-  fs.mkdirSync(dir, { recursive: true });
-  const db = new Database(process.env.NEXUS_DB || path.join(dir, "nexus.db"));
-  db.pragma("journal_mode = WAL");
-  db.pragma("foreign_keys = ON");
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS users (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      username TEXT NOT NULL UNIQUE COLLATE NOCASE,
-      pass_hash TEXT NOT NULL,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-    CREATE TABLE IF NOT EXISTS sessions (
-      token TEXT PRIMARY KEY,
-      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-    CREATE TABLE IF NOT EXISTS sheets (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      data TEXT NOT NULL,
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-    CREATE TABLE IF NOT EXISTS campaigns (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      name TEXT NOT NULL,
-      code TEXT NOT NULL UNIQUE,
-      data TEXT NOT NULL,
-      state TEXT NOT NULL,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-    CREATE TABLE IF NOT EXISTS members (
-      campaign_id INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
-      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      sheet_id INTEGER REFERENCES sheets(id) ON DELETE SET NULL,
-      joined_at TEXT NOT NULL DEFAULT (datetime('now')),
-      PRIMARY KEY (campaign_id, user_id)
-    );
-    CREATE TABLE IF NOT EXISTS messages (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      campaign_id INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
-      user_id INTEGER,
-      who TEXT NOT NULL,
-      scope TEXT NOT NULL,          -- 'all' | 'priv' (jogador <-> mestre) | 'gm' (só o mestre)
-      peer INTEGER,                 -- jogador do canal privado
-      kind TEXT NOT NULL,           -- 'chat' | 'roll' | 'system'
-      text TEXT NOT NULL,
-      payload TEXT,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-    CREATE INDEX IF NOT EXISTS idx_messages_campaign ON messages(campaign_id, id);
-    CREATE TABLE IF NOT EXISTS clues (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      campaign_id INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
-      kind TEXT NOT NULL,           -- 'principal' | 'complementar' | 'nota'
-      text TEXT NOT NULL,
-      by_name TEXT,
-      vis TEXT NOT NULL,            -- 'all' | 'gm' (não descoberta) | 'user'
-      peer INTEGER,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-    CREATE TABLE IF NOT EXISTS campaign_threats (
-      campaign_id INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
-      threat TEXT NOT NULL,
-      PRIMARY KEY (campaign_id, threat)
-    );
-    CREATE TABLE IF NOT EXISTS files (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      user_id INTEGER NOT NULL,
-      mime TEXT NOT NULL,
-      data BLOB NOT NULL,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-    CREATE TABLE IF NOT EXISTS invites (
-      campaign_id INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
-      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      status TEXT NOT NULL DEFAULT 'pendente',   -- 'pendente' | 'aceitou'
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      PRIMARY KEY (campaign_id, user_id)
-    );
-    CREATE TABLE IF NOT EXISTS library (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      campaign_id INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
-      tab TEXT NOT NULL,            -- 'npcs' | 'itens'
-      name TEXT NOT NULL,
-      meta TEXT NOT NULL DEFAULT '',
-      el TEXT,
-      vis TEXT NOT NULL DEFAULT 'gm',  -- 'gm' (oculto) | 'all' | 'user'
-      peer INTEGER
-    );
-    CREATE TABLE IF NOT EXISTS vault (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      kind TEXT NOT NULL,           -- 'npc' | 'ameaca' | 'item' | 'pista' | 'mapa'
-      name TEXT NOT NULL,
-      data TEXT NOT NULL,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-    CREATE INDEX IF NOT EXISTS idx_vault_user ON vault(user_id, kind);
-  `);
-  // colunas que entraram depois da primeira versão
-  const cols = (db.prepare("PRAGMA table_info(library)").all() as { name: string }[]).map((c) => c.name);
-  if (!cols.includes("img")) db.exec("ALTER TABLE library ADD COLUMN img TEXT");
-  if (!cols.includes("notes")) db.exec("ALTER TABLE library ADD COLUMN notes TEXT NOT NULL DEFAULT ''");
-  return db;
+function open(): Client {
+  const url = process.env.TURSO_DATABASE_URL;
+  if (!url) {
+    if (process.env.NODE_ENV === "production") throw new Error("TURSO_DATABASE_URL é obrigatória em produção.");
+    const dir = path.join(process.cwd(), "data");
+    fs.mkdirSync(dir, { recursive: true });
+    return createClient({ url: "file:" + path.join(dir, "nexus.db") });
+  }
+  return createClient({ url, authToken: process.env.TURSO_AUTH_TOKEN });
 }
 
-export function db() {
+async function ensureSchema(client: Client) {
+  await client.execute("PRAGMA foreign_keys = ON");
+  for (const sql of SCHEMA) await client.execute(sql);
+  const library = await client.execute("PRAGMA table_info(library)");
+  const libraryCols = new Set(library.rows.map((row) => String(row.name)));
+  if (!libraryCols.has("img")) await client.execute("ALTER TABLE library ADD COLUMN img TEXT");
+  if (!libraryCols.has("notes")) await client.execute("ALTER TABLE library ADD COLUMN notes TEXT NOT NULL DEFAULT ''");
+  const campaigns = await client.execute("PRAGMA table_info(campaigns)");
+  if (!campaigns.rows.some((row) => String(row.name) === "rev")) await client.execute("ALTER TABLE campaigns ADD COLUMN rev INTEGER NOT NULL DEFAULT 0");
+}
+
+function client(): Client {
   if (!g.__nexusDb) g.__nexusDb = open();
   return g.__nexusDb;
+}
+
+async function ensureDevelopmentSchema() {
+  if (process.env.NODE_ENV !== "production") {
+    if (!g.__nexusSchema) g.__nexusSchema = ensureSchema(client());
+    await g.__nexusSchema;
+  }
+}
+
+export async function all<T>(sql: string, ...args: unknown[]): Promise<T[]> {
+  await ensureDevelopmentSchema();
+  const result = await client().execute({ sql, args: args as InValue[] });
+  return result.rows as unknown as T[];
+}
+
+export async function get<T>(sql: string, ...args: unknown[]): Promise<T | undefined> {
+  await ensureDevelopmentSchema();
+  const result = await client().execute({ sql, args: args as InValue[] });
+  return result.rows[0] as unknown as T | undefined;
+}
+
+export async function run(sql: string, ...args: unknown[]): Promise<{ changes: number; lastId: number }> {
+  await ensureDevelopmentSchema();
+  const result = await client().execute({ sql, args: args as InValue[] });
+  return { changes: Number(result.rowsAffected), lastId: result.lastInsertRowid == null ? 0 : Number(result.lastInsertRowid) };
+}
+
+export async function batch(stmts: { sql: string; args?: unknown[] }[]): Promise<void> {
+  await ensureDevelopmentSchema();
+  await client().batch(stmts.map((s) => ({ sql: s.sql, args: (s.args ?? []) as InValue[] })), "write");
 }

@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
-import { db } from "./db";
+import { get, run } from "./db";
 
 export type User = { id: number; username: string };
 const COOKIE = "nexus_session";
@@ -21,23 +21,21 @@ export function checkPassword(password: string, stored: string) {
 
 export async function startSession(userId: number) {
   const token = randomBytes(32).toString("hex");
-  db().prepare("INSERT INTO sessions (token, user_id) VALUES (?, ?)").run(token, userId);
-  (await cookies()).set(COOKIE, token, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 30 });
+  await run("INSERT INTO sessions (token, user_id) VALUES (?, ?)", token, userId);
+  (await cookies()).set(COOKIE, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 30 });
 }
 
 export async function endSession() {
   const jar = await cookies();
   const token = jar.get(COOKIE)?.value;
-  if (token) db().prepare("DELETE FROM sessions WHERE token = ?").run(token);
+  if (token) await run("DELETE FROM sessions WHERE token = ?", token);
   jar.delete(COOKIE);
 }
 
 export async function getUser(): Promise<User | null> {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
-  const row = db()
-    .prepare("SELECT u.id, u.username FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?")
-    .get(token) as User | undefined;
+  const row = await get<User>("SELECT u.id, u.username FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?", token);
   return row ?? null;
 }
 
