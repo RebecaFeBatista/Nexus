@@ -11,7 +11,7 @@ import { D20 } from "@/components/Icons";
 import { ThemeButton } from "@/components/ThemePicker";
 import {
   ALCANCE, ATTRS, ATTR_FULL, CATEGORIAS, CLASSES, compute, EL_COLOR, ELEMENTS, EXECUCAO, NEX_OPTS, ORIGENS, PATENTES, RITUAL_COST,
-  portraitUrl, rollDice, signed, type Attr, type Classe, type RollResult, type Sheet,
+  generateCharacter, portraitUrl, rollDice, signed, type Attr, type Classe, type RollResult, type Sheet,
   skillAllowance,
 } from "@/lib/rules";
 import { PresetImagePicker } from "@/components/PresetImagePicker";
@@ -80,6 +80,16 @@ export function FichaClient({ id, initial, back }: { id: number; initial: Sheet;
       setNote("Ficha importada do PDF. Confira os ataques e as habilidades: o PDF guarda esses campos como texto livre.");
     } catch (e) { setNote((e as Error).message || "Não consegui ler este PDF."); }
   };
+  const generate = async () => {
+    if (!await ask({
+      title: "Gerar ficha aleatória?",
+      text: "A geração substituirá classe, origem, trilha, atributos, perícias, proficiências, itens, habilidades e rituais. NEX, nome, jogador, retrato e descrição serão mantidos.",
+      ok: "Gerar ficha",
+    })) return;
+    up((cur) => generateCharacter(cur));
+    setEditAttrs(true);
+    setNote("Ficha gerada. Confira os atributos e complete os detalhes do personagem.");
+  };
   const remove = async () => {
     if (!await ask({ title: "Apagar esta ficha?", text: "Não dá para desfazer.", ok: "Apagar", danger: true })) return;
     await call("/api/sheets/" + id, "DELETE");
@@ -109,6 +119,7 @@ export function FichaClient({ id, initial, back }: { id: number; initial: Sheet;
         <label className="btn btn-line cursor-pointer" title="Preenche esta ficha a partir da ficha de agente oficial em PDF editável">Importar PDF
           <input type="file" accept="application/pdf,.pdf" className="sr-only" onChange={(e) => { void importPdf(e.target.files?.[0]); e.target.value = ""; }} />
         </label>
+        <button onClick={() => { void generate(); }} className="btn btn-line">Gerar ficha aleatória</button>
         <button onClick={() => window.print()} className="btn btn-line">Exportar PDF</button>
         <button onClick={save} disabled={status === "saving"} className="btn btn-gold">Salvar ficha</button>
       </header>

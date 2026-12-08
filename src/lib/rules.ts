@@ -61,6 +61,14 @@ export const PORTRAIT_OPTIONS = [
   { src: "/img/personagens/mascara-roxa.png", label: "Máscara roxa" },
   { src: "/img/personagens/investigador.png", label: "Investigador" },
   { src: "/img/personagens/jaqueta-vermelha.png", label: "Jaqueta vermelha" },
+  { src: "/img/personagens/agente-01.png", label: "Agente 1" },
+  { src: "/img/personagens/agente-02.png", label: "Agente 2" },
+  { src: "/img/personagens/agente-03.png", label: "Agente 3" },
+  { src: "/img/personagens/agente-04.png", label: "Agente 4" },
+  { src: "/img/personagens/agente-05.png", label: "Agente 5" },
+  { src: "/img/personagens/agente-06.png", label: "Agente 6" },
+  { src: "/img/personagens/agente-07.png", label: "Agente 7" },
+  { src: "/img/personagens/agente-08.png", label: "Agente 8" },
 ] as const;
 export type Portrait = number | string | null;
 export const portraitUrl = (portrait: Portrait) => {
@@ -118,6 +126,50 @@ export function skillAllowance(s: Sheet): { total: number; usadas: number; texto
   const usadas = SKILLS.filter(([n]) => (s.treino[n] || 0) > 0).length;
   const partes = [c.fixas, `${livres} à sua escolha (${c.livres} + Intelecto)`, origem ? `${origem} da origem` : ""].filter(Boolean);
   return { total: c.nFixas + livres + origem, usadas, texto: `${s.classe}: ${partes.join(", mais ")}.` };
+}
+
+export function generateCharacter(current: Sheet, random: () => number = Math.random): Sheet {
+  const index = (length: number) => Math.min(length - 1, Math.floor(Math.max(0, random()) * length));
+  const pick = <T,>(options: readonly T[]): T => options[index(options.length)]!;
+  const classes = Object.keys(CLASSES) as Classe[];
+  const generated = newSheet(current.player);
+  generated.name = current.name;
+  generated.portrait = current.portrait;
+  generated.desc = { ...current.desc };
+  generated.nex = NEX_OPTS.includes(current.nex) ? current.nex : 5;
+  generated.classe = pick(classes);
+  generated.origem = pick(Object.keys(ORIGENS));
+  generated.trilha = generated.nex >= 10 ? pick(CLASSES[generated.classe].trilhas) : "";
+
+  const attributeLimit = generated.nex < 20 ? 3 : 5;
+  let points = 4 + [20, 50, 80, 95].filter((nex) => generated.nex >= nex).length;
+  while (points > 0) {
+    const available = ATTRS.filter((attr) => generated.attrs[attr] < attributeLimit);
+    if (!available.length) throw new Error("Não foi possível distribuir os pontos de atributo.");
+    generated.attrs[pick(available)] += 1;
+    points -= 1;
+  }
+
+  const originSkills = ORIGENS[generated.origem];
+  const fixedSkills = generated.classe === "Combatente"
+    ? [pick(["Luta", "Pontaria"]), pick(["Fortitude", "Reflexos"])]
+    : generated.classe === "Ocultista" ? ["Ocultismo", "Vontade"] : [];
+  const trained = new Set([...originSkills, ...fixedSkills]);
+  const classSkills = CLASS_SKILLS[generated.classe];
+  const targetSkillCount = classSkills.nFixas + classSkills.livres + generated.attrs.INT + originSkills.length;
+  const availableSkills = SKILLS.map(([name]) => name).filter((name) => !trained.has(name));
+  while (trained.size < targetSkillCount && availableSkills.length) {
+    trained.add(availableSkills.splice(index(availableSkills.length), 1)[0]!);
+  }
+  if (trained.size !== targetSkillCount) throw new Error("Não foi possível distribuir as perícias da ficha.");
+  generated.treino = Object.fromEntries([...trained].map((name) => [name, 5]));
+  generated.profic = generated.classe === "Combatente"
+    ? { simples: true, taticas: true, pesadas: true, protLeves: true, protPesadas: true }
+    : generated.classe === "Especialista"
+      ? { simples: true, taticas: true, pesadas: false, protLeves: true, protPesadas: false }
+      : { simples: true, taticas: false, pesadas: false, protLeves: true, protPesadas: false };
+  generated.cur = { ...compute(generated).max };
+  return generated;
 }
 
 /** Garante que uma ficha vinda do banco/cliente tenha todos os campos. */
