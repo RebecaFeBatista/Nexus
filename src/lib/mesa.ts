@@ -1,6 +1,7 @@
 // Lógica de servidor da mesa: o que cada participante enxerga e as ações em tempo real.
 import { cleanOp, fogShows, FOG_MAX, rotateOp, type FogOp } from "./fog";
 import { cleanGrid, rotateGrid, type Grid } from "./grid";
+import { applyObjOp, objectsFor, rotateObj, type MapObj } from "./objects";
 import { randomBytes } from "node:crypto";
 import { all, get, run } from "./db";
 import { compute, currentRes, normalizeSheet, portraitUrl, rollDice, rollText, type Portrait, type RollResult, type Sheet } from "./rules";
@@ -26,6 +27,8 @@ export type TableState = {
     fog: Record<string, FogOp[]>;
     /** Grade por mapa (só existe se estiver ligada). */
     grids?: Record<string, Grid>;
+    /** Objetos do mestre por mapa (imagens, notas, desenhos). Os jogadores só recebem os visíveis. */
+    objects?: Record<string, MapObj[]>;
     /** Último ponto marcado no mapa: `n` sobe a cada ping para os clientes notarem um novo. */
     ping?: { x: number; y: number; by: string; n: number } };
   ep: { serie: number; missao: number; episodio: number };
@@ -132,13 +135,13 @@ async function membersFor(cid: number, data: CampData, viewerId: number, isMaste
 
 function stateFor(state: TableState, isMaster: boolean): TableState {
   if (isMaster) return state;
-  if (state.scene.hidden) return { ...state, tokens: [], scene: { ...state.scene, map: null, maps: [], crops: {}, fog: {}, grids: undefined, ping: undefined }, combat: { ...state.combat, order: [] } };
+  if (state.scene.hidden) return { ...state, tokens: [], scene: { ...state.scene, map: null, maps: [], crops: {}, fog: {}, grids: undefined, ping: undefined, objects: undefined }, combat: { ...state.combat, order: [] } };
   // sob a névoa o jogador não recebe os NPCs/ameaças (nem na iniciativa); os agentes sempre aparecem
   const ops = state.scene.map ? state.scene.fog[state.scene.map] : undefined;
   const tokens = state.tokens.filter((t) => t.kind === "pc" || fogShows(ops, t.x, t.y));
   const seen = new Set(tokens.map((t) => t.id));
   return { ...state, tokens: tokens.map((t) => (t.kind === "npc" ? { ...t, pv: undefined, pvMax: undefined, def: undefined } : t)),
-    combat: { ...state.combat, order: state.combat.order.filter((o) => seen.has(o.tokenId)) }, scene: { ...state.scene, fog: ops && state.scene.map ? { [state.scene.map]: ops } : {} } };
+    combat: { ...state.combat, order: state.combat.order.filter((o) => seen.has(o.tokenId)) }, scene: { ...state.scene, fog: ops && state.scene.map ? { [state.scene.map]: ops } : {}, objects: state.scene.map && state.scene.objects?.[state.scene.map] ? { [state.scene.map]: objectsFor(state.scene.objects[state.scene.map], false) } : undefined } };
 }
 
 type MsgRow = { id: number; user_id: number | null; who: string; scope: Msg["scope"]; peer: number | null; kind: Msg["kind"]; text: string; payload: string | null; created_at: string };
@@ -360,6 +363,8 @@ export async function runAction(cid: number, user: User, a: any): Promise<unknow
         if (fog) state.scene.fog[key] = fog.map(rotateOp);
         const grid = state.scene.grids?.[key];
         if (grid) state.scene.grids![key] = rotateGrid(grid);
+        const objs = state.scene.objects?.[key];
+        if (objs) state.scene.objects![key] = objs.map(rotateObj);
         const c = state.scene.crops[key];
         if (c) state.scene.crops[key] = { t: c.l, r: c.t, b: c.r, l: c.b };
       }
@@ -476,6 +481,18 @@ export async function runAction(cid: number, user: User, a: any): Promise<unknow
       if (!isMaster && !(c.kind === "nota" && c.by_name === myName)) throw new HttpError(403, "Você não pode apagar isto.");
       await run("DELETE FROM clues WHERE id = ?", Number(a.id));
       return await pushClues(cid);
+    }
+    case "obj": {
+      // Objetos do mapa atual: pôr, mover, redimensionar, mostrar/ocultar, apagar (só o mestre)
+      master();
+      const key = state.scene.map;
+      if (!key) return;
+      const all = (state.scene.objects ??= {}), cur = all[key] || [];
+      const next = applyObjOp(cur, a.op, () => randomBytes(4).toString("hex"));
+      if (next === cur) return;
+      if (next.length) all[key] = next; else delete all[key];
+      await commit();
+      return;
     }
     case "ping": {
       // Marca um ponto do mapa para todos (qualquer participante).

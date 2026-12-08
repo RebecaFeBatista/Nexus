@@ -6,12 +6,15 @@ import { GRID_DEFAULT, GRID_MAX, GRID_MIN, measure, type Grid } from "@/lib/grid
 import { EL_COLOR } from "@/lib/rules";
 import { ElementIcon } from "@/components/ElementIcon";
 import { Icon, I } from "@/components/Icons";
+import type { MapObj } from "@/lib/objects";
+import { ObjectArt, ObjectButton, ObjectModeBar, ObjectOverlay, useObjTools, type ObjOp } from "./MapObjects";
 import { clamp, FONT, initials } from "./ui";
 
 const SIZES = { s: 3, m: 4.5, l: 6.5, xl: 9 }; // largura do token em % da largura do mapa
 const RINGC = { buff: "#7FB069", debuff: "#E06A4E" };
 const ZB: React.CSSProperties = { width: 34, height: 34, borderRadius: 8, border: "1px solid var(--color-line)", background: "var(--color-bg)", color: "var(--color-text)", cursor: "pointer", font: `600 16px ${FONT}` };
 const NOCROP: Crop = { l: 0, t: 0, r: 0, b: 0 };
+const NOOBJ: MapObj[] = [];
 
 type Props = {
   state: TableState; isMaster: boolean; meId: number; selected: string | null; turnToken: string | null;
@@ -21,13 +24,15 @@ type Props = {
   onFog?: (f: { on?: boolean; add?: FogOp; undo?: boolean; clear?: boolean; all?: boolean }) => void;
   /** Grade (mestre): liga com um tamanho ou desliga com null. */
   onGrid?: (g: Grid | null) => void;
+  /** Objetos do mapa (mestre): pôr, mover, redimensionar, mostrar/ocultar, apagar. */
+  onObj?: (op: ObjOp) => void;
   /** Marca um ponto do mapa para todos (duplo clique). */
   onPing?: (x: number, y: number) => void;
   border: string; glow?: string; children?: React.ReactNode;
 };
 
 /** Mapa da cena: tokens arrastáveis, zoom, pan e (para o mestre) recorte. Posições em % do mapa, iguais para todos. */
-export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect, onEdit, onMove, onRemove, onCrop, onRotate, onBackground, onFog, onGrid, onPing, border, glow, children }: Props) {
+export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect, onEdit, onMove, onRemove, onCrop, onRotate, onBackground, onFog, onGrid, onObj, onPing, border, glow, children }: Props) {
   const layer = useRef<HTMLDivElement>(null);
   const view = useRef<HTMLDivElement>(null);
   const [ratio, setRatio] = useState(16 / 9);
@@ -53,6 +58,9 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
   const cropped = !!(saved.l || saved.t || saved.r || saved.b);
   const fog = map ? state.scene.fog?.[map] : undefined;
   const grid = map ? state.scene.grids?.[map] : undefined;
+  const objs = (map && state.scene.objects?.[map]) || NOOBJ;
+  const ot = useObjTools();
+  const objPt = (e: { clientX: number; clientY: number }) => fogPt(e as React.PointerEvent);
   // régua: só na tela de quem mede; some ao soltar
   const [ruler, setRuler] = useState(false);
   const [rule, setRule] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
@@ -165,12 +173,13 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
       onPointerDown={(e) => { if (e.target === e.currentTarget) { onSelect(null); onBackground?.(); } }}>
       <div ref={layer} data-scene=""
         onDoubleClick={(e) => { if (!onPing || !map || cropping || (e.target !== e.currentTarget && !(e.target as HTMLElement).dataset.bg)) return; const r = e.currentTarget.getBoundingClientRect(); onPing(clamp(((e.clientX - r.left) / r.width) * 100, 0, 100), clamp(((e.clientY - r.top) / r.height) * 100, 0, 100)); }}
-        onPointerDown={(e) => { if (e.target !== e.currentTarget && !(e.target as HTMLElement).dataset.bg) return; onSelect(null); onBackground?.(); if (locked) return; e.currentTarget.setPointerCapture(e.pointerId); panRef.current = { x: pan.x, y: pan.y, px: e.clientX, py: e.clientY }; setPanning(true); }}
+        onPointerDown={(e) => { if (e.target !== e.currentTarget && !(e.target as HTMLElement).dataset.bg) return; onSelect(null); ot.setSel([]); onBackground?.(); if (locked) return; e.currentTarget.setPointerCapture(e.pointerId); panRef.current = { x: pan.x, y: pan.y, px: e.clientX, py: e.clientY }; setPanning(true); }}
         onPointerMove={(e) => { const p = panRef.current; if (p) setPan({ x: p.x + e.clientX - p.px, y: p.y + e.clientY - p.py }); }}
         onPointerUp={() => { panRef.current = null; setPanning(false); }} onPointerCancel={() => { panRef.current = null; setPanning(false); }}
         style={{ position: "absolute", left: "50%", top: "50%", containerType: "inline-size", aspectRatio: String(ratio), width: box ? Math.min(box.w, box.h * ratio) * zoom : `calc(min(100cqw, 100cqh * ${ratio}) * ${zoom})`, transform: `translate(calc(-50% + ${pan.x}px), calc(-50% + ${pan.y}px))`, touchAction: "none", cursor: locked ? "default" : panning ? "grabbing" : "grab", transition: panning || drag || cropDraft ? undefined : "width 160ms ease" }}>
         <div data-bg="1" aria-hidden="true" style={{ position: "absolute", inset: 0, pointerEvents: "none", background: map ? undefined : "repeating-linear-gradient(135deg, var(--color-card) 0 12px, var(--color-deep) 12px 24px)", clipPath: cropping ? undefined : `inset(${CR.t}% ${CR.r}% ${CR.b}% ${CR.l}%)`, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--color-muted)", fontSize: 14 }}>{map ? <span style={{ position: "absolute", left: "50%", top: "50%", width: side ? `${100 / ratio}cqw` : "100%", height: side ? "100cqw" : "100%", transform: `translate(-50%, -50%) rotate(${rot}deg)`, background: `url(${map}) center/100% 100% no-repeat` }} /> : "Cena ativa · sem mapa"}</div>
         {grid && map && <div aria-hidden="true" style={{ position: "absolute", inset: 0, pointerEvents: "none", clipPath: cropping ? undefined : `inset(${CR.t}% ${CR.r}% ${CR.b}% ${CR.l}%)`, backgroundImage: "linear-gradient(to right, rgb(0 0 0 / 0.4) 1px, rgb(255 255 255 / 0.32) 1px, rgb(255 255 255 / 0.32) 2px, transparent 2px), linear-gradient(to bottom, rgb(0 0 0 / 0.4) 1px, rgb(255 255 255 / 0.32) 1px, rgb(255 255 255 / 0.32) 2px, transparent 2px)", backgroundSize: `calc(100cqw / ${grid.n}) calc(100cqw / ${grid.n})` }} />}
+        {objs.length > 0 && map && <ObjectArt objs={objs} ratio={ratio} t={isMaster && onObj && !fogMode && !cropping && !ruler ? ot : null} onObj={onObj} pt={objPt} />}
         {fog && (
           <svg aria-hidden="true" viewBox={`0 0 100 ${100 / ratio}`} preserveAspectRatio="none" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", opacity: isMaster ? 0.6 : 1 }}>
             <mask id="nexus-fog">
@@ -236,7 +245,8 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
             <span style={{ marginTop: 22, padding: "2px 8px", borderRadius: 99, background: "rgb(var(--bg-rgb) / 0.9)", border: "1px solid var(--color-gold)", color: "var(--color-title)", font: `600 12px ${FONT}`, whiteSpace: "nowrap" }}>{pingOn.by}</span>
           </span>
         )}
-        {ruler && !fogMode && !cropping && (
+        {isMaster && onObj && ot.mode && !fogMode && !cropping && <ObjectOverlay t={ot} objs={objs} ratio={ratio} pt={objPt} onObj={onObj} />}
+        {ruler && !fogMode && !cropping && !ot.mode && (
           <div aria-label="Arraste para medir a distância" style={{ position: "absolute", inset: 0, zIndex: 12, cursor: "crosshair", touchAction: "none" }}
             onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); const q = fogPt(e); setRule({ x0: q.x, y0: q.y, x1: q.x, y1: q.y }); }}
             onPointerMove={(e) => { if (!rule) return; const q = fogPt(e); setRule({ ...rule, x1: q.x, y1: q.y }); }}
@@ -288,6 +298,8 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
             )}
           </>
         )}
+        {isMaster && onObj && map && !fogMode && !cropping && <ObjectButton t={ot} count={objs.length} ratio={ratio} onObj={onObj} style={{ ...ZB, width: "auto", padding: "0 10px", fontSize: 13 }} />}
+        {isMaster && onObj && map && !fogMode && !cropping && objs.length > 0 && <button type="button" aria-pressed={ot.mode === "pick"} title="Selecionar vários objetos arrastando no mapa, para mostrar, ocultar ou apagar de uma vez" onClick={() => { ot.setMode(ot.mode === "pick" ? null : "pick"); ot.setSel([]); setRuler(false); onSelect(null); }} style={{ ...ZB, width: "auto", padding: "0 10px", fontSize: 13, ...(ot.mode === "pick" ? { background: "var(--color-gold)", color: "#0D0D0B", border: 0 } : {}) }}>Selecionar</button>}
         {isMaster && onFog && map && !cropping && (
           <button type="button" aria-pressed={!!fogMode} title="Névoa: os jogadores só veem as áreas que você revelar" onClick={() => { if (fogMode) { setFogMode(null); return; } if (!fog) onFog({ on: true }); setFogMode("reveal"); onSelect(null); }} style={{ ...ZB, width: "auto", padding: "0 10px", fontSize: 13, ...(fogMode ? { background: "var(--color-gold)", color: "#0D0D0B", border: 0 } : fog ? { border: "1px solid var(--color-accent)" } : {}) }}>{fogMode ? "Concluir névoa" : fog ? "Névoa · editar" : "Névoa"}</button>
         )}
@@ -299,6 +311,7 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
           </>
         )}
       </div>
+      {isMaster && onObj && map && !fogMode && !cropping && <ObjectModeBar t={ot} objs={objs} onObj={onObj} />}
       {fogMode && onFog && (
         <div role="toolbar" aria-label="Névoa" style={{ position: "absolute", left: "50%", bottom: 58, transform: "translateX(-50%)", zIndex: 16, display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 4, padding: 4, maxWidth: "calc(100% - 24px)", borderRadius: 10, background: "rgb(var(--card-rgb) / 0.96)", border: "1px solid var(--color-accent)", fontFamily: FONT }}>
           <span style={{ fontSize: 12, color: "var(--color-muted)", padding: "0 8px" }}>Passe o pincel para</span>
