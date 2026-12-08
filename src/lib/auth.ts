@@ -36,7 +36,7 @@ export async function getUser(): Promise<User | null> {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   const row = await get<User>("SELECT u.id, u.username FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?", token);
-  return row ?? null;
+  return row ? { id: Number(row.id), username: String(row.username) } : null;
 }
 
 /** Para páginas: manda para o login se não houver sessão. */

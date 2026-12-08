@@ -42,13 +42,14 @@ async function ensureDevelopmentSchema() {
 export async function all<T>(sql: string, ...args: unknown[]): Promise<T[]> {
   await ensureDevelopmentSchema();
   const result = await client().execute({ sql, args: args as InValue[] });
-  return result.rows as unknown as T[];
+  return result.rows.map((row) => Object.assign({}, row)) as unknown as T[];
 }
 
 export async function get<T>(sql: string, ...args: unknown[]): Promise<T | undefined> {
   await ensureDevelopmentSchema();
   const result = await client().execute({ sql, args: args as InValue[] });
-  return result.rows[0] as unknown as T | undefined;
+  const row = result.rows[0];
+  return row ? Object.assign({}, row) as unknown as T : undefined;
 }
 
 export async function run(sql: string, ...args: unknown[]): Promise<{ changes: number; lastId: number }> {
