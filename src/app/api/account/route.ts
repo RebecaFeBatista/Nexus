@@ -42,7 +42,8 @@ export const DELETE = api(async (req, user) => {
   await batch([
     ...owned.flatMap((c) => campaignDeletes(c.id)),
     { sql: "UPDATE members SET sheet_id = NULL WHERE sheet_id IN (SELECT id FROM sheets WHERE user_id = ?)", args: u },
-    ...["members", "invites", "presence", "sheets", "vault", "files", "sessions"].map((t) => ({ sql: `DELETE FROM ${t} WHERE user_id = ?`, args: u })),
+    ...["members", "invites", "presence", "sheets", "vault", "files", "sessions", "online", "posts"].map((t) => ({ sql: `DELETE FROM ${t} WHERE user_id = ?`, args: u })),
+    { sql: "DELETE FROM follows WHERE follower_id = ? OR followed_id = ?", args: [...u, ...u] },
     { sql: "DELETE FROM users WHERE id = ?", args: u },
   ]);
   for (const c of joined) await bump(c.id);

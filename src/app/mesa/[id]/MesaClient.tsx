@@ -497,6 +497,10 @@ function InviteModal({ v, link, copy, onClose }: { v: TableView; link: string; c
   const [found, setFound] = useState<string[]>([]);
   const [error, setError] = useState("");
   useEffect(() => { call<{ name: string; status: string }[]>("/api/invites?campanha=" + v.id).then(setInvited).catch(() => {}); }, [v.id, v.members.length]);
+  // amigos e seguidores para convidar com um clique
+  const [friends, setFriends] = useState<{ username: string; following: boolean; follower: boolean }[]>([]);
+  useEffect(() => { call<typeof friends>("/api/amigos").then(setFriends).catch(() => {}); }, []);
+  const quick = friends.filter((f) => !invited.some((i) => i.name === f.username) && !v.members.some((m) => m.username === f.username));
   useEffect(() => {
     const term = q.trim();
     if (term.length < 2) { setFound([]); return; }
@@ -526,6 +530,11 @@ function InviteModal({ v, link, copy, onClose }: { v: TableView; link: string; c
           </div>
         )}
       </div>
+      {quick.length > 0 && (
+        <div className="lb">Seus amigos
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, textTransform: "none", letterSpacing: 0 }}>{quick.slice(0, 24).map((f) => <button key={f.username} type="button" onClick={() => invite(f.username)} title={f.following && f.follower ? "Amigo(a)" : f.following ? "Você segue" : "Segue você"} style={{ minHeight: 36, padding: "0 12px", borderRadius: 99, border: "1px dashed var(--color-accent)", background: "transparent", color: "var(--color-text)", font: '14px "Girassol", serif', cursor: "pointer" }}>+ {f.username}</button>)}</div>
+        </div>
+      )}
       {error && <p role="alert" style={{ margin: 0, fontSize: 14, color: "#E06A4E" }}>{error}</p>}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
         {!invited.length && <p className="hint">Ninguém convidado por nome ainda. Quem recebe o convite vê um aviso no sino da Home.</p>}
