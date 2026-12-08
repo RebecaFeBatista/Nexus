@@ -28,7 +28,7 @@ const blank = () => ({
   synopsis: "", cover: null as number | null, tags: ["Investigação", "Terror"], format: "serie", nex: 5, maxPlayers: 4, rating: "16+", firstMission: "",
   rules: { approval: true, autoRoll: true, publicRolls: true, showBars: false, voice: true, optional: false }, optional: "", els: [] as string[], firstDate: "", firstTime: "20:00", freq: "Semanal", vis: "privada",
 });
-const opt = (on: boolean): React.CSSProperties => ({ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 4, minHeight: 84, padding: 14, borderRadius: 12, cursor: "pointer", textAlign: "left", fontFamily: '"Girassol", serif', background: on ? "var(--color-high)" : "#0D0D0B", border: "1px solid " + (on ? "var(--color-gold)" : "var(--color-line)"), boxShadow: on ? SHADOW : undefined });
+const opt = (on: boolean): React.CSSProperties => ({ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 4, minHeight: 84, padding: 14, borderRadius: 12, cursor: "pointer", textAlign: "left", fontFamily: '"Girassol", serif', background: on ? "var(--color-high)" : "var(--color-bg)", border: "1px solid " + (on ? "var(--color-gold)" : "var(--color-line)"), boxShadow: on ? SHADOW : undefined });
 const chip: React.CSSProperties = { minHeight: 40, padding: "0 14px", borderRadius: 99, cursor: "pointer", font: '500 14px "Girassol", serif', textTransform: "none", letterSpacing: 0 };
 const outline: React.CSSProperties = { minHeight: 44, padding: "0 16px", borderRadius: 10, border: "1px solid var(--color-accent)", background: "transparent", color: "var(--color-text)", font: '500 15px "Girassol", serif', cursor: "pointer" };
 const gold: React.CSSProperties = { minHeight: 44, padding: "0 22px", borderRadius: 10, border: 0, background: "var(--color-gold)", color: "#0D0D0B", font: '600 15px "Girassol", serif', cursor: "pointer", boxShadow: SHADOW };
@@ -94,10 +94,10 @@ export function CriarCampanha({ username }: { username: string }) {
   };
   const fmt = FORMATS.find((f) => f[0] === d.format)![1];
   const dot = (ok: boolean): React.CSSProperties => ({ width: 10, height: 10, borderRadius: "50%", flex: "none", ...(ok ? { background: "#7FB069" } : { border: "1px solid var(--color-off)", boxSizing: "border-box" }) });
-  const coverBg = d.cover ? { background: `url(/api/files/${d.cover}) center/cover` } : { background: "repeating-linear-gradient(135deg, var(--color-card) 0 12px, #14140F 12px 24px)" };
+  const coverBg = d.cover ? { background: `url(/api/files/${d.cover}) center/cover` } : { background: "repeating-linear-gradient(135deg, var(--color-card) 0 12px, var(--color-deep) 12px 24px)" };
 
   return (
-    <div style={{ minHeight: "100vh", background: "#0D0D0B", backgroundImage: "linear-gradient(180deg, var(--color-card) 0%, #0D0D0B 100%)", color: "var(--color-text)" }}>
+    <div style={{ minHeight: "100vh", background: "var(--color-bg)", backgroundImage: "linear-gradient(180deg, var(--color-card) 0%, var(--color-bg) 100%)", color: "var(--color-text)" }}>
       <header style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 16, padding: "14px clamp(16px, 3vw, 40px)", background: "var(--color-card)", borderBottom: "1px solid var(--color-line)" }}>
         <Link href="/" style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--color-text)" }}><Logo /></Link>
         <span style={{ color: "var(--color-line)" }}>/</span>
@@ -121,7 +121,7 @@ export function CriarCampanha({ username }: { username: string }) {
             return (
               <li key={label}>
                 <button type="button" onClick={() => setStep(n)} aria-current={on ? "step" : undefined} style={{ width: "100%", display: "flex", alignItems: "center", gap: 12, minHeight: 60, padding: "8px 14px", borderRadius: 12, cursor: "pointer", fontFamily: '"Girassol", serif', color: "var(--color-text)", background: on ? "var(--color-card)" : "transparent", border: "1px solid " + (on ? "var(--color-gold)" : "var(--color-line)"), boxShadow: on ? SHADOW : undefined }}>
-                  <span style={{ width: 32, height: 32, flex: "none", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, boxSizing: "border-box", ...(on || done ? { background: "var(--color-gold)", color: "#0D0D0B" } : { background: "#0D0D0B", color: "var(--color-muted)", border: "1px solid var(--color-line)" }) }}>{done ? "✓" : n}</span>
+                  <span style={{ width: 32, height: 32, flex: "none", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, boxSizing: "border-box", ...(on || done ? { background: "var(--color-gold)", color: "#0D0D0B" } : { background: "var(--color-bg)", color: "var(--color-muted)", border: "1px solid var(--color-line)" }) }}>{done ? "✓" : n}</span>
                   <span style={{ display: "flex", flexDirection: "column", textAlign: "left" }}><span style={{ fontSize: 15 }}>{label}</span><span style={{ fontSize: 12, color: "var(--color-muted)" }}>{sub}</span></span>
                 </button>
               </li>
@@ -148,7 +148,7 @@ export function CriarCampanha({ username }: { username: string }) {
                 <label className="lb">Sinopse<textarea className="f" value={d.synopsis} onChange={(e) => set({ synopsis: e.target.value })} placeholder="O que os agentes vão enfrentar — sem spoilers" maxLength={2000} style={{ minHeight: 120, padding: 12, resize: "vertical" }} /></label>
                 <div className="lb">Etiquetas
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                    {TAGS.map((t) => { const on = d.tags.includes(t); return <button type="button" key={t} aria-pressed={on} onClick={() => toggle("tags", t)} style={{ ...chip, ...(on ? { background: "var(--color-gold)", color: "#0D0D0B", border: 0 } : { background: "#0D0D0B", color: "var(--color-text)", border: "1px solid var(--color-line)" }) }}>{t}</button>; })}
+                    {TAGS.map((t) => { const on = d.tags.includes(t); return <button type="button" key={t} aria-pressed={on} onClick={() => toggle("tags", t)} style={{ ...chip, ...(on ? { background: "var(--color-gold)", color: "#0D0D0B", border: 0 } : { background: "var(--color-bg)", color: "var(--color-text)", border: "1px solid var(--color-line)" }) }}>{t}</button>; })}
                   </div>
                 </div>
               </>
@@ -156,7 +156,7 @@ export function CriarCampanha({ username }: { username: string }) {
             {step === 2 && (
               <>
                 <h2 style={H2}>2 · Sistema e estrutura</h2>
-                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 14, padding: 14, borderRadius: 12, border: "1px solid var(--color-line)", background: "#0D0D0B" }}>
+                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 14, padding: 14, borderRadius: 12, border: "1px solid var(--color-line)", background: "var(--color-bg)" }}>
                   <span style={{ flex: "none", width: 150, height: 64, borderRadius: 10, background: "#000", border: "1px solid var(--color-line)", display: "flex", alignItems: "center", justifyContent: "center", padding: 8, boxSizing: "border-box" }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src="/img/ordem-paranormal.png" alt="Ordem Paranormal" style={{ maxWidth: "100%", maxHeight: "100%", display: "block" }} />
@@ -191,7 +191,7 @@ export function CriarCampanha({ username }: { username: string }) {
                 <div className="lb">Elementos em destaque
                   <p className="hint">Opcional. Ajuda os jogadores a montarem fichas que façam sentido na campanha.</p>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                    {ELEMENTS.map((e) => { const on = d.els.includes(e), c = EL_COLOR[e].c; return <button type="button" key={e} aria-pressed={on} onClick={() => toggle("els", e)} style={{ ...chip, display: "flex", alignItems: "center", gap: 6, ...(on ? { background: c + "26", color: "var(--color-title)", border: "1px solid " + c, boxShadow: `0 0 12px ${c}40` } : { background: "#0D0D0B", color: "var(--color-text)", border: "1px solid var(--color-line)" }) }}><ElementIcon el={e} style={{ color: c }} />{e}</button>; })}
+                    {ELEMENTS.map((e) => { const on = d.els.includes(e), c = EL_COLOR[e].c; return <button type="button" key={e} aria-pressed={on} onClick={() => toggle("els", e)} style={{ ...chip, display: "flex", alignItems: "center", gap: 6, ...(on ? { background: c + "26", color: "var(--color-title)", border: "1px solid " + c, boxShadow: `0 0 12px ${c}40` } : { background: "var(--color-bg)", color: "var(--color-text)", border: "1px solid var(--color-line)" }) }}><ElementIcon el={e} style={{ color: c }} />{e}</button>; })}
                   </div>
                 </div>
               </>
@@ -217,7 +217,7 @@ export function CriarCampanha({ username }: { username: string }) {
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                   {invited.length === 0 && <p className="hint">Ninguém convidado ainda. Você também pode mandar o link ou o código.</p>}
                   {invited.map((n) => (
-                    <span key={n} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 8px 6px 6px", borderRadius: 99, background: "#0D0D0B", border: "1px solid var(--color-line)", fontSize: 14 }}>
+                    <span key={n} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 8px 6px 6px", borderRadius: 99, background: "var(--color-bg)", border: "1px solid var(--color-line)", fontSize: 14 }}>
                       <span style={{ width: 28, height: 28, borderRadius: "50%", background: "repeating-linear-gradient(135deg, var(--color-high) 0 6px, var(--color-card) 6px 12px)" }} />{n}<span style={{ color: "var(--color-muted)", fontSize: 12 }}>pendente</span>
                       <button type="button" aria-label={"Remover " + n} onClick={() => setInvited(invited.filter((x) => x !== n))} style={{ width: 24, height: 24, borderRadius: "50%", border: 0, background: "transparent", color: "var(--color-muted)", cursor: "pointer", fontSize: 16, lineHeight: 1 }}>×</button>
                     </span>

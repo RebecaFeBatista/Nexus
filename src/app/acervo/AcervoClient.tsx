@@ -104,7 +104,7 @@ export function AcervoClient({ initial }: { initial: VaultItem[] }) {
               </div>
               ) : (
               <div className="flex flex-col items-center gap-2">
-                <span className="ph flex items-center justify-center rounded-xl border border-line text-accent" style={{ width: kind === "mapa" ? 240 : 140, height: kind === "mapa" ? 180 : 140, ...(draft.data.img ? { background: `#0D0D0B url(${draft.data.img}) center ${kind === "mapa" ? "" : "20%"}/${kind === "mapa" ? "contain" : "cover"} no-repeat` } : {}) }}>{!draft.data.img && <Icon d={meta.icon} size={32} />}</span>
+                <span className="ph flex items-center justify-center rounded-xl border border-line text-accent" style={{ width: kind === "mapa" ? 240 : 140, height: kind === "mapa" ? 180 : 140, ...(draft.data.img ? { background: `var(--color-bg) url(${draft.data.img}) center ${kind === "mapa" ? "" : "20%"}/${kind === "mapa" ? "contain" : "cover"} no-repeat` } : {}) }}>{!draft.data.img && <Icon d={meta.icon} size={32} />}</span>
                 {kind === "npc" && <PresetImagePicker value={draft.data.img} onChange={(img) => set({ img })} />}
                 <label className="btn btn-dash btn-sm flex items-center" style={{ opacity: busy ? 0.6 : 1 }}>{busy ? "Enviando…" : draft.data.img ? "Trocar imagem" : "Enviar imagem"}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" disabled={busy} onChange={(e) => { void onImg(e.target.files?.[0]); e.target.value = ""; }} /></label>
                 {draft.data.img && <button type="button" className="btn btn-ghost btn-sm" onClick={() => set({ img: null })}>Tirar imagem</button>}
@@ -175,7 +175,7 @@ export function AcervoClient({ initial }: { initial: VaultItem[] }) {
               <article key={it.id} className="flex flex-col gap-2.5 rounded-[14px] border border-line bg-card p-3.5 shadow-gold">
                 {kind === "mapa" ? <span role="img" aria-label={it.name} className="block rounded-lg" style={{ aspectRatio: "4/3", background: `#050505 url(${it.data.img}) center/cover no-repeat` }} /> : null}
                 <div className="flex items-center gap-3">
-                  {kind !== "mapa" && <span className="flex h-[64px] w-[64px] flex-none items-center justify-center rounded-[10px] border border-line text-accent" style={{ background: it.data.img ? `#0D0D0B url(${it.data.img}) center 20%/cover no-repeat` : "#0D0D0B", borderColor: c ?? undefined }}>{!it.data.img && <Icon d={meta.icon} size={24} />}</span>}
+                  {kind !== "mapa" && <span className="flex h-[64px] w-[64px] flex-none items-center justify-center rounded-[10px] border border-line text-accent" style={{ background: it.data.img ? `var(--color-bg) url(${it.data.img}) center 20%/cover no-repeat` : "var(--color-bg)", borderColor: c ?? undefined }}>{!it.data.img && <Icon d={meta.icon} size={24} />}</span>}
                   <div className="min-w-0 flex-1">
                     <p className="m-0 overflow-hidden text-ellipsis whitespace-nowrap text-[17px] font-semibold text-title">{it.name}</p>
                     {kind === "ameaca" && it.data.stats && <p className="m-0 text-[13px] text-muted">VD {it.data.stats.vd} · {it.data.stats.kind} · PV {it.data.stats.pv} · Def {it.data.stats.def}</p>}

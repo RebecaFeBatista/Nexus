@@ -12,7 +12,7 @@ export function ThreatSheet({ t, onClose, onRoll, footer, pv }: { t: Threat; onC
   return (
     <aside aria-label={t.name} className="overflow-hidden rounded-2xl border border-line bg-card shadow-gold">
       {t.img && (
-        <div className="relative h-[260px] border-b border-line" style={{ background: `radial-gradient(circle at 50% 60%, ${c}33, #0D0D0B 70%)` }}>
+        <div className="relative h-[260px] border-b border-line" style={{ background: `radial-gradient(circle at 50% 60%, ${c}33, var(--color-bg) 70%)` }}>
           <div role="img" aria-label={"Ilustração: " + t.name} className="absolute inset-3" style={{ background: `url(${t.img}) center/contain no-repeat` }} />
         </div>
       )}

@@ -102,6 +102,21 @@ export function newSheet(player: string): Sheet {
   };
 }
 
+/** Perícias treinadas que a classe concede: as fixas e quantas livres além do Intelecto. */
+const CLASS_SKILLS: Record<Classe, { fixas: string; nFixas: number; livres: number }> = {
+  Combatente: { fixas: "Luta ou Pontaria, Fortitude ou Reflexos", nFixas: 2, livres: 1 },
+  Especialista: { fixas: "", nFixas: 0, livres: 7 },
+  Ocultista: { fixas: "Ocultismo e Vontade", nFixas: 2, livres: 3 },
+};
+/** Quantas perícias a ficha pode ter treinadas (classe + Intelecto + origem) e quantas já tem. */
+export function skillAllowance(s: Sheet): { total: number; usadas: number; texto: string } | null {
+  if (!s.classe) return null;
+  const c = CLASS_SKILLS[s.classe], livres = c.livres + s.attrs.INT, origem = (ORIGENS[s.origem] || []).length;
+  const usadas = SKILLS.filter(([n]) => (s.treino[n] || 0) > 0).length;
+  const partes = [c.fixas, `${livres} à sua escolha (${c.livres} + Intelecto)`, origem ? `${origem} da origem` : ""].filter(Boolean);
+  return { total: c.nFixas + livres + origem, usadas, texto: `${s.classe}: ${partes.join(", mais ")}.` };
+}
+
 /** Garante que uma ficha vinda do banco/cliente tenha todos os campos. */
 export function normalizeSheet(raw: unknown, player = ""): Sheet {
   const base = newSheet(player);

@@ -44,7 +44,7 @@ export function RollOverlay({ roll, onClose }: { roll: RollResult | null; onClos
           <>
             <div className="flex flex-wrap items-center justify-center gap-1.5">
               {roll.dice.map((v, i) => (
-                <span key={i} className="inline-flex h-9 min-w-9 items-center justify-center rounded-lg px-1.5 text-sm font-semibold" style={i === keptIdx || !test ? { background: "var(--color-thumb)", color: "var(--color-accent)", border: "1px solid var(--color-gold)" } : { background: "#0D0D0B", color: "var(--color-off)", border: "1px solid var(--color-line)" }}>{v}</span>
+                <span key={i} className="inline-flex h-9 min-w-9 items-center justify-center rounded-lg px-1.5 text-sm font-semibold" style={i === keptIdx || !test ? { background: "var(--color-thumb)", color: "var(--color-accent)", border: "1px solid var(--color-gold)" } : { background: "var(--color-bg)", color: "var(--color-off)", border: "1px solid var(--color-line)" }}>{v}</span>
               ))}
               {roll.bonus !== 0 && <span className="text-muted">{roll.bonus > 0 ? "+ " : "− "}{Math.abs(roll.bonus)}</span>}
             </div>

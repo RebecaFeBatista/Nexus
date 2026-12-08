@@ -52,8 +52,8 @@ export function HomeClient({ games, sheets, initialTab, joinOpen = false }: { ga
   return (
     <>
       <section className="relative flex min-h-[460px] items-end overflow-hidden border-b border-line md:min-h-[540px]">
-        <div role="img" aria-label="Agentes reunidos diante de uma parede vermelha" className="absolute inset-0" style={{ background: "#0D0D0B var(--cover) center 25%/cover no-repeat" }} />
-        <div aria-hidden="true" className="absolute inset-0" style={{ background: "linear-gradient(0deg, #151512 0%, rgba(21,21,18,0.6) 40%, rgba(21,21,18,0.05) 100%)" }} />
+        <div role="img" aria-label="Agentes reunidos diante de uma parede vermelha" className="absolute inset-0" style={{ background: "var(--color-bg) var(--cover) var(--cover-pos)/cover no-repeat" }} />
+        <div aria-hidden="true" className="absolute inset-0" style={{ background: "linear-gradient(0deg, rgb(var(--bg-rgb)) 0%, rgb(var(--bg-rgb) / 0.6) 40%, rgb(var(--bg-rgb) / 0.05) 100%)" }} />
         <div className="relative mx-auto flex w-full max-w-[1360px] flex-wrap items-end justify-between gap-6 px-5 py-12 md:px-10">
           <div className="max-w-[620px]">
             <p className="mb-2 mt-0 text-[13px] uppercase tracking-[0.12em] text-muted">Ordem Paranormal RPG</p>

@@ -21,7 +21,7 @@ export const Chevron = ({ open }: { open: boolean }) => (
 );
 
 /** Calendário do wireframe "Componente · Date Picker". `value` em AAAA-MM-DD (ou vazio). */
-export function DatePicker({ value, onChange, placeholder = "Escolha uma data", label, bg = "#0D0D0B" }: { value: string; onChange: (v: string) => void; placeholder?: string; label: string; bg?: string }) {
+export function DatePicker({ value, onChange, placeholder = "Escolha uma data", label, bg = "var(--color-bg)" }: { value: string; onChange: (v: string) => void; placeholder?: string; label: string; bg?: string }) {
   const sel = parse(value);
   const [open, setOpen] = useState(false);
   const [view, setView] = useState(() => { const b = sel || of(new Date()); return { y: b.y, m: b.m }; });
@@ -41,7 +41,7 @@ export function DatePicker({ value, onChange, placeholder = "Escolha uma data", 
     else if (k === "Enter" || k === " ") { e.preventDefault(); pick(base); }
     else if (k === "Escape") { e.preventDefault(); close(); } else if (k === "Tab") close();
   };
-  const nav: React.CSSProperties = { width: 36, height: 36, borderRadius: 8, border: "1px solid var(--color-line)", background: "#0D0D0B", color: "var(--color-text)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" };
+  const nav: React.CSSProperties = { width: 36, height: 36, borderRadius: 8, border: "1px solid var(--color-line)", background: "var(--color-bg)", color: "var(--color-text)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" };
   return (
     <div style={{ position: "relative", display: "block", width: "100%", color: "var(--color-text)", textTransform: "none", letterSpacing: 0, fontFamily: '"Girassol", serif' }}>
       <button type="button" aria-haspopup="dialog" aria-expanded={open} aria-label={label} onClick={() => (open ? close() : setOpen(true))} onBlur={close} onKeyDown={onKey} style={trigger(open, bg)}>

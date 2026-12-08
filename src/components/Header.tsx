@@ -45,7 +45,7 @@ export function Header({ username, avatar = null }: { username: string; avatar?:
       {open && <div onClick={() => setOpen("")} style={{ position: "fixed", inset: 0, zIndex: 40 }} />}
       <div style={{ position: "relative", zIndex: open === "bell" ? 50 : undefined }}>
         <button type="button" aria-label={invites.length ? `Notificações: ${invites.length} convite(s)` : "Notificações"} aria-expanded={open === "bell"} onClick={() => setOpen(open === "bell" ? "" : "bell")}
-          style={{ position: "relative", minWidth: 44, minHeight: 44, borderRadius: 8, border: "1px solid var(--color-line)", background: "#0D0D0B", color: "var(--color-text)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          style={{ position: "relative", minWidth: 44, minHeight: 44, borderRadius: 8, border: "1px solid var(--color-line)", background: "var(--color-bg)", color: "var(--color-text)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
           <Icon d={I.bell} />
           {invites.length > 0 && <span aria-hidden="true" style={{ position: "absolute", top: -6, right: -6, minWidth: 20, height: 20, padding: "0 5px", boxSizing: "border-box", borderRadius: 99, background: "#E06A4E", color: "#0D0D0B", fontSize: 12, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center" }}>{invites.length}</span>}
         </button>
@@ -54,7 +54,7 @@ export function Header({ username, avatar = null }: { username: string; avatar?:
             <span style={{ fontSize: 13, color: "var(--color-muted)", textTransform: "uppercase", letterSpacing: "0.06em" }}>Notificações</span>
             {invites.length === 0 && <p style={{ margin: 0, fontSize: 14, color: "var(--color-muted)" }}>Nenhum convite pendente.</p>}
             {invites.map((inv) => (
-              <div key={inv.campaignId} style={{ display: "flex", flexDirection: "column", gap: 8, padding: 10, borderRadius: 10, background: "#0D0D0B", border: "1px solid var(--color-line)" }}>
+              <div key={inv.campaignId} style={{ display: "flex", flexDirection: "column", gap: 8, padding: 10, borderRadius: 10, background: "var(--color-bg)", border: "1px solid var(--color-line)" }}>
                 <span style={{ fontSize: 14 }}><strong style={{ color: "var(--color-title)" }}>{inv.master}</strong> convidou você para <strong style={{ color: "var(--color-title)" }}>{inv.name}</strong></span>
                 <div style={{ display: "flex", gap: 8 }}>
                   <button type="button" className="btn btn-gold btn-sm" style={{ flex: 1 }} onClick={() => answer(inv, true)}>Aceitar</button>

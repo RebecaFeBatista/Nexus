@@ -23,7 +23,7 @@ const Lock = () => <svg width="12" height="12" viewBox="0 0 24 24" fill="none" s
 const TAB_META: Record<RightTab, [string, string]> = { npcs: ["NPCs", I.person], itens: ["Itens", I.bag], clues: ["Pistas", I.search], chat: ["Chat", I.chat] };
 const input: React.CSSProperties = { minHeight: 44, padding: "0 12px", borderRadius: 10, border: "1px solid var(--color-line)", background: "var(--color-card)", color: "var(--color-text)", font: `14px ${FONT}`, boxShadow: SHADOW, minWidth: 0, boxSizing: "border-box" };
 const clueBox = (border: string): React.CSSProperties => ({ padding: 12, borderRadius: 10, background: "var(--color-card)", border, boxShadow: SHADOW, fontSize: 14, whiteSpace: "pre-wrap", overflowWrap: "anywhere" });
-const pill = (on: boolean): React.CSSProperties => ({ minHeight: 34, padding: "0 12px", borderRadius: 99, cursor: "pointer", font: `500 13px ${FONT}`, display: "flex", alignItems: "center", gap: 6, ...(on ? { background: "var(--color-gold)", color: "#0D0D0B", border: 0 } : { background: "#0D0D0B", color: "var(--color-text)", border: "1px solid var(--color-line)" }) });
+const pill = (on: boolean): React.CSSProperties => ({ minHeight: 34, padding: "0 12px", borderRadius: 99, cursor: "pointer", font: `500 13px ${FONT}`, display: "flex", alignItems: "center", gap: 6, ...(on ? { background: "var(--color-gold)", color: "#0D0D0B", border: 0 } : { background: "var(--color-bg)", color: "var(--color-text)", border: "1px solid var(--color-line)" }) });
 
 /** Painel da direita: Chat e Pistas (jogador) ou NPCs, Itens, Pistas e Chat (mestre). */
 export function RightPanel({ v, act, open, setOpen, tab, setTab, chan, pickChan, unread, hiddenRoll, setHiddenRoll, onRoll, focusLib, onFocused }: Props) {
@@ -77,13 +77,13 @@ export function RightPanel({ v, act, open, setOpen, tab, setTab, chan, pickChan,
     let style: React.CSSProperties, who = m.who, sig: { text: string; c: string } | null = null;
     if (m.who.startsWith("Ritual · ")) {
       const c = EL_COLOR[m.who.slice(9)]?.c || "var(--color-muted)";
-      style = { ...base, background: "#0D0D0B", border: "1px solid " + c, boxShadow: `0 0 14px ${c}40` };
+      style = { ...base, background: "var(--color-bg)", border: "1px solid " + c, boxShadow: `0 0 14px ${c}40` };
       const nm = /conjurou (.+?) \(/.exec(m.text); if (nm) sig = { text: nm[1], c };
-    } else if (m.scope === "gm") { style = { ...base, background: "#0D0D0B", border: "1px dashed var(--color-off)", color: "var(--color-muted)" }; who = "Rolagem oculta · só você vê"; }
-    else if (m.kind === "roll") { style = { ...base, background: "#0D0D0B", border: "1px dashed var(--color-accent)" }; who = (mine ? "Você" : m.who) + " · rolagem"; }
-    else if (m.kind === "system") style = { ...base, background: "#0D0D0B", border: "1px dashed " + (priv ? "#8FB3D9" : "var(--color-accent)") };
+    } else if (m.scope === "gm") { style = { ...base, background: "var(--color-bg)", border: "1px dashed var(--color-off)", color: "var(--color-muted)" }; who = "Rolagem oculta · só você vê"; }
+    else if (m.kind === "roll") { style = { ...base, background: "var(--color-bg)", border: "1px dashed var(--color-accent)" }; who = (mine ? "Você" : m.who) + " · rolagem"; }
+    else if (m.kind === "system") style = { ...base, background: "var(--color-bg)", border: "1px dashed " + (priv ? "#8FB3D9" : "var(--color-accent)") };
     else {
-      style = { ...base, background: priv && mine ? "#0D0D0B" : "var(--color-card)", border: "1px solid " + (gm ? "var(--color-gold)" : "var(--color-line)"), boxShadow: priv ? "inset 3px 0 0 #8FB3D9" : undefined };
+      style = { ...base, background: priv && mine ? "var(--color-bg)" : "var(--color-card)", border: "1px solid " + (gm ? "var(--color-gold)" : "var(--color-line)"), boxShadow: priv ? "inset 3px 0 0 #8FB3D9" : undefined };
       who = mine ? (priv ? "Você → " + (isMaster ? nameOf(m.peer) : "Mestre") : isMaster ? "Mestre" : "Você") : m.who + (priv ? " · privado" : "");
     }
     return (
@@ -129,7 +129,7 @@ export function RightPanel({ v, act, open, setOpen, tab, setTab, chan, pickChan,
       {v.library.map((l) => (
         <div key={"l" + l.id} style={{ ...clueBox("1px solid " + (l.vis === "user" ? "#8FB3D9" : "var(--color-accent)")), display: "flex", flexDirection: "column", gap: 8 }}>
           <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: l.vis === "user" ? "#BFD3EA" : "var(--color-muted)" }}>{l.vis === "user" && <Lock />}{l.tab === "npcs" ? "NPC · mostrado pelo mestre" : "Item · entregue pelo mestre"}{l.vis === "user" ? " · só você vê" : ""}</span>
-          {l.img && <img src={l.img} alt={l.name} style={{ width: "100%", maxHeight: 260, objectFit: "contain", borderRadius: 8, background: "#0D0D0B" }} />}
+          {l.img && <img src={l.img} alt={l.name} style={{ width: "100%", maxHeight: 260, objectFit: "contain", borderRadius: 8, background: "var(--color-bg)" }} />}
           <span style={{ fontWeight: 600, color: "var(--color-title)" }}>{l.name}</span>
           {l.meta && <span style={{ color: "var(--color-muted)" }}>{l.meta}</span>}
         </div>
@@ -142,7 +142,7 @@ export function RightPanel({ v, act, open, setOpen, tab, setTab, chan, pickChan,
           <div key={c.id} style={clueBox("1px solid " + (priv ? "#8FB3D9" : c.kind === "principal" ? "var(--color-accent)" : "var(--color-line)"))}>
             <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: priv ? "#BFD3EA" : "var(--color-muted)", marginBottom: 4 }}>{priv ? <><Lock />Só você vê · revelada pelo mestre</> : label}</span>
             {c.text}
-            {c.kind === "nota" && c.by === myName && <button type="button" onClick={() => act("clue.remove", { id: c.id })} style={{ display: "block", marginTop: 8, minHeight: 30, padding: "0 10px", borderRadius: 8, border: "1px solid var(--color-line)", background: "#0D0D0B", color: "var(--color-muted)", font: `12px ${FONT}`, cursor: "pointer" }}>Apagar</button>}
+            {c.kind === "nota" && c.by === myName && <button type="button" onClick={() => act("clue.remove", { id: c.id })} style={{ display: "block", marginTop: 8, minHeight: 30, padding: "0 10px", borderRadius: 8, border: "1px solid var(--color-line)", background: "var(--color-bg)", color: "var(--color-muted)", font: `12px ${FONT}`, cursor: "pointer" }}>Apagar</button>}
           </div>
         );
       })}
@@ -209,7 +209,7 @@ export function RightPanel({ v, act, open, setOpen, tab, setTab, chan, pickChan,
         return (
           <div key={c.key} style={{ padding: 12, borderRadius: 12, background: "var(--color-card)", border: "1px solid " + (isOpen ? "var(--color-gold)" : "var(--color-line)"), boxShadow: SHADOW, display: "flex", flexDirection: "column", gap: 8 }}>
             <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-              <span style={{ width: 44, height: 44, flex: "none", borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center", background: c.img ? `#0D0D0B url(${c.img}) center 20%/cover no-repeat` : "#0D0D0B", border: "1px solid var(--color-line)", color: "var(--color-accent)" }}>{!c.img && <Icon d={TAB_META[tab][1]} size={20} />}</span>
+              <span style={{ width: 44, height: 44, flex: "none", borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center", background: c.img ? `var(--color-bg) url(${c.img}) center 20%/cover no-repeat` : "var(--color-bg)", border: "1px solid var(--color-line)", color: "var(--color-accent)" }}>{!c.img && <Icon d={TAB_META[tab][1]} size={20} />}</span>
               <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
                 <span style={{ fontWeight: 600, color: "var(--color-title)", fontSize: 14, overflowWrap: "anywhere", display: "-webkit-box", WebkitLineClamp: isOpen ? 20 : 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{c.name}</span>
                 {c.meta && <span style={{ fontSize: 12, color: "var(--color-muted)", overflowWrap: "anywhere", whiteSpace: isOpen ? "pre-wrap" : undefined, display: "-webkit-box", WebkitLineClamp: isOpen ? 40 : 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{c.meta}</span>}
@@ -219,8 +219,8 @@ export function RightPanel({ v, act, open, setOpen, tab, setTab, chan, pickChan,
             </div>
             {isOpen && (
               <>
-                {c.img && <img src={c.img} alt={c.name} style={{ width: "100%", maxHeight: 280, objectFit: "contain", borderRadius: 8, background: "#0D0D0B" }} />}
-                {c.notes && <div style={{ padding: 10, borderRadius: 8, background: "#0D0D0B", border: "1px dashed var(--color-off)", fontSize: 13, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}><span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: "var(--color-muted)", marginBottom: 4 }}><Lock />Observações · só você vê</span>{c.notes}</div>}
+                {c.img && <img src={c.img} alt={c.name} style={{ width: "100%", maxHeight: 280, objectFit: "contain", borderRadius: 8, background: "var(--color-bg)" }} />}
+                {c.notes && <div style={{ padding: 10, borderRadius: 8, background: "var(--color-bg)", border: "1px dashed var(--color-off)", fontSize: 13, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}><span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: "var(--color-muted)", marginBottom: 4 }}><Lock />Observações · só você vê</span>{c.notes}</div>}
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", paddingTop: 8, borderTop: "1px solid var(--color-line)" }}>
                   {!isNote && <span style={{ fontSize: 12, color: "var(--color-muted)", width: "100%" }}>{cta} para:</span>}
                   {!isNote && <button type="button" onClick={() => { c.show("all"); setOpenCard(null); }} style={pill(c.vis === "all")}>Todos</button>}
@@ -242,7 +242,7 @@ export function RightPanel({ v, act, open, setOpen, tab, setTab, chan, pickChan,
         <div style={{ display: "flex", flexDirection: "column", gap: 6, padding: 12, borderRadius: 12, border: "1px dashed var(--color-accent)" }}>
           <span style={{ fontSize: 13, color: "var(--color-muted)" }}>Do seu acervo · clique para trazer para esta campanha</span>
           {vault.map((it) => (
-            <button key={it.id} type="button" className="rollbtn" onClick={() => void useVault(it)} style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 48, padding: "4px 8px", borderRadius: 8, border: "1px solid var(--color-line)", background: "#0D0D0B", color: "var(--color-text)", fontFamily: FONT, textAlign: "left", cursor: "pointer" }}>
+            <button key={it.id} type="button" className="rollbtn" onClick={() => void useVault(it)} style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 48, padding: "4px 8px", borderRadius: 8, border: "1px solid var(--color-line)", background: "var(--color-bg)", color: "var(--color-text)", fontFamily: FONT, textAlign: "left", cursor: "pointer" }}>
               <span style={{ width: 36, height: 36, flex: "none", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", border: "1px solid var(--color-line)", color: "var(--color-accent)", background: it.data.img ? `var(--color-card) url(${it.data.img}) center 20%/cover no-repeat` : "var(--color-card)" }}>{!it.data.img && <Icon d={TAB_META[tab][1]} size={16} />}</span>
               <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}><span style={{ fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{it.name}</span>{it.data.desc && <span style={{ fontSize: 11, color: "var(--color-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{it.data.desc}</span>}</span>
             </button>
@@ -261,7 +261,7 @@ export function RightPanel({ v, act, open, setOpen, tab, setTab, chan, pickChan,
           ) : (
             <>
               <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                <span style={{ width: 64, height: 64, flex: "none", borderRadius: 10, border: "1px solid var(--color-line)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--color-accent)", background: form.img ? `#0D0D0B url(${form.img}) center 20%/cover no-repeat` : "#0D0D0B" }}>{!form.img && <Icon d={TAB_META[tab][1]} size={24} />}</span>
+                <span style={{ width: 64, height: 64, flex: "none", borderRadius: 10, border: "1px solid var(--color-line)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--color-accent)", background: form.img ? `var(--color-bg) url(${form.img}) center 20%/cover no-repeat` : "var(--color-bg)" }}>{!form.img && <Icon d={TAB_META[tab][1]} size={24} />}</span>
                 <label style={{ ...DASHED, display: "flex", alignItems: "center", flex: 1, justifyContent: "center", opacity: busy ? 0.6 : 1 }}>{busy ? "Enviando…" : form.img ? "Trocar imagem" : "Enviar imagem"}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" disabled={busy} onChange={(e) => { void onImg(e.target.files?.[0]); e.target.value = ""; }} /></label>
                 {form.img && <button type="button" onClick={() => setForm({ ...form, img: null })} style={small}>Tirar</button>}
               </div>

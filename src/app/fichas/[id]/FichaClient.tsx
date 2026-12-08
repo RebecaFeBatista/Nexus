@@ -12,6 +12,7 @@ import { ThemeButton } from "@/components/ThemePicker";
 import {
   ALCANCE, ATTRS, ATTR_FULL, CATEGORIAS, CLASSES, compute, EL_COLOR, ELEMENTS, EXECUCAO, NEX_OPTS, ORIGENS, PATENTES, RITUAL_COST,
   portraitUrl, rollDice, signed, type Attr, type Classe, type RollResult, type Sheet,
+  skillAllowance,
 } from "@/lib/rules";
 import { PresetImagePicker } from "@/components/PresetImagePicker";
 
@@ -30,6 +31,7 @@ export function FichaClient({ id, initial, back }: { id: number; initial: Sheet;
   const [roll, setRoll] = useState<RollResult | null>(null);
   const [note, setNote] = useState("");
   const c = useMemo(() => compute(s), [s]);
+  const allow = useMemo(() => skillAllowance(s), [s]);
   const latest = useRef(s);
   latest.current = s;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -229,6 +231,7 @@ export function FichaClient({ id, initial, back }: { id: number; initial: Sheet;
                   <h2 className="h2 !mb-0 flex-1">Perícias</h2>
                   <button onClick={async () => { if (await ask({ title: "Limpar perícias?", text: "Zera o treino e os outros bônus de todas as perícias.", ok: "Limpar", danger: true })) up({ treino: {}, outros: {} }); }} className="btn btn-ghost btn-sm no-print">Limpar perícias</button>
                 </div>
+                {allow ? <p className="mb-3 mt-0 text-[13px] text-muted">Treinadas: <b style={{ color: allow.usadas > allow.total ? "var(--color-err)" : "var(--color-title)" }}>{allow.usadas} de {allow.total}</b> · {allow.texto}</p> : <p className="mb-3 mt-0 text-[13px] text-muted">Escolha uma classe para saber quantas perícias você pode treinar.</p>}
                 <div className="skill-grid grid gap-2 border-b border-line px-2 pb-2 text-[11px] uppercase tracking-wider text-muted">
                   <span>Perícia</span><span>Dados</span><span>Treino</span><span>Outros</span><span>Bônus</span><span />
                 </div>
@@ -257,7 +260,7 @@ export function FichaClient({ id, initial, back }: { id: number; initial: Sheet;
             <section className="card">
               <div className="mb-3 flex items-center gap-3">
                 <h2 className="h2 !mb-0 flex-1">Ataques</h2>
-                <button onClick={() => up((cur) => ({ attacks: [...cur.attacks, { nome: "", pericia: "Luta", bonus: 0, dano: "1d6", crit: "20/x2", alcance: "" }] }))} className="btn btn-dash btn-sm no-print">+ Ataque</button>
+                <button onClick={() => up((cur) => ({ attacks: [...cur.attacks, { nome: "", pericia: "Luta", bonus: 0, dano: "1d6", crit: "", alcance: "" }] }))} className="btn btn-dash btn-sm no-print">+ Ataque</button>
               </div>
               <div className="overflow-x-auto"><div className="min-w-[820px]">
                 <div className="grid gap-2.5 border-b border-line px-2 pb-2 text-[11px] uppercase tracking-wider text-muted" style={{ gridTemplateColumns: "2fr 1.1fr .6fr 1fr .9fr 1.4fr 96px 96px 40px" }}>
@@ -270,7 +273,7 @@ export function FichaClient({ id, initial, back }: { id: number; initial: Sheet;
                     <input className={cell + " text-center"} inputMode="numeric" aria-label="Bônus extra" value={k.bonus} onChange={(e) => listSet("attacks", i, { bonus: num(e.target.value) })} />
                     <span className="font-semibold text-title">{k.expr}</span>
                     <input className={cell} aria-label="Dano" placeholder="1d6+2" value={k.dano} onChange={(e) => listSet("attacks", i, { dano: e.target.value })} />
-                    <span className="flex gap-1"><input className={cell} aria-label="Crítico" placeholder="20/x2" value={k.crit} onChange={(e) => listSet("attacks", i, { crit: e.target.value })} /><input className={cell} aria-label="Alcance" placeholder="Alcance" value={k.alcance} onChange={(e) => listSet("attacks", i, { alcance: e.target.value })} /></span>
+                    <span className="flex gap-1"><input className={cell} aria-label="Crítico" placeholder="Crítico" title="Margem e multiplicador de crítico da arma, ex.: 19/x2" value={k.crit} onChange={(e) => listSet("attacks", i, { crit: e.target.value })} /><input className={cell} aria-label="Alcance" placeholder="Alcance" value={k.alcance} onChange={(e) => listSet("attacks", i, { alcance: e.target.value })} /></span>
                     <button onClick={() => doRoll((k.nome || "Ataque") + " · teste", k.expr)} className="btn btn-gold btn-sm no-print">Atacar</button>
                     <button onClick={() => doRoll((k.nome || "Ataque") + " · dano", k.dano, "sum")} className="btn btn-line btn-sm no-print">Dano</button>
                     <button aria-label={"Remover " + (k.nome || "ataque")} onClick={() => listDel("attacks", i)} className="no-print h-9 w-9 cursor-pointer rounded-lg border border-line bg-bg text-text">×</button>
