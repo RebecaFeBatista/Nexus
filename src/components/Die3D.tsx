@@ -87,9 +87,9 @@ export const has3D = (faces: number) => faces === 100 || faces in SOLIDS;
 
 /**
  * Um dado 3D controlado: sempre que `roll` muda, ele dá as voltas e para com `value` de frente, número em pé.
- * `dim` apaga o dado depois de parar (dado descartado num teste); `onDone` avisa quando ele para.
+ * `ms` é quanto dura o giro; `dim` apaga o dado depois de parar (dado descartado num teste); `onDone` avisa quando ele para.
  */
-export function Die({ faces, value, roll = 0, size = 120, dim = false, tone, onDone }: { faces: number; value: number; roll?: number; size?: number; dim?: boolean; tone?: string; onDone?: () => void }) {
+export function Die({ faces, value, roll = 0, size = 120, ms = ROLL_MS, dim = false, tone, onDone }: { faces: number; value: number; roll?: number; size?: number; ms?: number; dim?: boolean; tone?: string; onDone?: () => void }) {
   const body = faces === 100 ? 10 : faces;
   const geo = useMemo(() => solid(body), [body]);
   // o que cada face mostra; no d100 as faces são dezenas e a da frente mostra o valor rolado
@@ -102,13 +102,13 @@ export function Die({ faces, value, roll = 0, size = 120, dim = false, tone, onD
     let t: ReturnType<typeof setTimeout>;
     const r = requestAnimationFrame(() => requestAnimationFrame(() => {
       setSt((s) => ({ shown: frontValue, spin: s.spin + 1, settled: false }));
-      t = setTimeout(() => { setSt((s) => ({ ...s, settled: true })); done.current?.(); }, ROLL_MS + 60);
+      t = setTimeout(() => { setSt((s) => ({ ...s, settled: true })); done.current?.(); }, ms + 60);
     }));
     return () => { cancelAnimationFrame(r); clearTimeout(t); };
-  }, [frontValue, roll]);
+  }, [frontValue, roll, ms]);
   const f = geo.find((g) => g.value === st.shown) ?? geo[0];
   const s = (size / 2) * 0.94;
-  const ease = `transform ${ROLL_MS}ms cubic-bezier(0.2,0.8,0.25,1)`;
+  const ease = `transform ${ms}ms cubic-bezier(0.2,0.8,0.25,1)`;
   const hot = tone ?? "var(--color-gold)";
   return (
     <span aria-hidden="true" style={{ display: "inline-grid", placeItems: "center", width: size, height: size, perspective: size * 5, flex: "none", opacity: dim && st.settled ? 0.38 : 1, transition: "opacity 300ms ease" }}>

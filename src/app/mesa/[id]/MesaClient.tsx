@@ -14,6 +14,8 @@ import { ThreatSheet } from "@/components/ThreatSheet";
 import { ThemeButton } from "@/components/ThemePicker";
 import { MapBoard } from "./MapBoard";
 import { RollShow } from "./RollShow";
+import { DiceThrow } from "./DiceThrow";
+import { has3D, useDiceAnim } from "@/components/Die3D";
 import { DiceRoller } from "./DiceRoller";
 import { SheetDrawer } from "./SheetDrawer";
 import { RightPanel, type RightTab } from "./RightPanel";
@@ -58,6 +60,7 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
   const [history, setHistory] = useState<RollResult[]>([]);
   const [show, setShow] = useState<{ r: RollResult; n: number } | null>(null);
   const closeShow = useCallback(() => setShow(null), []);
+  const diceAnim = useDiceAnim();
   const [hiddenRoll, setHiddenRoll] = useState(false);
   const [toast, setToast] = useState("");
   const [showCode, setShowCode] = useState(false);
@@ -112,6 +115,8 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
   const turn = state.combat.active ? state.combat.order[state.combat.turn] : null;
   const presence = state.scene.presence, pc = presence ? EL_COLOR[presence]?.c : null;
   const hiddenForMe = !isMaster && state.scene.hidden;
+  // com o mapa à vista os dados são arremessados nele; senão (cena oculta, animação desligada) vai o cartão simples
+  const throwOk = !!show && diceAnim && has3D(show.r.faces) && !hiddenForMe;
 
   const pickChan = (c: string) => { setChan(c); setUnread((u) => ({ ...u, [c]: 0 })); };
   useEffect(() => { if (right && tab === "chat") setUnread((u) => (u[chan] ? { ...u, [chan]: 0 } : u)); }, [right, tab, chan]);
@@ -412,6 +417,7 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
               {creatureTools}
               {!isMaster && !myToken && myMember?.sheetId && <div style={{ position: "absolute", left: 12, bottom: 12, zIndex: 16 }}><button type="button" onClick={() => act("token.add", { kind: "pc" })} style={{ ...GOLD, minHeight: 40, fontSize: 14 }}>+ Colocar meu token</button></div>}
               {selPanel}
+              {show && throwOk && <DiceThrow key={show.n} roll={show.r} onClose={closeShow} />}
               {needSheet && (
                 <div role="dialog" aria-label="Escolha seu agente" style={{ position: "absolute", left: "50%", top: "50%", transform: "translate(-50%, -50%)", zIndex: 19, width: 340, maxWidth: "calc(100% - 24px)", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 12, padding: 18, borderRadius: 16, background: "rgb(var(--card-rgb) / 0.97)", border: "1px solid var(--color-accent)", boxShadow: "0 16px 40px rgba(0,0,0,.7)" }}>
                   <span style={{ font: `700 18px ${FONT}`, color: "var(--color-title)" }}>Escolha seu agente</span>
@@ -429,7 +435,7 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
           {isMaster ? <MediaTray v={v} act={act} pos={audio.pos} dur={audio.dur} current={audio.current} say={say} /> : diceTray}
         </main>
 
-        {show && <RollShow key={show.n} roll={show.r} onClose={closeShow} />}
+        {show && !throwOk && <RollShow key={show.n} roll={show.r} onClose={closeShow} />}
         <RightPanel v={v} act={act} open={right} setOpen={setRight} tab={tab} setTab={setTab} chan={chan} pickChan={pickChan} unread={unread} hiddenRoll={hiddenRoll} setHiddenRoll={setHiddenRoll} onRoll={rollCmd} focusLib={focusLib} onFocused={() => setFocusLib(null)} />
       </div>
 
