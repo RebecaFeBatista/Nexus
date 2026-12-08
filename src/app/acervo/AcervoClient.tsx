@@ -109,6 +109,7 @@ export function AcervoClient({ initial, camps }: { initial: VaultItem[]; camps: 
               <div className="flex flex-col items-center gap-2">
                 <span className="ph flex items-center justify-center rounded-xl border border-line text-accent" style={{ width: kind === "mapa" ? 240 : 140, height: kind === "mapa" ? 180 : 140, ...(draft.data.img ? { background: `var(--color-bg) url(${draft.data.img}) center ${kind === "mapa" ? "" : "20%"}/${kind === "mapa" ? "contain" : "cover"} no-repeat` } : {}) }}>{!draft.data.img && <Icon d={meta.icon} size={32} />}</span>
                 {kind === "npc" && <PresetImagePicker value={draft.data.img} onChange={(img) => set({ img })} />}
+                {kind === "npc" && <a href="/tokens" className="btn btn-ghost btn-sm flex items-center">Montar no criador de tokens</a>}
                 <label className="btn btn-dash btn-sm flex items-center" style={{ opacity: busy ? 0.6 : 1 }}>{busy ? "Enviando…" : draft.data.img ? "Trocar imagem" : "Enviar imagem"}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" disabled={busy} onChange={(e) => { void onImg(e.target.files?.[0]); e.target.value = ""; }} /></label>
                 {draft.data.img && <button type="button" className="btn btn-ghost btn-sm" onClick={() => set({ img: null })}>Tirar imagem</button>}
                 <span className="hint">JPG, PNG, WEBP ou GIF · até 4 MB</span>
