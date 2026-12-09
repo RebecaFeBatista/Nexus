@@ -3,6 +3,8 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ask } from "@/components/Confirm";
 import { GlideSelect } from "@/components/GlideSelect";
+import { Icon, I } from "@/components/Icons";
+import PulseHeart from "@/components/PulseHeart";
 import type { PostCard, Sources } from "@/lib/posts";
 import { useRouter } from "next/navigation";
 import { call } from "@/lib/client";
@@ -11,22 +13,27 @@ type T = { id: number; name: string; code: string; master: string; players: numb
 const FMT: Record<string, string> = { serie: "Série", missao: "Missão", avulso: "Episódio avulso" };
 
 const TABS = [["mesas", "Mesas"], ["aventura", "Aventuras"], ["ficha", "Fichas"], ["mapa", "Mapas"], ["outros", "NPCs, ameaças e mais"]] as const;
-type Tab = (typeof TABS)[number][0];
+type Tab = (typeof TABS)[number][0] | "favoritos";
 const KIND: Record<string, string> = { aventura: "Aventura", ficha: "Ficha", mapa: "Mapa", npc: "NPC", ameaca: "Ameaça", item: "Item", pista: "Pista" };
-const inTab = (p: PostCard, t: Tab) => (t === "outros" ? !["aventura", "ficha", "mapa"].includes(p.kind) : p.kind === t);
+const inTab = (p: PostCard, t: Exclude<Tab, "favoritos">) => (t === "outros" ? !["aventura", "ficha", "mapa"].includes(p.kind) : p.kind === t);
 const norm = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 /** Mesas públicas e o que a comunidade publicou (aventuras, fichas, mapas e outros registros do acervo). */
-export function Comunidade({ tables, posts: initial }: { tables: T[]; posts: PostCard[] }) {
+export function Comunidade({ tables, posts: initial, initialFavorites = [], favoritesOnly = false }: { tables: T[]; posts: PostCard[]; initialFavorites?: PostCard[]; favoritesOnly?: boolean }) {
   const router = useRouter();
-  const [tab, setTab] = useState<Tab>("mesas");
+  const [tab, setTab] = useState<Tab>(favoritesOnly ? "favoritos" : "mesas");
   const [posts, setPosts] = useState(initial);
+  const [favorites, setFavorites] = useState(initialFavorites);
   const [q, setQ] = useState("");
   const [note, setNote] = useState("");
+  const [favoriteBusy, setFavoriteBusy] = useState<number | null>(null);
   // formulário de publicar
   const [src, setSrc] = useState<Sources | null>(null);
   const [form, setForm] = useState<{ kind: "aventura" | "ficha" | "acervo"; source: string; desc: string } | null>(null);
-  const shown = useMemo(() => posts.filter((p) => tab !== "mesas" && inTab(p, tab) && (!q.trim() || norm(p.name + " " + p.desc + " " + p.author + " " + p.meta).includes(norm(q.trim())))), [posts, tab, q]);
+  const shown = useMemo(() => {
+    const source = tab === "favoritos" ? favorites : posts.filter((p) => tab !== "mesas" && inTab(p, tab));
+    return source.filter((p) => !q.trim() || norm(p.name + " " + p.desc + " " + p.author + " " + p.meta).includes(norm(q.trim())));
+  }, [posts, favorites, tab, q]);
   const openForm = async () => {
     setError(""); setNote("");
     try { setSrc(await call<Sources>("/api/comunidade?fontes=1")); setForm({ kind: tab === "ficha" ? "ficha" : tab === "aventura" ? "aventura" : "acervo", source: "", desc: "" }); } catch (e) { setError((e as Error).message); }
@@ -54,9 +61,31 @@ export function Comunidade({ tables, posts: initial }: { tables: T[]; posts: Pos
     } catch (err) { setError((err as Error).message); }
     setBusy(0);
   };
+  const toggleFavorite = async (p: PostCard, nextFavorite: boolean) => {
+    setFavoriteBusy(p.id); setError("");
+    const saved = { ...p, favorite: nextFavorite };
+    setPosts((list) => list.map((item) => item.id === p.id ? saved : item));
+    setFavorites((list) => nextFavorite
+      ? [saved, ...list.filter((item) => item.id !== p.id)]
+      : list.filter((item) => item.id !== p.id));
+    try {
+      if (!nextFavorite) {
+        await call("/api/favoritos?id=" + p.id, "DELETE");
+      } else {
+        await call("/api/favoritos", "POST", { id: p.id });
+      }
+    } catch (err) {
+      setPosts((list) => list.map((item) => item.id === p.id ? { ...item, favorite: p.favorite } : item));
+      setFavorites((list) => p.favorite
+        ? [{ ...p, favorite: true }, ...list.filter((item) => item.id !== p.id)]
+        : list.filter((item) => item.id !== p.id));
+      setError((err as Error).message);
+    }
+    finally { setFavoriteBusy(null); }
+  };
   const remove = async (p: PostCard) => {
     if (!(await ask({ title: "Apagar publicação", text: `“${p.name}” sai da Comunidade. Quem já copiou continua com a cópia.`, ok: "Apagar", danger: true }))) return;
-    try { await call("/api/comunidade?id=" + p.id, "DELETE"); setPosts((l) => l.filter((x) => x.id !== p.id)); } catch (err) { setError((err as Error).message); }
+    try { await call("/api/comunidade?id=" + p.id, "DELETE"); setPosts((l) => l.filter((x) => x.id !== p.id)); setFavorites((l) => l.filter((x) => x.id !== p.id)); } catch (err) { setError((err as Error).message); }
   };
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(0);
@@ -68,19 +97,28 @@ export function Comunidade({ tables, posts: initial }: { tables: T[]; posts: Pos
   return (
     <main style={{ maxWidth: 1360, margin: "0 auto", padding: "32px clamp(16px, 3vw, 40px) 64px" }}>
       <p className="sig" aria-hidden="true" style={{ margin: "0 0 6px", fontSize: 22, color: "var(--color-accent)" }}>comunidade</p>
-      <h1 style={{ margin: 0, fontSize: 40, color: "var(--color-title)" }}>Comunidade</h1>
-      <p style={{ margin: "6px 0 20px", color: "var(--color-muted)", fontSize: 16 }}>Mesas procurando jogadores e material feito por outros mestres e jogadores: aventuras, fichas, mapas, NPCs e ameaças para copiar.</p>
+      <h1 style={{ margin: 0, fontSize: 40, color: "var(--color-title)" }}>{favoritesOnly ? "Favoritos" : "Comunidade"}</h1>
+      <p style={{ margin: "6px 0 20px", color: "var(--color-muted)", fontSize: 16 }}>
+        {favoritesOnly ? "Publicações que você salvou para encontrar depois." : "Mesas procurando jogadores e material feito por outros mestres e jogadores: aventuras, fichas, mapas, NPCs e ameaças para copiar."}
+      </p>
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginBottom: 20 }}>
-        <div role="tablist" aria-label="Comunidade" style={{ display: "flex", flexWrap: "wrap", gap: 8, flex: 1 }}>
-          {TABS.map(([id, label]) => { const n = id === "mesas" ? tables.length : posts.filter((p) => inTab(p, id)).length; return (
-            <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => { setTab(id); setQ(""); }} className="btn" style={tab === id ? { background: "var(--color-gold)", color: "#0D0D0B", border: 0 } : { background: "transparent", color: "var(--color-text)", border: "1px solid var(--color-line)" }}>{label} <span style={{ opacity: 0.7, fontWeight: 400 }}>{n}</span></button>
-          ); })}
-        </div>
-        <button type="button" className="btn btn-gold" onClick={openForm}>+ Publicar</button>
+        {favoritesOnly ? (
+          <Link href="/comunidade" className="btn btn-line">Explorar Comunidade</Link>
+        ) : (
+          <>
+            <div role="tablist" aria-label="Comunidade" style={{ display: "flex", flexWrap: "wrap", gap: 8, flex: 1 }}>
+              {TABS.map(([id, label]) => { const n = id === "mesas" ? tables.length : posts.filter((p) => inTab(p, id)).length; return (
+                <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => { setTab(id); setQ(""); }} className="btn" style={tab === id ? { background: "var(--color-gold)", color: "#0D0D0B", border: 0 } : { background: "transparent", color: "var(--color-text)", border: "1px solid var(--color-line)" }}>{label} <span style={{ opacity: 0.7, fontWeight: 400 }}>{n}</span></button>
+              ); })}
+            </div>
+            <Link href="/favoritos" className="btn btn-line"><Icon d={I.heart} fill size={16} /> Favoritos</Link>
+            <button type="button" className="btn btn-gold" onClick={openForm}>+ Publicar</button>
+          </>
+        )}
       </div>
       {note && <p role="status" style={{ color: "#7FB069" }}>{note}</p>}
       {error && <p role="alert" style={{ color: "#E06A4E" }}>{error}</p>}
-      {form && src && (
+      {!favoritesOnly && form && src && (
         <form onSubmit={send} className="card" style={{ display: "flex", flexDirection: "column", gap: 14, marginBottom: 24 }}>
           <h2 style={{ margin: 0, fontSize: 20, color: "var(--color-title)" }}>Publicar na Comunidade</h2>
           <div role="radiogroup" aria-label="O que publicar" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
@@ -105,12 +143,12 @@ export function Comunidade({ tables, posts: initial }: { tables: T[]; posts: Pos
       {tab !== "mesas" && (
         <>
           <input className="f" style={{ maxWidth: 360, marginBottom: 18 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome, autor…" aria-label="Buscar publicações" />
-          {shown.length === 0 && <div style={{ padding: 32, borderRadius: 16, border: "1px dashed var(--color-accent)", textAlign: "center", color: "var(--color-muted)" }}>{q.trim() ? "Nada com essa busca." : "Ninguém publicou aqui ainda. Seja o primeiro em “+ Publicar”."}</div>}
+          {shown.length === 0 && <div style={{ padding: 32, borderRadius: 16, border: "1px dashed var(--color-accent)", textAlign: "center", color: "var(--color-muted)" }}>{q.trim() ? "Nada com essa busca." : tab === "favoritos" ? "Você ainda não salvou nenhum favorito. Toque no coração de uma publicação para guardá-la aqui." : "Ninguém publicou aqui ainda. Seja o primeiro em “+ Publicar”."}</div>}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 280px), 1fr))", gap: 20 }}>
             {shown.map((p) => (
-              <article key={p.id} style={{ background: "var(--color-card)", border: "1px solid var(--color-line)", borderRadius: 16, overflow: "hidden", boxShadow: "4px 5px 7px -4px var(--shadow-c)", display: "flex", flexDirection: "column" }}>
+              <article key={p.id} style={{ position: "relative", background: "var(--color-card)", border: "1px solid var(--color-line)", borderRadius: 16, overflow: "hidden", boxShadow: "4px 5px 7px -4px var(--shadow-c)", display: "flex", flexDirection: "column" }}>
                 {(p.kind === "aventura" || p.kind === "mapa") && <div className="ph" style={{ height: 150, ...(p.img ? { background: `#050505 url(${p.img}) center/cover` } : {}) }} />}
-                <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 6, flex: 1 }}>
+                <div style={{ padding: 16, paddingTop: p.kind === "aventura" || p.kind === "mapa" ? 16 : 54, display: "flex", flexDirection: "column", gap: 6, flex: 1 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                     {p.kind !== "aventura" && p.kind !== "mapa" && <span className="ph" style={{ width: 56, height: 56, flex: "none", borderRadius: 10, ...(p.img ? { background: `var(--color-bg) url(${p.img}) top center/cover` } : {}) }} />}
                     <div style={{ minWidth: 0 }}>
@@ -127,6 +165,18 @@ export function Comunidade({ tables, posts: initial }: { tables: T[]; posts: Pos
                     <button type="button" className="btn btn-gold btn-sm" disabled={busy === p.id} onClick={() => copy(p)}>{busy === p.id ? "Copiando…" : p.kind === "ficha" ? "Usar ficha" : "Copiar para o acervo"}</button>
                   </div>
                 </div>
+                <PulseHeart
+                  className="absolute right-3 top-3 z-10"
+                  liked={p.favorite}
+                  onChange={(liked) => { void toggleFavorite(p, liked); }}
+                  disabled={favoriteBusy === p.id}
+                  showCount={false}
+                  size={20}
+                  label={p.favorite ? "Remover dos favoritos" : "Adicionar aos favoritos"}
+                  likedColor="var(--color-err)"
+                  idleColor="var(--color-muted)"
+                  pillColor="var(--color-bg)"
+                />
               </article>
             ))}
           </div>

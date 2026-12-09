@@ -117,6 +117,21 @@ export const SCHEMA: string[] = [
     copies INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`,
+  `CREATE TABLE IF NOT EXISTS favorites (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (user_id, post_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_favorites_user_created ON favorites(user_id, created_at DESC)`,
+  `CREATE TABLE IF NOT EXISTS ready_favorites (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('missao', 'ficha')),
+    item_id TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (user_id, kind, item_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_ready_favorites_user_created ON ready_favorites(user_id, created_at DESC)`,
   `CREATE TABLE IF NOT EXISTS attempts (
     key TEXT NOT NULL,
     at INTEGER NOT NULL

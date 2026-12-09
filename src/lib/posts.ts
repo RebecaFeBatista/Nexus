@@ -10,10 +10,10 @@ export const POST_KINDS = ["aventura", "ficha", "mapa", "npc", "ameaca", "item",
 export type PostKind = (typeof POST_KINDS)[number];
 type Entry = { kind: VaultKind; name: string; data: VaultData };
 type Adventure = { synopsis: string; nex: number; cover: number | null; items: Entry[] };
-export type PostCard = { id: number; kind: PostKind; name: string; desc: string; author: string; mine: boolean; copies: number; img: string | null; meta: string; at: string };
+export type PostCard = { id: number; kind: PostKind; name: string; desc: string; author: string; mine: boolean; favorite: boolean; copies: number; img: string | null; meta: string; at: string };
 export type Sources = { sheets: { id: number; name: string }[]; camps: { id: number; name: string; n: number }[]; vault: { id: number; kind: string; name: string }[] };
 
-type Row = { id: number; user_id: number; kind: PostKind; name: string; descr: string; data: string; copies: number; created_at: string; author: string };
+type Row = { id: number; user_id: number; kind: PostKind; name: string; descr: string; data: string; copies: number; created_at: string; author: string; favorite?: number | boolean };
 const shareable = (k: string): k is VaultKind => (VAULT_KINDS as readonly string[]).includes(k) && !isAudioKind(k);
 const count = (n: number, one: string, many: string) => n + " " + (n === 1 ? one : many);
 
@@ -26,11 +26,37 @@ function card(r: Row, userId: number): PostCard {
     img = a.cover ? "/api/files/" + a.cover : a.items.find((i) => i.kind === "mapa")?.data.img ?? null;
     meta = ["NEX " + a.nex + "%", by("mapa") && count(by("mapa"), "mapa", "mapas"), by("npc") && count(by("npc"), "NPC", "NPCs"), by("ameaca") && count(by("ameaca"), "ameaça", "ameaças"), by("pista") && count(by("pista"), "pista", "pistas"), by("item") && count(by("item"), "item", "itens")].filter(Boolean).join(" · ");
   } else { const v = cleanData(r.kind as VaultKind, d); img = v.img; meta = r.kind === "ameaca" && v.stats ? `VD ${v.stats.vd} · PV ${v.stats.pv} · Defesa ${v.stats.def}` : v.el || ""; }
-  return { id: r.id, kind: r.kind, name: r.name, desc: r.descr, author: r.author, mine: r.user_id === userId, copies: r.copies, img, meta, at: r.created_at };
+  return { id: r.id, kind: r.kind, name: r.name, desc: r.descr, author: r.author, mine: r.user_id === userId, favorite: Boolean(r.favorite), copies: r.copies, img, meta, at: r.created_at };
 }
 
 export async function listPosts(userId: number): Promise<PostCard[]> {
-  return (await all<Row>("SELECT p.*, u.username AS author FROM posts p JOIN users u ON u.id = p.user_id ORDER BY p.id DESC LIMIT 300")).map((r) => card(r, userId));
+  return (await all<Row>(
+    `SELECT p.*, u.username AS author, EXISTS(SELECT 1 FROM favorites f WHERE f.user_id = ? AND f.post_id = p.id) AS favorite
+     FROM posts p JOIN users u ON u.id = p.user_id ORDER BY p.id DESC LIMIT 300`
+  , userId)).map((r) => card(r, userId));
+}
+
+export async function listFavoritePosts(userId: number): Promise<PostCard[]> {
+  return (await all<Row>(
+    `SELECT p.*, u.username AS author, 1 AS favorite FROM favorites f
+     JOIN posts p ON p.id = f.post_id JOIN users u ON u.id = p.user_id
+     WHERE f.user_id = ? ORDER BY f.created_at DESC, f.post_id DESC`
+  , userId)).map((r) => card(r, userId));
+}
+
+function validPostId(id: number) {
+  if (!Number.isSafeInteger(id) || id < 1) throw new HttpError(400, "Publicação inválida.");
+  return id;
+}
+
+export async function addFavorite(userId: number, id: number) {
+  const postId = validPostId(id);
+  if (!await get("SELECT 1 FROM posts WHERE id = ?", postId)) throw new HttpError(404, "Publicação não encontrada.");
+  await run("INSERT OR IGNORE INTO favorites (user_id, post_id) VALUES (?, ?)", userId, postId);
+}
+
+export async function removeFavorite(userId: number, id: number) {
+  await run("DELETE FROM favorites WHERE user_id = ? AND post_id = ?", userId, validPostId(id));
 }
 
 /** O que o usuário tem para publicar. */

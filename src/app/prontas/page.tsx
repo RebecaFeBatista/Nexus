@@ -2,12 +2,14 @@ import { requireUser } from "@/lib/auth";
 import { Header } from "@/components/Header";
 import { MISSIONS } from "@/lib/prontas/missoes";
 import { READY } from "@/lib/prontas/fichas";
+import { listReadyFavorites } from "@/lib/prontas/favorites";
 import { ProntasClient } from "./ProntasClient";
 
 export const dynamic = "force-dynamic";
 
 export default async function Prontas({ searchParams }: { searchParams: Promise<{ aba?: string }> }) {
   const user = await requireUser("/prontas");
+  const [params, favorites] = await Promise.all([searchParams, listReadyFavorites(user.id)]);
   const missions = MISSIONS.map((m) => ({
     slug: m.slug, title: m.title, fonte: m.fonte, nex: m.nex, players: m.players, synopsis: m.synopsis,
     cover: m.dir + (m.cover ?? m.maps[0][0]) + ".webp",
@@ -16,7 +18,7 @@ export default async function Prontas({ searchParams }: { searchParams: Promise<
   return (
     <>
       <Header username={user.username} avatar={user.avatar} />
-      <ProntasClient missions={missions} sheets={READY} initialTab={(await searchParams).aba === "fichas" ? "fichas" : "missoes"} />
+      <ProntasClient missions={missions} sheets={READY} initialTab={params.aba === "fichas" ? "fichas" : "missoes"} initialFavorites={favorites} />
     </>
   );
 }
