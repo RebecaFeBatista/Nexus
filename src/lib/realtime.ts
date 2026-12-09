@@ -1,9 +1,11 @@
 import Redis from "ioredis";
+import { waitUntil } from "@vercel/functions";
 
 type Listener = (message: string) => void;
+type Subscription = { listener: Listener; onLost: () => void };
 type SubscriberHub = {
   redis: Redis;
-  channels: Map<string, Set<Listener>>;
+  channels: Map<string, Set<Subscription>>;
   pending: Map<string, Promise<void>>;
 };
 type RealtimeGlobal = typeof globalThis & {
@@ -11,15 +13,21 @@ type RealtimeGlobal = typeof globalThis & {
   __nexusRedisSubscriber?: SubscriberHub;
 };
 
+/** Arrasto de token em andamento: só visual, a posição final continua indo pela rota de ação. */
+export type MoveSignal = { type: "move"; id: string; x: number; y: number; by: number };
+
 const globalRealtime = globalThis as RealtimeGlobal;
 const redisUrl = () => process.env.UPSTASH_REDIS_URL;
-const options = { maxRetriesPerRequest: 1, retryStrategy: (attempt: number) => Math.min(attempt * 250, 2000) };
+const options = { maxRetriesPerRequest: 1, connectTimeout: 3000, retryStrategy: (attempt: number) => Math.min(attempt * 250, 2000) };
 const logRedisError = (error: Error) => console.error("[realtime] Redis connection error", error);
+const channelOf = (cid: number) => `nexus:campaign:${cid}`;
+/** Teto de espera de uma publicação: o aviso é só um atalho, o polling cobre o que se perder. */
+const PUBLISH_TIMEOUT = 2000;
 
-function createRedis(): Redis {
+function createRedis(extra: { autoResubscribe?: boolean } = {}): Redis {
   const url = redisUrl();
   if (!url) throw new Error("UPSTASH_REDIS_URL is not configured.");
-  const redis = new Redis(url, { ...options, lazyConnect: true });
+  const redis = new Redis(url, { ...options, ...extra, lazyConnect: true });
   redis.on("error", logRedisError);
   return redis;
 }
@@ -30,11 +38,20 @@ export function realtimeConfigured(): boolean {
 
 function subscriberHub(): SubscriberHub {
   if (!globalRealtime.__nexusRedisSubscriber) {
-    const redis = createRedis();
+    // Sem autoResubscribe: quando a conexão cai, os sockets são fechados e cada cliente reassina ao reconectar.
+    const redis = createRedis({ autoResubscribe: false });
     const hub: SubscriberHub = { redis, channels: new Map(), pending: new Map() };
     redis.on("message", (channel, message) => {
-      for (const listener of [...(hub.channels.get(channel) ?? [])]) {
-        try { listener(message); } catch (error) { console.error("[realtime] WebSocket delivery failed", error); }
+      for (const sub of [...(hub.channels.get(channel) ?? [])]) {
+        try { sub.listener(message); } catch (error) { console.error("[realtime] WebSocket delivery failed", error); }
+      }
+    });
+    redis.on("close", () => {
+      const lost = [...hub.channels.values()].flatMap((subs) => [...subs]);
+      hub.channels.clear();
+      hub.pending.clear();
+      for (const sub of lost) {
+        try { sub.onLost(); } catch (error) { console.error("[realtime] WebSocket close failed", error); }
       }
     });
     globalRealtime.__nexusRedisSubscriber = hub;
@@ -42,23 +59,28 @@ function subscriberHub(): SubscriberHub {
   return globalRealtime.__nexusRedisSubscriber;
 }
 
-export async function subscribeCampaign(cid: number, listener: Listener): Promise<() => void> {
+/**
+ * Assina os avisos da mesa. `onLost` é chamado se a conexão com o Redis cair: quem assina deve
+ * fechar o socket, para o cliente voltar ao polling rápido e reconectar.
+ */
+export async function subscribeCampaign(cid: number, listener: Listener, onLost: () => void = () => {}): Promise<() => void> {
   const hub = subscriberHub();
-  const channel = `nexus:campaign:${cid}`;
-  let listeners = hub.channels.get(channel);
-  if (!listeners) {
-    listeners = new Set();
-    hub.channels.set(channel, listeners);
+  const channel = channelOf(cid);
+  const sub: Subscription = { listener, onLost };
+  let subs = hub.channels.get(channel);
+  if (!subs) {
+    subs = new Set();
+    hub.channels.set(channel, subs);
     hub.pending.set(channel, hub.redis.subscribe(channel).then(() => undefined));
   }
   const pending = hub.pending.get(channel);
-  listeners.add(listener);
+  subs.add(sub);
   try {
     if (pending) await pending;
     if (hub.pending.get(channel) === pending) hub.pending.delete(channel);
   } catch (error) {
-    listeners.delete(listener);
-    if (!listeners.size) hub.channels.delete(channel);
+    subs.delete(sub);
+    if (!subs.size && hub.channels.get(channel) === subs) hub.channels.delete(channel);
     if (hub.pending.get(channel) === pending) hub.pending.delete(channel);
     throw error;
   }
@@ -68,8 +90,7 @@ export async function subscribeCampaign(cid: number, listener: Listener): Promis
     if (!active) return;
     active = false;
     const current = hub.channels.get(channel);
-    if (!current) return;
-    current.delete(listener);
+    if (!current || !current.delete(sub)) return;
     if (!current.size) {
       hub.channels.delete(channel);
       void hub.redis.unsubscribe(channel).catch((error) => console.error("[realtime] Redis unsubscribe failed", error));
@@ -77,12 +98,33 @@ export async function subscribeCampaign(cid: number, listener: Listener): Promis
   };
 }
 
-export async function publishCampaignChange(cid: number): Promise<void> {
+/** Publica sem segurar a resposta de quem chamou: falha ou lentidão do Redis não atrasa a mesa. */
+function publish(cid: number, message: string, what: string): void {
   if (!redisUrl()) return;
-  try {
-    if (!globalRealtime.__nexusRedisPublisher) globalRealtime.__nexusRedisPublisher = createRedis();
-    await globalRealtime.__nexusRedisPublisher.publish(`nexus:campaign:${cid}`, JSON.stringify({ type: "change" }));
-  } catch (error) {
-    console.error("[realtime] Campaign update publish failed; clients will use polling fallback", error);
-  }
+  const work = (async () => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      if (!globalRealtime.__nexusRedisPublisher) globalRealtime.__nexusRedisPublisher = createRedis();
+      const sent = globalRealtime.__nexusRedisPublisher.publish(channelOf(cid), message);
+      sent.catch(() => {}); // se o tempo esgotar antes, a rejeição tardia não fica sem tratamento
+      await Promise.race([
+        sent,
+        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("Redis publish timed out.")), PUBLISH_TIMEOUT); }),
+      ]);
+    } catch (error) {
+      console.error(`[realtime] ${what} publish failed; clients will use polling fallback`, error);
+    } finally {
+      clearTimeout(timer);
+    }
+  })();
+  try { waitUntil(work); } catch { /* fora da Vercel o processo continua vivo e a publicação termina sozinha */ }
+}
+
+/** Avisa que a mesa mudou. `rev` deixa o cliente ignorar o aviso de uma revisão que ele já tem. */
+export function publishCampaignChange(cid: number, rev?: number): void {
+  publish(cid, JSON.stringify(rev === undefined ? { type: "change" } : { type: "change", rev }), "Campaign update");
+}
+
+export function publishTokenMove(cid: number, move: Omit<MoveSignal, "type">): void {
+  publish(cid, JSON.stringify({ type: "move", ...move } satisfies MoveSignal), "Token move");
 }

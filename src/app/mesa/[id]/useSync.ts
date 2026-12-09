@@ -2,45 +2,88 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { TableView } from "@/lib/mesa";
+import type { MoveSignal } from "@/lib/realtime";
+
+const HEARTBEAT = 25_000;
+/** Sem `pong` por este tempo, o socket é dado como morto e fechado (o polling rápido assume). */
+const PONG_TIMEOUT = 60_000;
+/** Depois de tantas tentativas sem nunca assinar (realtime desligado, fora da Vercel), tenta só de vez em quando. */
+const GIVE_UP_AFTER = 4;
+const SLOW_RETRY = 5 * 60_000;
 
 export function useSync(
   id: number,
   initial: TableView,
   onView: (view: TableView, prev: TableView) => void,
-): { live: boolean; refresh: () => void } {
+  onMove?: (move: MoveSignal) => void,
+): {
+  live: boolean;
+  refresh: () => void;
+  /** Aplica a visão devolvida por uma ação própria, para o aviso dela não refazer o /sync. */
+  adopt: (view: TableView) => void;
+  /** Envia a posição de um token sendo arrastado (só visual; sem socket, não faz nada). */
+  sendMove: (tokenId: string, x: number, y: number) => void;
+} {
   const rev = useRef(initial.rev);
   const prev = useRef(initial);
   const failures = useRef(0);
   const unchanged = useRef(0);
+  const inFlight = useRef(false);
+  const queued = useRef(false);
+  const socketRef = useRef<WebSocket | null>(null);
+  const onMoveRef = useRef(onMove);
   const [live, setLive] = useState(true);
   const [socketConnected, setSocketConnected] = useState(false);
 
-  const refresh = useCallback(async () => {
-    if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+  useEffect(() => { onMoveRef.current = onMove; }, [onMove]);
+
+  const apply = useCallback((next: TableView) => {
+    onView(next, prev.current);
+    prev.current = next;
+    rev.current = next.rev;
+  }, [onView]);
+
+  const adopt = useCallback((view: TableView) => {
+    if (view.rev >= rev.current) apply(view);
+  }, [apply]);
+
+  const syncOnce = useCallback(async () => {
     try {
       const res = await fetch(`/api/campaigns/${id}/sync?rev=${rev.current}`, { cache: "no-store" });
       if (!res.ok) throw new Error("sync");
       const data = await res.json() as { rev: number; online: number[]; view?: TableView };
       failures.current = 0;
       setLive(true);
+      if (data.rev < rev.current) return; // resposta mais velha que a visão atual (uma ação própria chegou antes)
       if (data.view) {
         unchanged.current = 0;
-        const next = data.view;
-        onView(next, prev.current);
-        prev.current = next;
-        rev.current = data.rev;
+        apply({ ...data.view, rev: data.rev });
       } else if (data.rev !== rev.current) {
         unchanged.current = 0;
         rev.current = data.rev;
       } else {
         unchanged.current++;
       }
-      if (prev.current.rev !== data.rev && data.view) prev.current = { ...prev.current, rev: data.rev };
     } catch {
       failures.current++;
       if (failures.current >= 2) setLive(false);
     }
-  }, [id, onView]);
+  }, [id, apply]);
+
+  /** Uma requisição por vez: avisos que chegam durante um /sync viram uma única rodada seguinte. */
+  const refresh = useCallback(async () => {
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+    if (inFlight.current) { queued.current = true; return; }
+    inFlight.current = true;
+    try {
+      do {
+        queued.current = false;
+        await syncOnce();
+      } while (queued.current);
+    } finally {
+      inFlight.current = false;
+    }
+  }, [syncOnce]);
 
   useEffect(() => {
     let socket: WebSocket | null = null;
@@ -48,36 +91,51 @@ export function useSync(
     let heartbeat: number | undefined;
     let closed = false;
     let delay = 1000;
+    let neverReady = 0;
     const connect = () => {
       if (closed) return;
       const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
       const current = new WebSocket(`${protocol}//${window.location.host}/api/campaigns/${id}/socket`);
+      let ready = false;
+      let lastPong = Date.now();
       socket = current;
       current.addEventListener("open", () => {
         if (closed) { current.close(); return; }
-        setSocketConnected(true);
-        delay = 1000;
-        void refresh();
+        lastPong = Date.now();
         heartbeat = window.setInterval(() => {
-          if (current.readyState === WebSocket.OPEN) current.send("ping");
-        }, 25_000);
+          if (current.readyState !== WebSocket.OPEN) return;
+          if (Date.now() - lastPong > PONG_TIMEOUT) { current.close(); return; }
+          current.send("ping");
+        }, HEARTBEAT);
       });
       current.addEventListener("message", (event) => {
-        if (event.data === "pong") return;
-        try {
-          const message = JSON.parse(String(event.data)) as { type?: string };
-          if (message.type === "change") void refresh();
-        } catch {
-          return;
+        if (event.data === "pong") { lastPong = Date.now(); return; }
+        let message: { type?: string; rev?: unknown };
+        try { message = JSON.parse(String(event.data)); } catch { return; }
+        if (message.type === "ready") {
+          // Só aqui a assinatura no Redis existe: antes disso os avisos ainda não chegam.
+          ready = true;
+          neverReady = 0;
+          delay = 1000;
+          socketRef.current = current;
+          setSocketConnected(true);
+          void refresh();
+        } else if (message.type === "change") {
+          if (typeof message.rev === "number" && message.rev <= rev.current) return;
+          void refresh();
+        } else if (message.type === "move") {
+          onMoveRef.current?.(message as MoveSignal);
         }
       });
       current.addEventListener("error", () => current.close());
       current.addEventListener("close", () => {
         if (socket === current) socket = null;
+        if (socketRef.current === current) socketRef.current = null;
         if (heartbeat !== undefined) { window.clearInterval(heartbeat); heartbeat = undefined; }
         if (closed) return;
         setSocketConnected(false);
-        const wait = delay + Math.random() * 250;
+        if (!ready) neverReady++;
+        const wait = neverReady >= GIVE_UP_AFTER ? SLOW_RETRY : delay + Math.random() * 250;
         reconnectTimer = window.setTimeout(connect, wait);
         delay = Math.min(delay * 2, 30_000);
       });
@@ -85,6 +143,7 @@ export function useSync(
     connect();
     return () => {
       closed = true;
+      socketRef.current = null;
       if (reconnectTimer !== undefined) window.clearTimeout(reconnectTimer);
       if (heartbeat !== undefined) window.clearInterval(heartbeat);
       if (socket && socket.readyState < WebSocket.CLOSING) socket.close();
@@ -114,5 +173,10 @@ export function useSync(
     };
   }, [refresh, socketConnected]);
 
-  return { live, refresh };
+  const sendMove = useCallback((tokenId: string, x: number, y: number) => {
+    const socket = socketRef.current;
+    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "move", id: tokenId, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100 }));
+  }, []);
+
+  return { live, refresh, adopt, sendMove };
 }

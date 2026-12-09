@@ -13,12 +13,17 @@ import { clamp, FONT, initials } from "./ui";
 const SIZES = { s: 3, m: 4.5, l: 6.5, xl: 9 }; // largura do token em % da largura do mapa
 const RINGC = { buff: "#7FB069", debuff: "#E06A4E" };
 const ZB: React.CSSProperties = { width: 34, height: 34, borderRadius: 8, border: "1px solid var(--color-line)", background: "var(--color-bg)", color: "var(--color-text)", cursor: "pointer", font: `600 16px ${FONT}` };
+/** Intervalo entre posições enviadas durante o arrasto de um token. */
+const DRAG_SEND = 60;
 const NOCROP: Crop = { l: 0, t: 0, r: 0, b: 0 };
 const NOOBJ: MapObj[] = [];
 
 type Props = {
   state: TableState; isMaster: boolean; meId: number; selected: string | null; turnToken: string | null;
-  onSelect: (id: string | null) => void; /** Abre o painel do token selecionado (lápis ao lado do token). Sem isto, o lápis não aparece. */ onEdit?: (id: string) => void; onMove: (id: string, x: number, y: number) => void; onRemove: (id: string) => void;
+  onSelect: (id: string | null) => void; /** Abre o painel do token selecionado (lápis ao lado do token). Sem isto, o lápis não aparece. */ onEdit?: (id: string) => void; onMove: (id: string, x: number, y: number) => void;
+  /** Posição durante o arrasto, para os outros verem o token andando. */ onDragMove?: (id: string, x: number, y: number) => void;
+  /** Tokens sendo arrastados por outra pessoa, com a posição ao vivo. */ remote?: Record<string, { x: number; y: number }>;
+  onRemove: (id: string) => void;
   onDrop?: (data: MapDropData, x: number, y: number, ratio: number) => void;
   onCrop?: (c: Crop | null) => void; onRotate?: () => void; onBackground?: () => void;
   /** Névoa (mestre): liga/desliga, revela ou cobre um retângulo, desfaz, cobre tudo. */
@@ -56,7 +61,7 @@ function readMapDrop(raw: string): MapDropData | null {
 }
 
 /** Mapa da cena: tokens arrastáveis, zoom, pan e (para o mestre) recorte. Posições em % do mapa, iguais para todos. */
-export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect, onEdit, onMove, onRemove, onDrop, onCrop, onRotate, onBackground, onFog, onGrid, onObj, onPing, border, glow, children }: Props) {
+export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect, onEdit, onMove, onDragMove, remote, onRemove, onDrop, onCrop, onRotate, onBackground, onFog, onGrid, onObj, onPing, border, glow, children }: Props) {
   const layer = useRef<HTMLDivElement>(null);
   const view = useRef<HTMLDivElement>(null);
   const [ratio, setRatio] = useState(16 / 9);
@@ -228,7 +233,7 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
           </svg>
         )}
         {state.tokens.map((t) => {
-          const p = drag?.id === t.id ? drag : t;
+          const p = drag?.id === t.id ? drag : remote?.[t.id] ?? t;
           const sel = selected === t.id, mine = t.kind === "pc" && t.userId === meId, mov = canMove(t), turn = turnToken === t.id;
           const free = t.shape === "free" && !!t.img;
           const col = t.kind === "npc" ? EL_COLOR[t.el || ""]?.c || "var(--color-muted)" : mine ? "var(--color-text)" : "var(--color-gold)";
@@ -261,6 +266,7 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
               onPointerMove={(e) => {
                 const d = dragRef.current; if (!d || d.id !== t.id) return;
                 const q = pos(e); d.moved = true; setDrag({ id: t.id, ...q });
+                if (onDragMove && e.timeStamp - d.last >= DRAG_SEND) { d.last = e.timeStamp; onDragMove(t.id, q.x, q.y); }
               }}
               onPointerUp={(e) => { const d = dragRef.current; dragRef.current = null; if (d?.moved) { const q = pos(e); onMove(t.id, q.x, q.y); } setTimeout(() => setDrag((c) => (c?.id === t.id ? null : c)), 250); }}
               onPointerCancel={() => { dragRef.current = null; setDrag(null); }}

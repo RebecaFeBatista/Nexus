@@ -1,6 +1,7 @@
 import { api, body } from "@/lib/http";
 import { batch, run } from "@/lib/db";
 import { campaignDeletes, HttpError, loadCampaign, tableView } from "@/lib/mesa";
+import { publishCampaignChange } from "@/lib/realtime";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -10,6 +11,7 @@ export const DELETE = api<Ctx>(async (_req, user, { params }) => {
   const id = Number((await params).id);
   if ((await loadCampaign(id)).row.owner_id !== user.id) throw new HttpError(403, "Só o mestre pode apagar a campanha.");
   await batch(campaignDeletes(id));
+  publishCampaignChange(id);
 });
 
 /** Edita os dados gerais da campanha (nome, sinopse, agenda e visibilidade). Só o mestre. */
@@ -26,5 +28,6 @@ export const PUT = api<Ctx>(async (req, user, { params }) => {
   if (firstTime && !/^\d{2}:\d{2}$/.test(firstTime)) throw new HttpError(400, "Horário inválido.");
   const next = { ...data, synopsis: str("synopsis", 2000), firstDate, firstTime, freq: str("freq", 30), vis: b.vis === "publica" || b.vis === "privada" ? b.vis : data.vis };
   await run("UPDATE campaigns SET name = ?, data = ?, rev = rev + 1 WHERE id = ?", name, JSON.stringify(next), id);
+  publishCampaignChange(id);
   return { id, name, data: next };
 });
