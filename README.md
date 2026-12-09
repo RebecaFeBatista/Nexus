@@ -63,9 +63,13 @@ fica nas rotas do próprio Next.js (`src/app/api`) e o banco é **SQLite** (`bet
 consultas são SQL simples e estão concentradas em `src/lib`, o que facilita a troca depois.
 Os componentes são próprios (Tailwind), seguindo a paleta "Ouro sobre carvão"; shadcn/ui não foi usado.
 
-O tempo real usa **Server-Sent Events** com um barramento em memória (`src/lib/bus.ts`): funciona com
-um único processo Node (`next dev` / `next start`). Em hospedagem serverless ou com várias instâncias
-seria preciso trocar por Redis/WebSocket.
+O tempo real da mesa usa **WebSockets das Vercel Functions** e publica avisos de atualização via
+Redis Pub/Sub (`src/lib/realtime.ts`). O WebSocket não carrega dados da mesa: ao receber um aviso, o
+cliente atualiza a tela pelas rotas autenticadas existentes. O polling continua como fallback e
+atualiza a presença. Para habilitar os sockets em produção, configure `UPSTASH_REDIS_URL` na Vercel
+com a URL TLS do Redis Upstash e habilite Fluid Compute no projeto. Sem essa variável, a mesa segue
+funcionando pelo polling. As funções WebSocket têm duração limitada e os clientes reconectam
+automaticamente.
 
 ## Estrutura
 
@@ -74,7 +78,7 @@ src/lib/rules.ts        regras do sistema (cálculos da ficha, dados) — usado 
 src/lib/mesa.ts         o que cada participante vê e todas as ações da mesa (permissões incluídas)
 src/lib/db.ts           esquema do SQLite
 src/lib/threats.ts      bestiário (dados em threatData.ts, vindos dos wireframes)
-src/app/api/            rotas REST + /events (SSE)
+src/app/api/            rotas REST + socket realtime autenticado da mesa
 src/app/mesa/[id]/      sessão: MesaClient, MapBoard, SheetDrawer
 src/app/fichas/[id]/    ficha do agente
 public/                 capa, mapas, ilustrações das ameaças, símbolos dos elementos, fonte Sigilos

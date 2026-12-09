@@ -13,6 +13,7 @@ export function useSync(
   const failures = useRef(0);
   const unchanged = useRef(0);
   const [live, setLive] = useState(true);
+  const [socketConnected, setSocketConnected] = useState(false);
 
   const refresh = useCallback(async () => {
     if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
@@ -42,12 +43,61 @@ export function useSync(
   }, [id, onView]);
 
   useEffect(() => {
+    let socket: WebSocket | null = null;
+    let reconnectTimer: number | undefined;
+    let heartbeat: number | undefined;
+    let closed = false;
+    let delay = 1000;
+    const connect = () => {
+      if (closed) return;
+      const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+      const current = new WebSocket(`${protocol}//${window.location.host}/api/campaigns/${id}/socket`);
+      socket = current;
+      current.addEventListener("open", () => {
+        if (closed) { current.close(); return; }
+        setSocketConnected(true);
+        delay = 1000;
+        void refresh();
+        heartbeat = window.setInterval(() => {
+          if (current.readyState === WebSocket.OPEN) current.send("ping");
+        }, 25_000);
+      });
+      current.addEventListener("message", (event) => {
+        if (event.data === "pong") return;
+        try {
+          const message = JSON.parse(String(event.data)) as { type?: string };
+          if (message.type === "change") void refresh();
+        } catch {
+          return;
+        }
+      });
+      current.addEventListener("error", () => current.close());
+      current.addEventListener("close", () => {
+        if (socket === current) socket = null;
+        if (heartbeat !== undefined) { window.clearInterval(heartbeat); heartbeat = undefined; }
+        if (closed) return;
+        setSocketConnected(false);
+        const wait = delay + Math.random() * 250;
+        reconnectTimer = window.setTimeout(connect, wait);
+        delay = Math.min(delay * 2, 30_000);
+      });
+    };
+    connect();
+    return () => {
+      closed = true;
+      if (reconnectTimer !== undefined) window.clearTimeout(reconnectTimer);
+      if (heartbeat !== undefined) window.clearInterval(heartbeat);
+      if (socket && socket.readyState < WebSocket.CLOSING) socket.close();
+    };
+  }, [id, refresh]);
+
+  useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
     const schedule = () => {
       timer = setTimeout(async () => {
         await refresh();
         schedule();
-      }, unchanged.current >= 90 ? 4000 : 2000);
+      }, socketConnected ? 10_000 : unchanged.current >= 90 ? 4000 : 2000);
     };
     const visible = () => {
       clearTimeout(timer);
@@ -62,7 +112,7 @@ export function useSync(
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", visible);
     };
-  }, [refresh]);
+  }, [refresh, socketConnected]);
 
   return { live, refresh };
 }

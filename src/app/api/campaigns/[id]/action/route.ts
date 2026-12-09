@@ -1,5 +1,6 @@
 import { api, body } from "@/lib/http";
 import { Conflict, HttpError, runAction, tableView } from "@/lib/mesa";
+import { publishCampaignChange } from "@/lib/realtime";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -10,6 +11,7 @@ export const POST = api<Ctx>(async (req, user, { params }) => {
   for (let attempt = 0; attempt < 4; attempt++) {
     try {
       const result = await runAction(cid, user, action);
+      await publishCampaignChange(cid);
       return { ok: true, result: result ?? null, view: await tableView(cid, user) };
     } catch (e) {
       if (e instanceof Conflict && attempt < 3) continue;
