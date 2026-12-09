@@ -7,7 +7,7 @@ import { Icon, I, Logo } from "./Icons";
 import { ThemePicker } from "./ThemePicker";
 
 type Invite = { campaignId: number; name: string; master: string };
-const NAV = [["/", "Home"], ["/jogar", "Jogar"], ["/comunidade", "Comunidade"], ["/favoritos", "Favoritos"], ["/ameacas", "Ameaças"], ["/acervo", "Acervo"], ["/prontas", "Prontas"]];
+const NAV = [["/", "Home"], ["/jogar", "Jogar"], ["/comunidade", "Comunidade"], ["/ameacas", "Ameaças"], ["/acervo", "Acervo"], ["/prontas", "Prontas"]];
 
 /** Cabeçalho do wireframe "Home": marca, navegação, sino (convites) e usuário. */
 export function Header({ username, avatar = null }: { username: string; avatar?: string | null }) {
@@ -93,6 +93,7 @@ export function Header({ username, avatar = null }: { username: string; avatar?:
         {open === "user" && (
           <div role="menu" style={{ ...menu, minWidth: 200, padding: 6, display: "flex", flexDirection: "column" }}>
             <Link role="menuitem" href="/?aba=fichas" onClick={() => setOpen("")} style={{ padding: "10px 12px", borderRadius: 8, color: "var(--color-text)" }}>Minhas fichas</Link>
+            <Link role="menuitem" href="/favoritos" onClick={() => setOpen("")} style={{ padding: "10px 12px", borderRadius: 8, color: "var(--color-text)" }}>Favoritos</Link>
             <Link role="menuitem" href="/tokens" onClick={() => setOpen("")} style={{ padding: "10px 12px", borderRadius: 8, color: "var(--color-text)" }}>Criar token</Link>
             <Link role="menuitem" href="/amigos" onClick={() => setOpen("")} style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 12px", borderRadius: 8, color: "var(--color-text)" }}>Amigos{online > 0 && <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12, color: "#7FB069" }}><span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: "50%", background: "#7FB069" }} />{online} online</span>}</Link>
             <Link role="menuitem" href="/conta" onClick={() => setOpen("")} style={{ padding: "10px 12px", borderRadius: 8, color: "var(--color-text)" }}>Minha conta</Link>
