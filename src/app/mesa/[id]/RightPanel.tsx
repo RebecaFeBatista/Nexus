@@ -205,14 +205,18 @@ export function RightPanel({ v, act, open, setOpen, tab, setTab, chan, pickChan,
       {!shown.length && <p style={{ margin: 0, fontSize: 14, color: "var(--color-off)" }}>{q ? "Nada encontrado." : tab === "npcs" ? "Nenhum NPC cadastrado nesta campanha." : tab === "itens" ? "Nenhum item cadastrado nesta campanha." : "Nenhuma pista cadastrada."}</p>}
       {shown.map((c) => {
         const isOpen = openCard === c.key, isNote = c.clue?.kind === "nota";
+        const dragKind = c.lib && tab === "npcs" ? "token" : c.lib && tab === "itens" ? "item" : null;
         const chip = c.vis === "all" ? { t: "Visível para todos", c: "#7FB069" } : c.vis === "user" ? { t: "Só " + nameOf(c.peer) + " vê", c: "#8FB3D9" } : { t: "Oculto dos jogadores", c: "var(--color-muted)" };
         return (
-          <div key={c.key} style={{ padding: 12, borderRadius: 12, background: "var(--color-card)", border: "1px solid " + (isOpen ? "var(--color-gold)" : "var(--color-line)"), boxShadow: SHADOW, display: "flex", flexDirection: "column", gap: 8 }}>
+          <div key={c.key} draggable={!!dragKind} title={dragKind ? "Arraste para o mapa" : undefined}
+            onDragStart={dragKind && c.lib ? (e) => { e.dataTransfer.effectAllowed = "copy"; e.dataTransfer.setData("text/plain", JSON.stringify({ type: dragKind, ...(dragKind === "token" ? { source: "library" } : {}), lib: c.lib!.id })); } : undefined}
+            style={{ padding: 12, borderRadius: 12, background: "var(--color-card)", border: "1px solid " + (isOpen ? "var(--color-gold)" : "var(--color-line)"), boxShadow: SHADOW, display: "flex", flexDirection: "column", gap: 8, cursor: dragKind ? "grab" : undefined }}>
             <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
               <span style={{ width: 44, height: 44, flex: "none", borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center", background: c.img ? `var(--color-bg) url(${c.img}) center 20%/cover no-repeat` : "var(--color-bg)", border: "1px solid var(--color-line)", color: "var(--color-accent)" }}>{!c.img && <Icon d={TAB_META[tab][1]} size={20} />}</span>
               <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
                 <span style={{ fontWeight: 600, color: "var(--color-title)", fontSize: 14, overflowWrap: "anywhere", display: "-webkit-box", WebkitLineClamp: isOpen ? 20 : 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{c.name}</span>
                 {c.meta && <span style={{ fontSize: 12, color: "var(--color-muted)", overflowWrap: "anywhere", whiteSpace: isOpen ? "pre-wrap" : undefined, display: "-webkit-box", WebkitLineClamp: isOpen ? 40 : 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{c.meta}</span>}
+                {dragKind && <span style={{ fontSize: 11, color: "var(--color-accent)" }}>Arraste para o mapa</span>}
                 <span style={{ fontSize: 11, alignSelf: "flex-start", padding: "1px 8px", borderRadius: 99, border: "1px solid " + chip.c, color: chip.c }}>{chip.t}</span>
               </div>
               <button type="button" aria-expanded={isOpen} onClick={() => setOpenCard(isOpen ? null : c.key)} style={{ minHeight: 44, padding: "0 12px", borderRadius: 8, border: 0, background: "var(--color-gold)", color: "#0D0D0B", font: `600 13px ${FONT}`, cursor: "pointer", boxShadow: SHADOW }}>{isNote ? "Opções" : cta}</button>
@@ -228,7 +232,6 @@ export function RightPanel({ v, act, open, setOpen, tab, setTab, chan, pickChan,
                   {!isNote && c.vis !== "gm" && <button type="button" onClick={() => { c.show("gm"); setOpenCard(null); }} style={{ ...pill(false), borderStyle: "dashed" }}>Ocultar de novo</button>}
                 </div>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                  {c.lib && tab === "npcs" && <button type="button" onClick={() => { void act("token.add", { kind: "npc", lib: c.lib!.id }); setNote(`Token de ${c.name} colocado no mapa.`); }} style={small}>Pôr no mapa</button>}
                   {c.lib && <button type="button" onClick={() => { setForm({ ...EMPTY, id: c.lib!.id, name: c.name, meta: c.meta, img: c.img ?? null, notes: c.notes ?? "" }); setAdding(true); setVault(null); setOpenCard(null); }} style={small}>Editar</button>}
                   {!isNote && <button type="button" onClick={() => void toVault(c)} style={small}>Salvar no acervo</button>}
                   <button type="button" onClick={() => { c.remove(); setOpenCard(null); }} style={{ ...small, borderColor: "#E06A4E", color: "#E06A4E" }}>Apagar</button>

@@ -19,6 +19,7 @@ const NOOBJ: MapObj[] = [];
 type Props = {
   state: TableState; isMaster: boolean; meId: number; selected: string | null; turnToken: string | null;
   onSelect: (id: string | null) => void; /** Abre o painel do token selecionado (lápis ao lado do token). Sem isto, o lápis não aparece. */ onEdit?: (id: string) => void; onMove: (id: string, x: number, y: number) => void; onRemove: (id: string) => void;
+  onDrop?: (data: MapDropData, x: number, y: number, ratio: number) => void;
   onCrop?: (c: Crop | null) => void; onRotate?: () => void; onBackground?: () => void;
   /** Névoa (mestre): liga/desliga, revela ou cobre um retângulo, desfaz, cobre tudo. */
   onFog?: (f: { on?: boolean; add?: FogOp; undo?: boolean; clear?: boolean; all?: boolean }) => void;
@@ -31,8 +32,31 @@ type Props = {
   border: string; glow?: string; children?: React.ReactNode;
 };
 
+export type MapDropData =
+  | { type: "existing-token"; id: string }
+  | { type: "token"; source: "library"; lib: number }
+  | { type: "token"; source: "threat"; threat: string }
+  | { type: "token"; source: "custom"; custom: number }
+  | { type: "item"; lib: number };
+
+function readMapDrop(raw: string): MapDropData | null {
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (!value || typeof value !== "object") return null;
+    const data = value as Record<string, unknown>;
+    if (data.type === "existing-token" && typeof data.id === "string" && data.id) return { type: "existing-token", id: data.id };
+    if (data.type === "token" && data.source === "library" && Number.isInteger(data.lib) && Number(data.lib) > 0) return { type: "token", source: "library", lib: Number(data.lib) };
+    if (data.type === "token" && data.source === "threat" && typeof data.threat === "string" && data.threat) return { type: "token", source: "threat", threat: data.threat };
+    if (data.type === "token" && data.source === "custom" && Number.isInteger(data.custom) && Number(data.custom) > 0) return { type: "token", source: "custom", custom: Number(data.custom) };
+    if (data.type === "item" && Number.isInteger(data.lib) && Number(data.lib) > 0) return { type: "item", lib: Number(data.lib) };
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 /** Mapa da cena: tokens arrastáveis, zoom, pan e (para o mestre) recorte. Posições em % do mapa, iguais para todos. */
-export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect, onEdit, onMove, onRemove, onCrop, onRotate, onBackground, onFog, onGrid, onObj, onPing, border, glow, children }: Props) {
+export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect, onEdit, onMove, onRemove, onDrop, onCrop, onRotate, onBackground, onFog, onGrid, onObj, onPing, border, glow, children }: Props) {
   const layer = useRef<HTMLDivElement>(null);
   const view = useRef<HTMLDivElement>(null);
   const [ratio, setRatio] = useState(16 / 9);
@@ -40,6 +64,7 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [panning, setPanning] = useState(false);
   const [drag, setDrag] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [mapDrop, setMapDrop] = useState(false);
   const [cropping, setCropping] = useState(false);
   const [cropDraft, setCropDraft] = useState<Crop | null>(null);
   const dragRef = useRef<{ id: string; moved: boolean; last: number } | null>(null);
@@ -141,6 +166,15 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
     const r = layer.current!.getBoundingClientRect();
     return { x: clamp(((e.clientX - r.left) / r.width) * 100, 2, 98), y: clamp(((e.clientY - r.top) / r.height) * 100, 2, 98) };
   };
+  const dropOnMap = (e: React.DragEvent<HTMLDivElement>) => {
+    setMapDrop(false);
+    if (!isMaster || !onDrop || fogMode || cropping) return;
+    e.preventDefault(); e.stopPropagation();
+    const data = readMapDrop(e.dataTransfer.getData("text/plain"));
+    if (!data) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    onDrop(data, clamp(((e.clientX - r.left) / r.width) * 100, 2, 98), clamp(((e.clientY - r.top) / r.height) * 100, 2, 98), ratio);
+  };
   const tokenKey = (e: React.KeyboardEvent, t: Token) => {
     const d = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, number[]>)[e.key];
     if (d && canMove(t)) { e.preventDefault(); onMove(t.id, clamp(t.x + d[0] * (e.shiftKey ? 5 : 1), 2, 98), clamp(t.y + d[1] * (e.shiftKey ? 5 : 1), 2, 98)); }
@@ -172,11 +206,14 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
     <div ref={view} className="map-view" style={{ flex: 1, minHeight: 340, position: "relative", overflow: "hidden", borderRadius: 16, border, boxShadow: glow, background: "#050505", containerType: "size", userSelect: "none", touchAction: "none" }}
       onPointerDown={(e) => { if (e.target === e.currentTarget) { onSelect(null); onBackground?.(); } }}>
       <div ref={layer} data-scene=""
+        onDragOver={(e) => { if (isMaster && onDrop && !fogMode && !cropping) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; setMapDrop(true); } }}
+        onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setMapDrop(false); }}
+        onDrop={dropOnMap}
         onDoubleClick={(e) => { if (!onPing || !map || cropping || (e.target !== e.currentTarget && !(e.target as HTMLElement).dataset.bg)) return; const r = e.currentTarget.getBoundingClientRect(); onPing(clamp(((e.clientX - r.left) / r.width) * 100, 0, 100), clamp(((e.clientY - r.top) / r.height) * 100, 0, 100)); }}
         onPointerDown={(e) => { if (e.target !== e.currentTarget && !(e.target as HTMLElement).dataset.bg) return; onSelect(null); ot.setSel([]); onBackground?.(); if (locked) return; e.currentTarget.setPointerCapture(e.pointerId); panRef.current = { x: pan.x, y: pan.y, px: e.clientX, py: e.clientY }; setPanning(true); }}
         onPointerMove={(e) => { const p = panRef.current; if (p) setPan({ x: p.x + e.clientX - p.px, y: p.y + e.clientY - p.py }); }}
         onPointerUp={() => { panRef.current = null; setPanning(false); }} onPointerCancel={() => { panRef.current = null; setPanning(false); }}
-        style={{ position: "absolute", left: "50%", top: "50%", containerType: "inline-size", aspectRatio: String(ratio), width: box ? Math.min(box.w, box.h * ratio) * zoom : `calc(min(100cqw, 100cqh * ${ratio}) * ${zoom})`, transform: `translate(calc(-50% + ${pan.x}px), calc(-50% + ${pan.y}px))`, touchAction: "none", cursor: locked ? "default" : panning ? "grabbing" : "grab", transition: panning || drag || cropDraft ? undefined : "width 160ms ease" }}>
+        style={{ position: "absolute", left: "50%", top: "50%", containerType: "inline-size", aspectRatio: String(ratio), width: box ? Math.min(box.w, box.h * ratio) * zoom : `calc(min(100cqw, 100cqh * ${ratio}) * ${zoom})`, transform: `translate(calc(-50% + ${pan.x}px), calc(-50% + ${pan.y}px))`, touchAction: "none", cursor: locked ? "default" : panning ? "grabbing" : "grab", outline: mapDrop ? "2px dashed var(--color-gold)" : undefined, outlineOffset: -3, transition: panning || drag || cropDraft ? undefined : "width 160ms ease" }}>
         <div data-bg="1" aria-hidden="true" style={{ position: "absolute", inset: 0, pointerEvents: "none", background: map ? undefined : "repeating-linear-gradient(135deg, var(--color-card) 0 12px, var(--color-deep) 12px 24px)", clipPath: cropping ? undefined : `inset(${CR.t}% ${CR.r}% ${CR.b}% ${CR.l}%)`, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--color-muted)", fontSize: 14 }}>{map ? <span style={{ position: "absolute", left: "50%", top: "50%", width: side ? `${100 / ratio}cqw` : "100%", height: side ? "100cqw" : "100%", transform: `translate(-50%, -50%) rotate(${rot}deg)`, background: `url(${map}) center/100% 100% no-repeat` }} /> : "Cena ativa · sem mapa"}</div>
         {grid && map && <div aria-hidden="true" style={{ position: "absolute", inset: 0, pointerEvents: "none", clipPath: cropping ? undefined : `inset(${CR.t}% ${CR.r}% ${CR.b}% ${CR.l}%)`, backgroundImage: "linear-gradient(to right, rgb(0 0 0 / 0.4) 1px, rgb(255 255 255 / 0.32) 1px, rgb(255 255 255 / 0.32) 2px, transparent 2px), linear-gradient(to bottom, rgb(0 0 0 / 0.4) 1px, rgb(255 255 255 / 0.32) 1px, rgb(255 255 255 / 0.32) 2px, transparent 2px)", backgroundSize: `calc(100cqw / ${grid.n}) calc(100cqw / ${grid.n})` }} />}
         {objs.length > 0 && map && <ObjectArt objs={objs} ratio={ratio} t={isMaster && onObj && !fogMode && !cropping && !ruler ? ot : null} onObj={onObj} pt={objPt} />}

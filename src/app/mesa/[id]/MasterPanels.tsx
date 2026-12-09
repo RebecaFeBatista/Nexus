@@ -67,7 +67,7 @@ export function CombatPanel({ v, act, open, setOpen, onSheet, onPicker, onNpc, o
             {rows.map(({ t, init }, i) => {
               const cur = combat.active && i === combat.turn, k = info(t);
               return (
-                <div key={t.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: 12, borderRadius: 12, background: cur ? "var(--color-gold-deep)" : "var(--color-card)", border: "1px solid " + (cur ? "var(--color-gold)" : "var(--color-line)"), boxShadow: SHADOW }}>
+                <div key={t.id} draggable title="Arraste até o mapa para mover este token" onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", JSON.stringify({ type: "existing-token", id: t.id })); }} style={{ display: "flex", alignItems: "center", gap: 10, padding: 12, borderRadius: 12, background: cur ? "var(--color-gold-deep)" : "var(--color-card)", border: "1px solid " + (cur ? "var(--color-gold)" : "var(--color-line)"), boxShadow: SHADOW, cursor: "grab" }}>
                   <span title={init != null ? "Iniciativa " + init : undefined} style={{ width: 22, font: `700 15px ${FONT}`, color: cur ? "var(--color-accent)" : "var(--color-muted)", textAlign: "center" }}>{init ?? "–"}</span>
                   {t.img ? <Avatar img={t.img} name={t.name} size={36} ring={"2px solid " + k.col} /> : badge(t, 32, k.col)}
                   <button type="button" onClick={() => onSelect(t.id)} style={{ flex: 1, display: "flex", flexDirection: "column", gap: 4, minWidth: 0, padding: 0, border: 0, background: "none", textAlign: "left", cursor: "pointer", fontFamily: FONT }}>

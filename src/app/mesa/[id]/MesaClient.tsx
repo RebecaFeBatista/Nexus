@@ -12,7 +12,7 @@ import { GlideSelect } from "@/components/GlideSelect";
 import { Icon, I } from "@/components/Icons";
 import { ThreatSheet } from "@/components/ThreatSheet";
 import { ThemeButton } from "@/components/ThemePicker";
-import { MapBoard } from "./MapBoard";
+import { MapBoard, type MapDropData } from "./MapBoard";
 import { RollShow } from "./RollShow";
 import { DiceThrow } from "./DiceThrow";
 import { has3D, useDiceAnim } from "@/components/Die3D";
@@ -23,6 +23,7 @@ import { CombatPanel, MediaTray } from "./MasterPanels";
 import { useMedia, tracksOf } from "./useMedia";
 import { useSync } from "./useSync";
 import { Avatar, BTN, FONT, GOLD, OUTLINE, panel, railBtn, SHADOW, useSize, vertical } from "./ui";
+import { COLORS } from "@/lib/objects";
 
 const DICE = [4, 6, 8, 10, 12, 20];
 const BUFFS = ["Protegido", "Fortalecido", "Acelerado", "Inspirado", "Camuflado"];
@@ -131,6 +132,47 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
     setV((c) => ({ ...c, state: { ...c.state, tokens: c.state.tokens.map((t) => (t.id === tid ? { ...t, x, y } : t)) } }));
     void act("token.move", { id: tid, x, y });
   }, [act]);
+  const dropOnMap = async (data: MapDropData, x: number, y: number, ratio: number) => {
+    if (data.type === "existing-token") {
+      moveToken(data.id, x, y);
+      return;
+    }
+    if (data.type === "token") {
+      const source = data.source === "library" ? { lib: data.lib } : data.source === "threat" ? { threat: data.threat } : { custom: data.custom };
+      const npcName = data.source === "library" ? v.library.find((entry) => entry.id === data.lib && entry.tab === "npcs")?.name || "este NPC" : "";
+      const confirmDuplicate = () => ask({
+        title: "Adicionar NPC duplicado?",
+        text: `Já existe um token de ${npcName} na mesa. Tem certeza de que deseja adicionar outro? A vida e os efeitos da nova entidade serão independentes.`,
+        ok: "Adicionar outro",
+      });
+      let allowDuplicate = false;
+      if (data.source === "library" && state.tokens.some((token) => token.kind === "npc" && token.lib === data.lib)) {
+        if (!(await confirmDuplicate())) return;
+        allowDuplicate = true;
+      }
+      const action = { kind: "npc", ...source, x, y, allowDuplicate };
+      const result = await act<{ existing?: boolean }>("token.add", action);
+      if (result?.existing && !allowDuplicate && await confirmDuplicate()) {
+        await act("token.add", { ...action, allowDuplicate: true });
+      }
+      return;
+    }
+    const item = v.library.find((entry) => entry.id === data.lib && entry.tab === "itens");
+    if (!item) { say("Este item não está mais disponível nesta campanha."); return; }
+    if (!state.scene.map) { say("Selecione um mapa antes de adicionar itens."); return; }
+    if (!item.img) {
+      await act("obj", { op: "add", obj: { t: "n", x, y, text: item.name, c: COLORS[0] } });
+      return;
+    }
+    try {
+      const image = new Image();
+      image.src = item.img;
+      await image.decode();
+      await act("obj", { op: "add", obj: { t: "i", src: item.img, x, y, w: 18, ar: image.naturalWidth / Math.max(1, image.naturalHeight), k: ratio } });
+    } catch (e) {
+      say((e as Error).message || "Não foi possível adicionar a imagem do item ao mapa.");
+    }
+  };
   const copy = async (text: string, what: string) => { try { await navigator.clipboard.writeText(text); say(what + " copiado."); } catch { say(text); } };
   const openToken = (t: Token) => { if (t.kind === "npc") { if (isMaster && t.threat) setThreatTk(t.id); } else if (t.userId != null) setSheetOf(t.userId); };
   const select = (tid: string | null) => { if (tid !== sel) { setEdit(false); setMenu(null); } setSel(tid); if (tid) setPicker(false); };
@@ -267,9 +309,10 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
       {picker && (
         <div style={{ width: 290, maxWidth: "100%", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 8, padding: 10, borderRadius: 12, background: "rgb(var(--card-rgb) / 0.97)", border: "1px solid var(--color-accent)", boxShadow: "0 12px 28px rgba(0,0,0,.6)" }}>
           <input autoFocus value={monQ} onChange={(e) => setMonQ(e.target.value)} placeholder="Buscar ameaça" aria-label="Buscar ameaça" autoComplete="off" style={{ ...field, minHeight: 38, padding: "0 10px", font: `14px ${FONT}` }} />
+          <span style={{ fontSize: 11, color: "var(--color-muted)" }}>Arraste uma criatura até o mapa ou clique para adicionar.</span>
           <div style={{ maxHeight: 320, overflow: "auto", display: "flex", flexDirection: "column", gap: 4, paddingRight: 4 }}>
             {monsters.map((t) => { const c = EL_COLOR[t.el]?.c || "var(--color-muted)"; return (
-              <button key={t.custom ? "@" + t.custom : t.name} type="button" className="rollbtn" onClick={() => act("token.add", t.custom ? { kind: "npc", custom: t.custom } : { kind: "npc", threat: t.name })} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44, padding: "4px 8px", borderRadius: 8, border: "1px solid var(--color-line)", background: "var(--color-bg)", color: "var(--color-text)", fontFamily: FONT, textAlign: "left", cursor: "pointer" }}>
+              <button key={t.custom ? "@" + t.custom : t.name} type="button" className="rollbtn" draggable onDragStart={(e) => { e.dataTransfer.effectAllowed = "copy"; e.dataTransfer.setData("text/plain", JSON.stringify(t.custom ? { type: "token", source: "custom", custom: t.custom } : { type: "token", source: "threat", threat: t.name })); }} onClick={() => act("token.add", t.custom ? { kind: "npc", custom: t.custom } : { kind: "npc", threat: t.name })} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44, padding: "4px 8px", borderRadius: 8, border: "1px solid var(--color-line)", background: "var(--color-bg)", color: "var(--color-text)", fontFamily: FONT, textAlign: "left", cursor: "grab" }}>
                 {t.img ? <span style={{ width: 34, height: 34, flex: "none", borderRadius: 8, border: "1px solid " + c, background: `var(--color-card) url(${t.img}) center 10%/cover no-repeat` }} /> : <ElementBadge el={t.el} size={34} round={false} />}
                 <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 1 }}><span style={{ fontSize: 13, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t.name}</span><span style={{ fontSize: 11, color: c }}>VD {t.vd} · {t.el}{t.custom ? " · do seu acervo" : ""}</span></span>
               </button>
@@ -407,7 +450,7 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
           {hiddenForMe ? (
             <div className="ph" style={{ flex: 1, minHeight: 340, borderRadius: 16, border: "1px solid var(--color-line)", display: "flex", alignItems: "center", justifyContent: "center", padding: 24, textAlign: "center", color: "var(--color-muted)" }}>O mestre ocultou a cena. Aguarde a próxima revelação…</div>
           ) : (
-            <MapBoard state={state} isMaster={isMaster} meId={me.id} selected={sel} turnToken={turn?.tokenId ?? null} onSelect={select} onEdit={edit || !(isMaster || (selTk?.kind === "pc" && selTk.userId === me.id)) ? undefined : () => setEdit(true)} onMove={moveToken}
+            <MapBoard state={state} isMaster={isMaster} meId={me.id} selected={sel} turnToken={turn?.tokenId ?? null} onSelect={select} onEdit={edit || !(isMaster || (selTk?.kind === "pc" && selTk.userId === me.id)) ? undefined : () => setEdit(true)} onMove={moveToken} onDrop={isMaster ? dropOnMap : undefined}
               onRemove={(tid) => { void act("token.remove", { id: tid }); select(null); }} onCrop={isMaster ? (c) => void act("scene", { crop: c }) : undefined} onRotate={isMaster ? () => void act("scene", { rotate: true }) : undefined} onFog={isMaster ? (f) => void act("scene", { fog: f }) : undefined} onGrid={isMaster ? (g) => void act("scene", { grid: g }) : undefined} onPing={(x, y) => void act("ping", { x, y })} onObj={isMaster ? (op) => void act("obj", { op }) : undefined} onBackground={() => setPicker(false)}
               border={isMaster ? "2px solid var(--color-gold)" : "1px solid " + (pc || "var(--color-line)")} glow={pc ? `inset 0 0 90px ${pc}47` : undefined}>
               {presence && !(isMaster && picker) && (

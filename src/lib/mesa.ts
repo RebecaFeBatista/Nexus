@@ -254,13 +254,36 @@ export async function runAction(cid: number, user: User, a: any): Promise<unknow
           lib = a.lib ? await get<typeof lib>("SELECT id, name, img FROM library WHERE id = ? AND campaign_id = ? AND tab = 'npcs'", Number(a.lib), cid) : undefined;
           if (!lib) lib = await newNpc(str(a.name, 40) || "NPC", fileUrl(a.img));
         }
-        state.tokens.push({ id: newId(), kind: "npc", name: th ? th.name + (n ? " " + (n + 1) : "") : lib!.name.slice(0, 40), threat: key, el: th?.el, img: th ? th.img : lib!.img, lib: lib?.id,
-          shape: cut ? "free" : "circle", cut, size: (th && (SIZE_TOKEN[th.size] as Token["size"])) || "m", x: 60 + Math.random() * 20, y: 30 + Math.random() * 30, rings: [], pv: th?.pv, pvMax: th?.pv, def: th?.def });
+        if (a.lib && lib) {
+          const linked = state.tokens.filter((t) => t.kind === "npc" && t.lib === lib!.id);
+          if (linked.length && a.allowDuplicate !== true) return { lib: lib.id, id: linked[0].id, existing: true };
+        }
+        const linkedCount = lib ? state.tokens.filter((t) => t.kind === "npc" && t.lib === lib!.id).length : 0;
+        const suffix = linkedCount ? " " + (linkedCount + 1) : "";
+        const npcName = lib ? lib.name.slice(0, 40 - suffix.length) + suffix : "";
+        state.tokens.push({ id: newId(), kind: "npc", name: th ? th.name + (n ? " " + (n + 1) : "") : npcName, threat: key, el: th?.el, img: th ? th.img : lib!.img, lib: lib?.id,
+          shape: cut ? "free" : "circle", cut, size: (th && (SIZE_TOKEN[th.size] as Token["size"])) || "m", x: a.x === undefined ? 60 + Math.random() * 20 : clamp(a.x, 2, 98), y: a.y === undefined ? 30 + Math.random() * 30 : clamp(a.y, 2, 98), rings: [], pv: th?.pv, pvMax: th?.pv, def: th?.def });
       } else {
         if (isMaster) throw new HttpError(400, "O mestre não tem token de agente.");
         if (state.tokens.some((t) => t.kind === "pc" && t.userId === user.id)) throw new HttpError(400, "Seu token já está no mapa.");
         state.tokens.push({ id: newId(), kind: "pc", name: mySheet?.name || user.username, userId: user.id, sheetId: mine?.sheet_id ?? undefined,
           img: portraitUrl(mySheet?.portrait ?? null), shape: "circle", size: "m", x: 35 + Math.random() * 20, y: 55 + Math.random() * 20, rings: [] });
+      }
+      if (state.combat.active) {
+        const added = state.tokens[state.tokens.length - 1];
+        const currentId = state.combat.order[state.combat.turn]?.tokenId;
+        let expr = "1d20";
+        if (added.kind === "pc") {
+          const member = (await memberRows(cid)).find((m) => m.user_id === added.userId);
+          if (member?.sdata) expr = compute(normalizeSheet(JSON.parse(member.sdata))).skill("Iniciativa").expr;
+        } else if (added.threat) {
+          const threat = resolveThreat(added.threat, await custom());
+          expr = threatExpr(threat?.skills[1] || "") || expr;
+        }
+        const roll = rollDice("Iniciativa", expr, "test")!;
+        state.combat.order = [...state.combat.order, { tokenId: added.id, name: added.name, init: roll.total, kind: added.kind }].sort((a, b) => b.init - a.init);
+        const currentTurn = currentId ? state.combat.order.findIndex((entry) => entry.tokenId === currentId) : -1;
+        state.combat.turn = currentTurn >= 0 ? currentTurn : 0;
       }
       commit();
       return { lib: state.tokens[state.tokens.length - 1].lib ?? null };
