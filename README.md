@@ -71,6 +71,10 @@ com a URL TLS do Redis Upstash e habilite Fluid Compute no projeto. Sem essa var
 funcionando pelo polling. As funções WebSocket têm duração limitada e os clientes reconectam
 automaticamente.
 
+Todo incremento de revisão da mesa publica o aviso (`bump` e `saveState` em `src/lib/mesa.ts`), sem
+segurar a resposta da rota. Enquanto alguém arrasta um token, a posição vai pelo próprio socket e os
+outros veem o token andando; isso é só visual, a posição final continua sendo gravada pela rota de ação.
+
 ## Estrutura
 
 ```

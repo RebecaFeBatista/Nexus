@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { call } from "@/lib/client";
 import type { Clue, LibItem, MemberView, Msg, TableState, TableView, Token } from "@/lib/mesa";
+import type { MoveSignal } from "@/lib/realtime";
 import { ATTRS, compute, EL_COLOR, portraitUrl, type RollResult } from "@/lib/rules";
 import { THREATS, THREAT_SKILLS, threatExpr } from "@/lib/threats";
 import { resolveThreat } from "@/lib/acervo";
@@ -32,6 +33,10 @@ const RINGC = { buff: "#7FB069", debuff: "#E06A4E" };
 const seg = (on: boolean): React.CSSProperties => ({ flex: 1, minHeight: 34, borderRadius: 8, cursor: "pointer", font: `500 13px ${FONT}`, ...(on ? { background: "var(--color-gold)", color: "#0D0D0B", border: 0 } : { background: "var(--color-bg)", color: "var(--color-text)", border: "1px solid var(--color-line)" }) });
 const field: React.CSSProperties = { minHeight: 44, padding: "0 12px", borderRadius: 8, border: "1px solid var(--color-line)", background: "var(--color-bg)", color: "var(--color-text)", font: `15px ${FONT}`, boxSizing: "border-box", minWidth: 0 };
 const portrait = (m?: MemberView | null) => portraitUrl(m?.sheet?.portrait ?? null);
+
+type Ghost = { x: number; y: number; ox: number; oy: number; at: number };
+/** Sem posição nova por este tempo, o arrasto alheio some e o token volta à posição salva. */
+const GHOST_TTL = 3000;
 
 export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets: { id: number; label: string }[] }) {
   const [v, setV] = useState(initial);
@@ -71,11 +76,17 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
   const lsz = useSize(280, 220, 560);
   const seen = useRef({ chan, tab, right }); seen.current = { chan, tab, right };
 
+  /** Aplica a visão devolvida por uma ação; depois do useSync passa a ser o `adopt` dele. */
+  const adoptRef = useRef<(view: TableView) => void>(setV);
+  const vRef = useRef(v); vRef.current = v;
+  /** Tokens que outra pessoa está arrastando agora: posição ao vivo, até a posição final chegar pela mesa. */
+  const [ghosts, setGhosts] = useState<Record<string, Ghost>>({});
+
   const say = useCallback((t: string) => { setToast(t); setTimeout(() => setToast((cur) => (cur === t ? "" : cur)), 4000); }, []);
   const act = useCallback(async <T = unknown,>(type: string, payload: Record<string, unknown> = {}): Promise<T | null> => {
     try {
       const out = await call<{ result: T; view: TableView }>(`/api/campaigns/${id}/action`, "POST", { type, ...payload });
-      if (out.view) setV(out.view);
+      if (out.view) adoptRef.current(out.view);
       return out.result;
     }
     catch (e) { say((e as Error).message); return null; }
@@ -99,7 +110,30 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
       return next;
     });
   }, [me.id]);
-  const { live } = useSync(id, initial, onSyncedView);
+  const onRemoteMove = useCallback((m: MoveSignal) => {
+    const cur = vRef.current, t = cur.state.tokens.find((x) => x.id === m.id);
+    // o servidor carimba `by`; aqui vale a mesma regra de quem pode mover o token
+    if (!t || m.by === cur.me.id || !(m.by === cur.ownerId || (t.kind === "pc" && t.userId === m.by))) return;
+    setGhosts((g) => ({ ...g, [m.id]: { x: m.x, y: m.y, ox: g[m.id]?.ox ?? t.x, oy: g[m.id]?.oy ?? t.y, at: Date.now() } }));
+  }, []);
+  const { live, adopt, sendMove } = useSync(id, initial, onSyncedView, onRemoteMove);
+  useEffect(() => { adoptRef.current = adopt; }, [adopt]);
+  // O arrasto alheio termina quando a posição salva do token muda, ou se os avisos pararem de chegar.
+  useEffect(() => {
+    setGhosts((g) => {
+      const keep = Object.entries(g).filter(([tid, gh]) => { const t = v.state.tokens.find((x) => x.id === tid); return t && t.x === gh.ox && t.y === gh.oy; });
+      return keep.length === Object.keys(g).length ? g : Object.fromEntries(keep);
+    });
+  }, [v.state.tokens]);
+  const ghosting = Object.keys(ghosts).length > 0;
+  useEffect(() => {
+    if (!ghosting) return;
+    const timer = setInterval(() => setGhosts((g) => {
+      const keep = Object.entries(g).filter(([, gh]) => Date.now() - gh.at < GHOST_TTL);
+      return keep.length === Object.keys(g).length ? g : Object.fromEntries(keep);
+    }), 500);
+    return () => clearInterval(timer);
+  }, [ghosting]);
 
   const { state } = v;
   const media = state.media;
@@ -450,7 +484,7 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
           {hiddenForMe ? (
             <div className="ph" style={{ flex: 1, minHeight: 340, borderRadius: 16, border: "1px solid var(--color-line)", display: "flex", alignItems: "center", justifyContent: "center", padding: 24, textAlign: "center", color: "var(--color-muted)" }}>O mestre ocultou a cena. Aguarde a próxima revelação…</div>
           ) : (
-            <MapBoard state={state} isMaster={isMaster} meId={me.id} selected={sel} turnToken={turn?.tokenId ?? null} onSelect={select} onEdit={edit || !(isMaster || (selTk?.kind === "pc" && selTk.userId === me.id)) ? undefined : () => setEdit(true)} onMove={moveToken} onDrop={isMaster ? dropOnMap : undefined}
+            <MapBoard state={state} isMaster={isMaster} meId={me.id} selected={sel} turnToken={turn?.tokenId ?? null} onSelect={select} onEdit={edit || !(isMaster || (selTk?.kind === "pc" && selTk.userId === me.id)) ? undefined : () => setEdit(true)} onMove={moveToken} onDragMove={state.scene.hidden ? undefined : sendMove} remote={ghosts} onDrop={isMaster ? dropOnMap : undefined}
               onRemove={(tid) => { void act("token.remove", { id: tid }); select(null); }} onCrop={isMaster ? (c) => void act("scene", { crop: c }) : undefined} onRotate={isMaster ? () => void act("scene", { rotate: true }) : undefined} onFog={isMaster ? (f) => void act("scene", { fog: f }) : undefined} onGrid={isMaster ? (g) => void act("scene", { grid: g }) : undefined} onPing={(x, y) => void act("ping", { x, y })} onObj={isMaster ? (op) => void act("obj", { op }) : undefined} onBackground={() => setPicker(false)}
               border={isMaster ? "2px solid var(--color-gold)" : "1px solid " + (pc || "var(--color-line)")} glow={pc ? `inset 0 0 90px ${pc}47` : undefined}>
               {presence && !(isMaster && picker) && (
