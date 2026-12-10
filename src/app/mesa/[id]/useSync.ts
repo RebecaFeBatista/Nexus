@@ -36,6 +36,9 @@ export function useSync(
   const queued = useRef(false);
   const socketRef = useRef<WebSocket | null>(null);
   const onMoveRef = useRef(onMove);
+  /** Identidade desta aba nos trechos de arrasto: o eco do que ela mesma enviou é ignorado. */
+  const clientId = useRef("");
+  if (!clientId.current) clientId.current = Math.random().toString(36).slice(2, 12);
   const [live, setLive] = useState(true);
   const [socketConnected, setSocketConnected] = useState(false);
   const [realtimeIssue, setRealtimeIssue] = useState("");
@@ -146,7 +149,8 @@ export function useSync(
           if (typeof message.rev === "number" && message.rev <= rev.current) return;
           void refresh();
         } else if (message.type === "move") {
-          onMoveRef.current?.(message as MoveSignal);
+          const move = message as MoveSignal;
+          if (move.c !== clientId.current) onMoveRef.current?.(move);
         }
       });
       current.addEventListener("error", () => current.close());
@@ -202,7 +206,7 @@ export function useSync(
     const socket = socketRef.current;
     if (socket?.readyState !== WebSocket.OPEN || !samples.length) return;
     const r = (n: number) => Math.round(n * 100) / 100;
-    socket.send(JSON.stringify({ type: "move", id: tokenId, t: Math.round(t), p: samples.map(([dt, x, y]) => [Math.round(dt), r(x), r(y)]), ...(end ? { end: true } : {}) }));
+    socket.send(JSON.stringify({ type: "move", id: tokenId, c: clientId.current, t: Math.round(t), p: samples.map(([dt, x, y]) => [Math.round(dt), r(x), r(y)]), ...(end ? { end: true } : {}) }));
   }, []);
 
   return { live, refresh, adopt, sendMove, realtime: socketConnected, realtimeIssue };

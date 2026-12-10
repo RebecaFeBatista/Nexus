@@ -111,8 +111,9 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
   }, [me.id]);
   const onRemoteMove = useCallback((m: MoveSignal) => {
     const cur = vRef.current, t = cur.state.tokens.find((x) => x.id === m.id);
-    // o servidor carimba `by`; aqui vale a mesma regra de quem pode mover o token
-    if (!t || m.by === cur.me.id || !(m.by === cur.ownerId || (t.kind === "pc" && t.userId === m.by))) return;
+    // O servidor carimba `by`; aqui vale a mesma regra de quem pode mover o token. O eco da própria aba já foi
+    // descartado no useSync: outra aba da mesma conta (o mestre com a mesa aberta em duas telas) vê o arrasto.
+    if (!t || !(m.by === cur.ownerId || (t.kind === "pc" && t.userId === m.by))) return;
     remoteMoves.current?.(m);
   }, []);
   const { live, adopt, sendMove, realtime, realtimeIssue } = useSync(id, initial, onSyncedView, onRemoteMove);

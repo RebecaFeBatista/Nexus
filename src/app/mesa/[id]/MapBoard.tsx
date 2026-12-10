@@ -96,6 +96,8 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
   const [cropDraft, setCropDraft] = useState<Crop | null>(null);
   const dragRef = useRef<{ id: string; moved: boolean; sx: number; sy: number; dx: number; dy: number; buf: [number, number, number][]; timer?: ReturnType<typeof setTimeout>; hold?: ReturnType<typeof setInterval>; q?: { x: number; y: number } } | null>(null);
   const tokenEls = useRef(new Map<string, HTMLButtonElement>());
+  /** Posição do token na minha mão. Vai direto para a tela, sem redesenhar o mapa a cada movimento do ponteiro. */
+  const livePos = useRef<{ x: number; y: number } | null>(null);
   const glides = useRef(new Map<string, Glide>());
   const glideRaf = useRef(0);
   const panRef = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
@@ -243,7 +245,7 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
     let moving = false;
     for (const t of state.tokens) {
       ids.add(t.id);
-      const mine = drag?.id === t.id, p = mine ? drag : t;
+      const mine = drag?.id === t.id, p = mine ? (!drag.dropped && livePos.current) || drag : t;
       const g = map.get(t.id);
       if (!g || mine || still) map.set(t.id, { x: p.x, y: p.y, tx: p.x, ty: p.y, tau: GLIDE_FOLLOW, at: now });
       else if (g.tx !== p.x || g.ty !== p.y) {
@@ -411,11 +413,16 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
               onPointerMove={(e) => {
                 const d = dragRef.current; if (!d || d.id !== t.id) return;
                 if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < DRAG_START) return;
-                const q = pos(e, d); d.moved = true; setDrag({ id: t.id, ...q });
+                const q = pos(e, d), first = !d.moved; d.moved = true; livePos.current = q;
+                if (first) setDrag({ id: t.id, ...q });
+                else {
+                  glides.current.set(t.id, { x: q.x, y: q.y, tx: q.x, ty: q.y, tau: GLIDE_FOLLOW, at: performance.now() });
+                  e.currentTarget.style.left = q.x + "%"; e.currentTarget.style.top = q.y + "%";
+                }
                 sample(d, q);
               }}
-              onPointerUp={(e) => { const d = dragRef.current; dragRef.current = null; if (d?.moved) { const q = pos(e, d); sample(d, q); flushDrag(d, true); onMove(t.id, q.x, q.y); setDrag({ id: t.id, ...q, dropped: true }); } else setDrag((c) => (c?.id === t.id ? null : c)); }}
-              onPointerCancel={() => { const d = dragRef.current; if (d) flushDrag(d, true); dragRef.current = null; setDrag(null); }}
+              onPointerUp={(e) => { const d = dragRef.current; dragRef.current = null; livePos.current = null; if (d?.moved) { const q = pos(e, d); sample(d, q); flushDrag(d, true); onMove(t.id, q.x, q.y); setDrag({ id: t.id, ...q, dropped: true }); } else setDrag((c) => (c?.id === t.id ? null : c)); }}
+              onPointerCancel={() => { const d = dragRef.current; if (d) flushDrag(d, true); dragRef.current = null; livePos.current = null; setDrag(null); }}
               style={{ position: "absolute", left: p.x + "%", top: p.y + "%", transform: "translate(-50%, -50%)", display: "flex", flexDirection: "column", alignItems: "center", gap: 4, padding: 0, border: 0, background: "none", touchAction: "none", userSelect: "none", fontFamily: FONT, zIndex: sel ? 8 : mine ? 5 : 4, cursor: mov ? (drag?.id === t.id && !drag.dropped ? "grabbing" : "grab") : "pointer" }}>
               <span className={mine ? "me-pulse" : undefined} style={disc}>
                 {!t.img && (t.kind === "npc" && t.el && EL_COLOR[t.el] ? <ElementIcon el={t.el} size={0} style={{ width: "58%", height: "58%" }} /> : initials(t.name))}
