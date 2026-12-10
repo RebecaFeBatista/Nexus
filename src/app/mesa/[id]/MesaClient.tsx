@@ -115,7 +115,7 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
     if (!t || m.by === cur.me.id || !(m.by === cur.ownerId || (t.kind === "pc" && t.userId === m.by))) return;
     remoteMoves.current?.(m);
   }, []);
-  const { live, adopt, sendMove, realtime } = useSync(id, initial, onSyncedView, onRemoteMove);
+  const { live, adopt, sendMove, realtime, realtimeIssue } = useSync(id, initial, onSyncedView, onRemoteMove);
   useEffect(() => { adoptRef.current = adopt; }, [adopt]);
 
   const { state } = v;
@@ -454,12 +454,13 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
         <ThemeButton />
         {isMaster ? (
           <>
+            {(realtime || realtimeIssue) && <span role="status" title={realtime ? "Os movimentos chegam aos jogadores na hora." : realtimeIssue} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", borderRadius: 99, background: "var(--color-bg)", fontSize: 13, cursor: "help" }}><span style={{ width: 8, height: 8, borderRadius: "50%", background: realtime ? "var(--color-accent)" : "#E06A4E" }} />{realtime ? "Tempo real" : "Sem tempo real"}</span>}
             <button type="button" onClick={() => setModal("invite")} style={OUTLINE}>Convidar jogadores</button>
             <button type="button" onClick={async () => { if (await ask({ title: "Encerrar o episódio " + state.ep.episodio + "?", text: "O combate termina e o próximo episódio começa.", ok: "Encerrar" })) void act("episode.end"); }} style={GOLD}>Encerrar episódio</button>
           </>
         ) : (
           <>
-            {live && <span style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", borderRadius: 99, background: "var(--color-bg)", fontSize: 13 }}><span style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--color-accent)" }} />Ao vivo · {v.onlineIds.length} na mesa</span>}
+            {live && <span style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", borderRadius: 99, background: "var(--color-bg)", fontSize: 13 }}><span style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--color-accent)" }} />Ao vivo · {v.onlineIds.length} na mesa{realtime ? " · tempo real" : realtimeIssue ? <span title={realtimeIssue} style={{ color: "#E06A4E", cursor: "help" }}> · sem tempo real</span> : null}</span>}
             <button type="button" aria-label="Microfone" title="Chat de voz" onClick={() => say("O chat de voz ainda não está disponível nesta versão.")} style={{ ...railBtn(true), boxShadow: SHADOW }}><Icon d={I.mic} /></button>
             {myMember?.sheet?.full && <button type="button" onClick={() => setSheetOf(me.id)} style={OUTLINE}>Minha ficha</button>}
           </>

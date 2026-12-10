@@ -260,7 +260,7 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
   });
   useEffect(() => () => cancelAnimationFrame(glideRaf.current), []);
   // Trechos do arrasto de outra pessoa: entram na fila do token e tocam com um pequeno atraso fixo, que
-  // absorve a variação da rede. O relógio de quem arrasta é alinhado ao meu pelo trecho que chegou mais rápido.
+  // absorve a variação da rede. O relógio de quem arrasta é alinhado ao meu pelo primeiro trecho do arrasto.
   useEffect(() => {
     if (!remoteMoves) return;
     const receive = (m: MoveSignal) => {
@@ -271,7 +271,12 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
       if (!tr || tr.ended) {
         // começa de onde o token está na tela agora, para não saltar até a primeira amostra
         tr = g.track = { pts: [[now, g.x, g.y]], off, ox: g.tx, oy: g.ty, ended: false };
-      } else if (off < tr.off) tr.off = off;
+      } else {
+        // Trecho que chegou depois da hora de tocar: atrasa a reprodução deste arrasto o quanto faltou,
+        // em vez de pular amostras. O token anda um pouco mais atrás, mas não se teletransporta.
+        const late = now - (m.t + m.p[0][0] + tr.off + TRACK_BUFFER);
+        if (late > 0) tr.off += late;
+      }
       for (const [dt, x, y] of m.p) {
         const at = m.t + dt + tr.off + TRACK_BUFFER;
         if (at > tr.pts[tr.pts.length - 1][0]) tr.pts.push([at, x, y]);

@@ -40,6 +40,25 @@ export function realtimeConfigured(): boolean {
   return !!redisUrl();
 }
 
+/** Diagnóstico do tempo real neste deploy: a variável existe e o Redis responde? Nunca devolve a URL. */
+export async function realtimeStatus(): Promise<{ configured: boolean; tls: boolean; redis: string }> {
+  const url = redisUrl();
+  if (!url) return { configured: false, tls: false, redis: "UPSTASH_REDIS_URL não está configurada neste deploy." };
+  const tls = url.startsWith("rediss://");
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    if (!globalRealtime.__nexusRedisPublisher) globalRealtime.__nexusRedisPublisher = createRedis();
+    const ping = globalRealtime.__nexusRedisPublisher.ping();
+    ping.catch(() => {});
+    await Promise.race([ping, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("sem resposta em 3s")), 3000); })]);
+    return { configured: true, tls, redis: "ok" };
+  } catch (error) {
+    return { configured: true, tls, redis: "erro: " + (error instanceof Error ? error.message : String(error)).slice(0, 200) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function subscriberHub(): SubscriberHub {
   if (!globalRealtime.__nexusRedisSubscriber) {
     // Sem autoResubscribe: quando a conexão cai, os sockets são fechados e cada cliente reassina ao reconectar.
