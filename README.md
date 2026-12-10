@@ -72,8 +72,10 @@ funcionando pelo polling. As funções WebSocket têm duração limitada e os cl
 automaticamente.
 
 Todo incremento de revisão da mesa publica o aviso (`bump` e `saveState` em `src/lib/mesa.ts`), sem
-segurar a resposta da rota. Enquanto alguém arrasta um token, a posição vai pelo próprio socket e os
-outros veem o token andando; isso é só visual, a posição final continua sendo gravada pela rota de ação.
+segurar a resposta da rota. Enquanto alguém arrasta um token, o trajeto vai pelo próprio socket em
+trechos de amostras com tempo, e os outros reproduzem o movimento como ele foi feito, com um atraso
+fixo de cerca de 0,1s que absorve a variação da rede. Isso é só visual: a posição final continua
+sendo gravada pela rota de ação.
 
 ## Estrutura
 

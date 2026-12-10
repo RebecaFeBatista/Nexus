@@ -13,8 +13,12 @@ type RealtimeGlobal = typeof globalThis & {
   __nexusRedisSubscriber?: SubscriberHub;
 };
 
-/** Arrasto de token em andamento: só visual, a posição final continua indo pela rota de ação. */
-export type MoveSignal = { type: "move"; id: string; x: number; y: number; by: number };
+/**
+ * Trecho do arrasto de um token, para os outros reproduzirem o movimento como ele foi feito: `p` são
+ * amostras `[ms desde t, x, y]` e `t` é o relógio de quem arrasta. Só visual: a posição final
+ * continua indo pela rota de ação. `end` marca o trecho em que o token foi solto.
+ */
+export type MoveSignal = { type: "move"; id: string; t: number; p: [number, number, number][]; end?: boolean; by: number };
 
 const globalRealtime = globalThis as RealtimeGlobal;
 const redisUrl = () => process.env.UPSTASH_REDIS_URL;

@@ -34,9 +34,8 @@ const seg = (on: boolean): React.CSSProperties => ({ flex: 1, minHeight: 34, bor
 const field: React.CSSProperties = { minHeight: 44, padding: "0 12px", borderRadius: 8, border: "1px solid var(--color-line)", background: "var(--color-bg)", color: "var(--color-text)", font: `15px ${FONT}`, boxSizing: "border-box", minWidth: 0 };
 const portrait = (m?: MemberView | null) => portraitUrl(m?.sheet?.portrait ?? null);
 
-type Ghost = { x: number; y: number; ox: number; oy: number; at: number };
-/** Sem posição nova por este tempo, o arrasto alheio some e o token volta à posição salva. */
-const GHOST_TTL = 3000;
+/** Sem socket: intervalo (ms) entre gravações da posição de um token que ainda está sendo arrastado. */
+const HELD_SAVE = 500;
 
 export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets: { id: number; label: string }[] }) {
   const [v, setV] = useState(initial);
@@ -79,8 +78,8 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
   /** Aplica a visão devolvida por uma ação; depois do useSync passa a ser o `adopt` dele. */
   const adoptRef = useRef<(view: TableView) => void>(setV);
   const vRef = useRef(v); vRef.current = v;
-  /** Tokens que outra pessoa está arrastando agora: posição ao vivo, até a posição final chegar pela mesa. */
-  const [ghosts, setGhosts] = useState<Record<string, Ghost>>({});
+  /** Entrega ao mapa os trechos de arrasto de outras pessoas, sem passar pelo estado (não redesenha a mesa a cada trecho). */
+  const remoteMoves = useRef<((m: MoveSignal) => void) | null>(null);
 
   const say = useCallback((t: string) => { setToast(t); setTimeout(() => setToast((cur) => (cur === t ? "" : cur)), 4000); }, []);
   const act = useCallback(async <T = unknown,>(type: string, payload: Record<string, unknown> = {}): Promise<T | null> => {
@@ -114,26 +113,10 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
     const cur = vRef.current, t = cur.state.tokens.find((x) => x.id === m.id);
     // o servidor carimba `by`; aqui vale a mesma regra de quem pode mover o token
     if (!t || m.by === cur.me.id || !(m.by === cur.ownerId || (t.kind === "pc" && t.userId === m.by))) return;
-    setGhosts((g) => ({ ...g, [m.id]: { x: m.x, y: m.y, ox: g[m.id]?.ox ?? t.x, oy: g[m.id]?.oy ?? t.y, at: Date.now() } }));
+    remoteMoves.current?.(m);
   }, []);
-  const { live, adopt, sendMove } = useSync(id, initial, onSyncedView, onRemoteMove);
+  const { live, adopt, sendMove, realtime } = useSync(id, initial, onSyncedView, onRemoteMove);
   useEffect(() => { adoptRef.current = adopt; }, [adopt]);
-  // O arrasto alheio termina quando a posição salva do token muda, ou se os avisos pararem de chegar.
-  useEffect(() => {
-    setGhosts((g) => {
-      const keep = Object.entries(g).filter(([tid, gh]) => { const t = v.state.tokens.find((x) => x.id === tid); return t && t.x === gh.ox && t.y === gh.oy; });
-      return keep.length === Object.keys(g).length ? g : Object.fromEntries(keep);
-    });
-  }, [v.state.tokens]);
-  const ghosting = Object.keys(ghosts).length > 0;
-  useEffect(() => {
-    if (!ghosting) return;
-    const timer = setInterval(() => setGhosts((g) => {
-      const keep = Object.entries(g).filter(([, gh]) => Date.now() - gh.at < GHOST_TTL);
-      return keep.length === Object.keys(g).length ? g : Object.fromEntries(keep);
-    }), 500);
-    return () => clearInterval(timer);
-  }, [ghosting]);
 
   const { state } = v;
   const media = state.media;
@@ -162,10 +145,23 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
     return r;
   }, [act, isMaster, hiddenRoll]);
   const rollCmd = (raw: string) => { const ex = raw.replace(/\s/g, "").replace(/^d/i, "1d"); void doRoll("Rolagem " + ex, ex, /^-?\d+d20(?![0-9])/i.test(ex) ? "test" : "sum").then((r) => { if (!r) say("Use o formato /r 2d20+5."); }); };
+  /** Gravações de posição em andamento: a posição final só vai depois delas, para não ser sobrescrita por uma mais antiga. */
+  const moveSaves = useRef<Promise<unknown>>(Promise.resolve());
+  const heldSave = useRef({ busy: false, at: 0, x: -1, y: -1 });
   const moveToken = useCallback((tid: string, x: number, y: number) => {
     setV((c) => ({ ...c, state: { ...c.state, tokens: c.state.tokens.map((t) => (t.id === tid ? { ...t, x, y } : t)) } }));
-    void act("token.move", { id: tid, x, y });
+    moveSaves.current = moveSaves.current.then(() => act("token.move", { id: tid, x, y }));
   }, [act]);
+  // Sem socket não há como mostrar o arrasto ao vivo: grava a posição de tempos em tempos enquanto o
+  // token ainda está na mão, para os outros o verem andando pelo polling em vez de só quando é solto.
+  const saveWhileHeld = useCallback((tid: string, _t: number, samples: [number, number, number][], end: boolean) => {
+    const h = heldSave.current, last = samples[samples.length - 1], now = Date.now();
+    if (end || !last || h.busy || now - h.at < HELD_SAVE || (last[1] === h.x && last[2] === h.y)) return;
+    h.busy = true; h.at = now; h.x = last[1]; h.y = last[2];
+    const done = () => { h.busy = false; };
+    // sem `act`: a resposta não é aplicada aqui, para não mexer no token que ainda está na minha mão
+    moveSaves.current = moveSaves.current.then(() => call(`/api/campaigns/${id}/action`, "POST", { type: "token.move", id: tid, x: last[1], y: last[2] })).then(done, done);
+  }, [id]);
   const dropOnMap = async (data: MapDropData, x: number, y: number, ratio: number) => {
     if (data.type === "existing-token") {
       moveToken(data.id, x, y);
@@ -484,7 +480,7 @@ export function MesaClient({ initial, mySheets }: { initial: TableView; mySheets
           {hiddenForMe ? (
             <div className="ph" style={{ flex: 1, minHeight: 340, borderRadius: 16, border: "1px solid var(--color-line)", display: "flex", alignItems: "center", justifyContent: "center", padding: 24, textAlign: "center", color: "var(--color-muted)" }}>O mestre ocultou a cena. Aguarde a próxima revelação…</div>
           ) : (
-            <MapBoard state={state} isMaster={isMaster} meId={me.id} selected={sel} turnToken={turn?.tokenId ?? null} onSelect={select} onEdit={edit || !(isMaster || (selTk?.kind === "pc" && selTk.userId === me.id)) ? undefined : () => setEdit(true)} onMove={moveToken} onDragMove={state.scene.hidden ? undefined : sendMove} remote={ghosts} onDrop={isMaster ? dropOnMap : undefined}
+            <MapBoard state={state} isMaster={isMaster} meId={me.id} selected={sel} turnToken={turn?.tokenId ?? null} onSelect={select} onEdit={edit || !(isMaster || (selTk?.kind === "pc" && selTk.userId === me.id)) ? undefined : () => setEdit(true)} onMove={moveToken} onDragPath={state.scene.hidden ? undefined : realtime ? sendMove : saveWhileHeld} remoteMoves={remoteMoves} onDrop={isMaster ? dropOnMap : undefined}
               onRemove={(tid) => { void act("token.remove", { id: tid }); select(null); }} onCrop={isMaster ? (c) => void act("scene", { crop: c }) : undefined} onRotate={isMaster ? () => void act("scene", { rotate: true }) : undefined} onFog={isMaster ? (f) => void act("scene", { fog: f }) : undefined} onGrid={isMaster ? (g) => void act("scene", { grid: g }) : undefined} onPing={(x, y) => void act("ping", { x, y })} onObj={isMaster ? (op) => void act("obj", { op }) : undefined} onBackground={() => setPicker(false)}
               border={isMaster ? "2px solid var(--color-gold)" : "1px solid " + (pc || "var(--color-line)")} glow={pc ? `inset 0 0 90px ${pc}47` : undefined}>
               {presence && !(isMaster && picker) && (

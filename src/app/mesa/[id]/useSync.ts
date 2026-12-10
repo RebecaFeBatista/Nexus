@@ -21,8 +21,10 @@ export function useSync(
   refresh: () => void;
   /** Aplica a visão devolvida por uma ação própria, para o aviso dela não refazer o /sync. */
   adopt: (view: TableView) => void;
-  /** Envia a posição de um token sendo arrastado (só visual; sem socket, não faz nada). */
-  sendMove: (tokenId: string, x: number, y: number) => void;
+  /** O socket está assinado: os trechos de arrasto chegam aos outros na hora. */
+  realtime: boolean;
+  /** Envia um trecho do arrasto de um token: amostras `[ms desde t, x, y]` (só visual; sem socket, não faz nada). */
+  sendMove: (tokenId: string, t: number, samples: [number, number, number][], end: boolean) => void;
 } {
   const rev = useRef(initial.rev);
   const prev = useRef(initial);
@@ -173,10 +175,12 @@ export function useSync(
     };
   }, [refresh, socketConnected]);
 
-  const sendMove = useCallback((tokenId: string, x: number, y: number) => {
+  const sendMove = useCallback((tokenId: string, t: number, samples: [number, number, number][], end: boolean) => {
     const socket = socketRef.current;
-    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "move", id: tokenId, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100 }));
+    if (socket?.readyState !== WebSocket.OPEN || !samples.length) return;
+    const r = (n: number) => Math.round(n * 100) / 100;
+    socket.send(JSON.stringify({ type: "move", id: tokenId, t: Math.round(t), p: samples.map(([dt, x, y]) => [Math.round(dt), r(x), r(y)]), ...(end ? { end: true } : {}) }));
   }, []);
 
-  return { live, refresh, adopt, sendMove };
+  return { live, refresh, adopt, sendMove, realtime: socketConnected };
 }
