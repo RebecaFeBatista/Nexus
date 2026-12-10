@@ -9,6 +9,7 @@ import { CUTOUT, findThreat, SIZE_TOKEN, threatExpr, type Threat } from "./threa
 import { customKey, fileUrl, inCamp, resolveThreat, toThreat, ambKey } from "./acervo";
 import { customThreats, vaultOf } from "./vault";
 import type { User } from "./auth";
+import { publishCampaignChange } from "./realtime";
 
 export type Ring = { t: "buff" | "debuff"; l: string };
 export type Token = {
@@ -91,17 +92,23 @@ export async function loadCampaign(id: number): Promise<{ row: CampRow; data: Ca
 const saveState = async (id: number, state: TableState, rev: number) => {
   const result = await run("UPDATE campaigns SET state = ?, rev = rev + 1 WHERE id = ? AND rev = ?", JSON.stringify(state), id, rev);
   if (result.changes === 0) throw new Conflict();
+  publishCampaignChange(id, rev + 1);
   return result;
 };
 
 export async function bump(id: number): Promise<number> {
   await run("UPDATE campaigns SET rev = rev + 1 WHERE id = ?", id);
-  return (await get<{ rev: number }>("SELECT rev FROM campaigns WHERE id = ?", id))?.rev ?? 0;
+  const rev = (await get<{ rev: number }>("SELECT rev FROM campaigns WHERE id = ?", id))?.rev ?? 0;
+  publishCampaignChange(id, rev);
+  return rev;
 }
+
+/** Janela em que um participante conta como online. O polling com socket é de 10s: sobra margem para uma batida perdida. */
+export const PRESENCE_WINDOW = 30_000;
 
 export async function online(cid: number): Promise<number[]> {
   const now = Date.now();
-  const rows = await all<{ user_id: number }>("SELECT user_id FROM presence WHERE campaign_id = ? AND seen_at >= ?", cid, now - 15_000);
+  const rows = await all<{ user_id: number }>("SELECT user_id FROM presence WHERE campaign_id = ? AND seen_at >= ?", cid, now - PRESENCE_WINDOW);
   return rows.map((r) => r.user_id);
 }
 

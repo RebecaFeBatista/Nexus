@@ -1,6 +1,6 @@
 import { api } from "@/lib/http";
 import { run, all } from "@/lib/db";
-import { loadCampaign, roleOf, tableView } from "@/lib/mesa";
+import { loadCampaign, PRESENCE_WINDOW, roleOf, tableView } from "@/lib/mesa";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -19,7 +19,7 @@ export const GET = api<Ctx>(async (req, user, { params }) => {
   const rows = await all<{ user_id: number }>(
     "SELECT user_id FROM presence WHERE campaign_id = ? AND seen_at >= ?",
     cid,
-    now - 15_000,
+    now - PRESENCE_WINDOW,
   );
   const requested = Number(new URL(req.url).searchParams.get("rev") ?? "NaN");
   return {
