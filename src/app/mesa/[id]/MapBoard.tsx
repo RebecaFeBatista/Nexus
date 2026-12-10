@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef, useState, Fragment } from "react";
 import type { Crop, FogOp, TableState, Token } from "@/lib/mesa";
+import type { MoveSignal } from "@/lib/realtime";
 import { cleanOp, levelOf } from "@/lib/fog";
 import { GRID_DEFAULT, GRID_MAX, GRID_MIN, measure, type Grid } from "@/lib/grid";
 import { EL_COLOR } from "@/lib/rules";
@@ -14,20 +15,29 @@ const SIZES = { s: 3, m: 4.5, l: 6.5, xl: 9 }; // largura do token em % da largu
 const RINGC = { buff: "#7FB069", debuff: "#E06A4E" };
 const ZB: React.CSSProperties = { width: 34, height: 34, borderRadius: 8, border: "1px solid var(--color-line)", background: "var(--color-bg)", color: "var(--color-text)", cursor: "pointer", font: `600 16px ${FONT}` };
 /** Intervalo entre posições enviadas durante o arrasto de um token. */
-const DRAG_SEND = 60;
+const DRAG_SEND = 45;
+/** Amostras por envio, no máximo (o servidor recusa mais que 32). */
+const DRAG_SAMPLES = 24;
+/** Atraso fixo (ms) com que o arrasto de outra pessoa é reproduzido: cobre o intervalo de envio e a variação da rede. */
+const TRACK_BUFFER = 110;
+/** Sem amostra nova por este tempo, o arrasto alheio é abandonado e o token volta à posição salva. */
+const TRACK_TTL = 3000;
+const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Pixels que o ponteiro precisa andar para o clique virar arrasto. */
 const DRAG_START = 3;
 /** Deslize dos tokens (ms): curto ao seguir um arrasto ao vivo, mais longo num salto isolado de um ponto a outro. */
 const GLIDE_FOLLOW = 70, GLIDE_JUMP = 150;
-type Glide = { x: number; y: number; tx: number; ty: number; tau: number; at: number };
+/** Arrasto de outra pessoa em reprodução: amostras `[quando tocar, x, y]` no meu relógio. */
+type Track = { pts: [number, number, number][]; off: number; ox: number; oy: number; ended: boolean };
+type Glide = { x: number; y: number; tx: number; ty: number; tau: number; at: number; track?: Track };
 const NOCROP: Crop = { l: 0, t: 0, r: 0, b: 0 };
 const NOOBJ: MapObj[] = [];
 
 type Props = {
   state: TableState; isMaster: boolean; meId: number; selected: string | null; turnToken: string | null;
   onSelect: (id: string | null) => void; /** Abre o painel do token selecionado (lápis ao lado do token). Sem isto, o lápis não aparece. */ onEdit?: (id: string) => void; onMove: (id: string, x: number, y: number) => void;
-  /** Posição durante o arrasto, para os outros verem o token andando. */ onDragMove?: (id: string, x: number, y: number) => void;
-  /** Tokens sendo arrastados por outra pessoa, com a posição ao vivo. */ remote?: Record<string, { x: number; y: number }>;
+  /** Trechos do meu arrasto (amostras `[ms desde t, x, y]`), para os outros reproduzirem o movimento. */ onDragPath?: (id: string, t: number, samples: [number, number, number][], end: boolean) => void;
+  /** O mapa registra aqui quem recebe os trechos de arrasto de outras pessoas. */ remoteMoves?: React.RefObject<((m: MoveSignal) => void) | null>;
   onRemove: (id: string) => void;
   onDrop?: (data: MapDropData, x: number, y: number, ratio: number) => void;
   onCrop?: (c: Crop | null) => void; onRotate?: () => void; onBackground?: () => void;
@@ -66,7 +76,7 @@ function readMapDrop(raw: string): MapDropData | null {
 }
 
 /** Mapa da cena: tokens arrastáveis, zoom, pan e (para o mestre) recorte. Posições em % do mapa, iguais para todos. */
-export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect, onEdit, onMove, onDragMove, remote, onRemove, onDrop, onCrop, onRotate, onBackground, onFog, onGrid, onObj, onPing, border, glow, children }: Props) {
+export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect, onEdit, onMove, onDragPath, remoteMoves, onRemove, onDrop, onCrop, onRotate, onBackground, onFog, onGrid, onObj, onPing, border, glow, children }: Props) {
   const layer = useRef<HTMLDivElement>(null);
   const view = useRef<HTMLDivElement>(null);
   const [ratio, setRatio] = useState(16 / 9);
@@ -77,7 +87,7 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
   const [mapDrop, setMapDrop] = useState(false);
   const [cropping, setCropping] = useState(false);
   const [cropDraft, setCropDraft] = useState<Crop | null>(null);
-  const dragRef = useRef<{ id: string; moved: boolean; last: number; sx: number; sy: number; dx: number; dy: number } | null>(null);
+  const dragRef = useRef<{ id: string; moved: boolean; sx: number; sy: number; dx: number; dy: number; buf: [number, number, number][]; timer?: ReturnType<typeof setTimeout> } | null>(null);
   const tokenEls = useRef(new Map<string, HTMLButtonElement>());
   const glides = useRef(new Map<string, Glide>());
   const glideRaf = useRef(0);
@@ -185,46 +195,100 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
     return { x: clamp(q.x + (off?.dx ?? 0), 2, 98), y: clamp(q.y + (off?.dy ?? 0), 2, 98) };
   };
 
-  // Tokens deslizam até a posição nova em vez de saltar: o que eu arrasto segue o ponteiro na hora,
-  // os demais (arrasto de outra pessoa, movimento salvo, teclado) são interpolados quadro a quadro.
-  useLayoutEffect(() => {
-    const now = performance.now(), map = glides.current;
-    const still = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const ids = new Set<string>();
-    let moving = false;
-    for (const t of state.tokens) {
-      ids.add(t.id);
-      const mine = drag?.id === t.id, p = mine ? drag : remote?.[t.id] ?? t;
-      const g = map.get(t.id);
-      if (!g || mine || still) map.set(t.id, { x: p.x, y: p.y, tx: p.x, ty: p.y, tau: GLIDE_FOLLOW, at: now });
-      else if (g.tx !== p.x || g.ty !== p.y) {
-        // alvos em sequência rápida são um arrasto ao vivo; um alvo isolado é um salto de um ponto a outro
-        g.tau = remote?.[t.id] || now - g.at < 250 ? GLIDE_FOLLOW : GLIDE_JUMP;
-        g.tx = p.x; g.ty = p.y; g.at = now;
-      }
-      const cur = map.get(t.id)!, el = tokenEls.current.get(t.id);
-      if (el) { el.style.left = cur.x + "%"; el.style.top = cur.y + "%"; } // o React acabou de escrever o alvo: volta para a posição exibida
-      if (cur.x !== cur.tx || cur.y !== cur.ty) moving = true;
-    }
-    for (const k of [...map.keys()]) if (!ids.has(k)) map.delete(k);
-    if (!moving || glideRaf.current) return;
-    let last = now;
+  // Tokens deslizam até a posição nova em vez de saltar: o que eu arrasto segue o ponteiro na hora; o
+  // arrasto de outra pessoa é reproduzido amostra a amostra, com os tempos em que foi feito; o resto
+  // (movimento salvo, teclado) é interpolado quadro a quadro até o alvo.
+  const runGlide = useRef(() => {});
+  runGlide.current = () => {
+    if (glideRaf.current) return;
+    let last = performance.now();
     const step = (time: number) => {
       const dt = Math.min(Math.max(time - last, 0), 50); last = time;
       let again = false;
       for (const [tid, g] of glides.current) {
-        if (g.x === g.tx && g.y === g.ty) continue;
-        const k = 1 - Math.exp(-dt / g.tau), dx = g.tx - g.x, dy = g.ty - g.y;
-        if (Math.abs(dx) < 0.03 && Math.abs(dy) < 0.03) { g.x = g.tx; g.y = g.ty; }
-        else { g.x += dx * k; g.y += dy * k; again = true; }
+        const tr = g.track;
+        if (tr) {
+          const pts = tr.pts;
+          while (pts.length > 1 && pts[1][0] <= time) pts.shift();
+          const a = pts[0], b = pts[1];
+          if (b && a[0] <= time) { const k = (time - a[0]) / (b[0] - a[0] || 1); g.x = a[1] + (b[1] - a[1]) * k; g.y = a[2] + (b[2] - a[2]) * k; }
+          else if (a[0] <= time) { g.x = a[1]; g.y = a[2]; }
+          // Terminou de reproduzir: fica onde o token foi solto até a posição salva chegar. Se quem arrastava sumiu, volta.
+          const played = !b && a[0] <= time, saved = g.tx !== tr.ox || g.ty !== tr.oy;
+          if (played && ((tr.ended && saved) || time - a[0] > TRACK_TTL)) { g.track = undefined; g.tau = GLIDE_FOLLOW; }
+          again = true;
+        } else if (g.x !== g.tx || g.y !== g.ty) {
+          const k = 1 - Math.exp(-dt / g.tau), dx = g.tx - g.x, dy = g.ty - g.y;
+          if (Math.abs(dx) < 0.03 && Math.abs(dy) < 0.03) { g.x = g.tx; g.y = g.ty; }
+          else { g.x += dx * k; g.y += dy * k; again = true; }
+        } else continue;
         const el = tokenEls.current.get(tid);
         if (el) { el.style.left = g.x + "%"; el.style.top = g.y + "%"; }
       }
       glideRaf.current = again ? requestAnimationFrame(step) : 0;
     };
     glideRaf.current = requestAnimationFrame(step);
+  };
+  useLayoutEffect(() => {
+    const now = performance.now(), map = glides.current;
+    const still = reducedMotion();
+    const ids = new Set<string>();
+    let moving = false;
+    for (const t of state.tokens) {
+      ids.add(t.id);
+      const mine = drag?.id === t.id, p = mine ? drag : t;
+      const g = map.get(t.id);
+      if (!g || mine || still) map.set(t.id, { x: p.x, y: p.y, tx: p.x, ty: p.y, tau: GLIDE_FOLLOW, at: now });
+      else if (g.tx !== p.x || g.ty !== p.y) {
+        // alvos em sequência rápida são um movimento contínuo; um alvo isolado é um salto de um ponto a outro
+        g.tau = now - g.at < 250 ? GLIDE_FOLLOW : GLIDE_JUMP;
+        g.tx = p.x; g.ty = p.y; g.at = now;
+      }
+      const cur = map.get(t.id)!, el = tokenEls.current.get(t.id);
+      if (el) { el.style.left = cur.x + "%"; el.style.top = cur.y + "%"; } // o React acabou de escrever o alvo: volta para a posição exibida
+      if (cur.track || cur.x !== cur.tx || cur.y !== cur.ty) moving = true;
+    }
+    for (const k of [...map.keys()]) if (!ids.has(k)) map.delete(k);
+    if (moving) runGlide.current();
   });
   useEffect(() => () => cancelAnimationFrame(glideRaf.current), []);
+  // Trechos do arrasto de outra pessoa: entram na fila do token e tocam com um pequeno atraso fixo, que
+  // absorve a variação da rede. O relógio de quem arrasta é alinhado ao meu pelo trecho que chegou mais rápido.
+  useEffect(() => {
+    if (!remoteMoves) return;
+    const receive = (m: MoveSignal) => {
+      const g = glides.current.get(m.id);
+      if (!g || !m.p.length || dragRef.current?.id === m.id || reducedMotion()) return;
+      const now = performance.now(), off = now - (m.t + m.p[m.p.length - 1][0]);
+      let tr = g.track;
+      if (!tr || tr.ended) {
+        // começa de onde o token está na tela agora, para não saltar até a primeira amostra
+        tr = g.track = { pts: [[now, g.x, g.y]], off, ox: g.tx, oy: g.ty, ended: false };
+      } else if (off < tr.off) tr.off = off;
+      for (const [dt, x, y] of m.p) {
+        const at = m.t + dt + tr.off + TRACK_BUFFER;
+        if (at > tr.pts[tr.pts.length - 1][0]) tr.pts.push([at, x, y]);
+      }
+      if (m.end) tr.ended = true;
+      runGlide.current();
+    };
+    remoteMoves.current = receive;
+    return () => { if (remoteMoves.current === receive) remoteMoves.current = null; };
+  }, [remoteMoves]);
+  /** Envia as amostras acumuladas do meu arrasto. */
+  const flushDrag = (d: NonNullable<typeof dragRef.current>, end: boolean) => {
+    clearTimeout(d.timer); d.timer = undefined;
+    if (!onDragPath || !d.buf.length) { d.buf = []; return; }
+    const t0 = d.buf[0][0];
+    onDragPath(d.id, t0, d.buf.map(([t, x, y]) => [t - t0, x, y]), end);
+    d.buf = [];
+  };
+  const sample = (d: NonNullable<typeof dragRef.current>, q: { x: number; y: number }) => {
+    if (!onDragPath) return;
+    d.buf.push([performance.now(), q.x, q.y]);
+    if (d.buf.length >= DRAG_SAMPLES) flushDrag(d, false);
+    else if (d.timer === undefined) d.timer = setTimeout(() => flushDrag(d, false), DRAG_SEND);
+  };
   const dropOnMap = (e: React.DragEvent<HTMLDivElement>) => {
     setMapDrop(false);
     if (!isMaster || !onDrop || fogMode || cropping) return;
@@ -287,7 +351,7 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
           </svg>
         )}
         {state.tokens.map((t) => {
-          const p = drag?.id === t.id ? drag : remote?.[t.id] ?? t;
+          const p = drag?.id === t.id ? drag : t;
           const sel = selected === t.id, mine = t.kind === "pc" && t.userId === meId, mov = canMove(t), turn = turnToken === t.id;
           const free = t.shape === "free" && !!t.img;
           const col = t.kind === "npc" ? EL_COLOR[t.el || ""]?.c || "var(--color-muted)" : mine ? "var(--color-text)" : "var(--color-gold)";
@@ -316,15 +380,15 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
               </button>
             )}
             <button type="button" ref={(el) => { if (el) tokenEls.current.set(t.id, el); else tokenEls.current.delete(t.id); }} aria-label={t.name + (mov ? " — arraste para mover" : "")} aria-pressed={sel} onKeyDown={(e) => tokenKey(e, t)}
-              onPointerDown={(e) => { e.stopPropagation(); onSelect(t.id); if (!mov) return; e.currentTarget.setPointerCapture(e.pointerId); const q = raw(e); dragRef.current = { id: t.id, moved: false, last: 0, sx: e.clientX, sy: e.clientY, dx: t.x - q.x, dy: t.y - q.y }; }}
+              onPointerDown={(e) => { e.stopPropagation(); onSelect(t.id); if (!mov) return; e.currentTarget.setPointerCapture(e.pointerId); const q = raw(e); dragRef.current = { id: t.id, moved: false, sx: e.clientX, sy: e.clientY, dx: t.x - q.x, dy: t.y - q.y, buf: [] }; }}
               onPointerMove={(e) => {
                 const d = dragRef.current; if (!d || d.id !== t.id) return;
                 if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < DRAG_START) return;
                 const q = pos(e, d); d.moved = true; setDrag({ id: t.id, ...q });
-                if (onDragMove && e.timeStamp - d.last >= DRAG_SEND) { d.last = e.timeStamp; onDragMove(t.id, q.x, q.y); }
+                sample(d, q);
               }}
-              onPointerUp={(e) => { const d = dragRef.current; dragRef.current = null; if (d?.moved) { const q = pos(e, d); onMove(t.id, q.x, q.y); } setTimeout(() => setDrag((c) => (c?.id === t.id ? null : c)), 250); }}
-              onPointerCancel={() => { dragRef.current = null; setDrag(null); }}
+              onPointerUp={(e) => { const d = dragRef.current; dragRef.current = null; if (d?.moved) { const q = pos(e, d); sample(d, q); flushDrag(d, true); onMove(t.id, q.x, q.y); } setTimeout(() => setDrag((c) => (c?.id === t.id ? null : c)), 250); }}
+              onPointerCancel={() => { const d = dragRef.current; if (d) flushDrag(d, false); dragRef.current = null; setDrag(null); }}
               style={{ position: "absolute", left: p.x + "%", top: p.y + "%", transform: "translate(-50%, -50%)", display: "flex", flexDirection: "column", alignItems: "center", gap: 4, padding: 0, border: 0, background: "none", touchAction: "none", userSelect: "none", fontFamily: FONT, zIndex: sel ? 8 : mine ? 5 : 4, cursor: mov ? (drag?.id === t.id ? "grabbing" : "grab") : "pointer" }}>
               <span className={mine ? "me-pulse" : undefined} style={disc}>
                 {!t.img && (t.kind === "npc" && t.el && EL_COLOR[t.el] ? <ElementIcon el={t.el} size={0} style={{ width: "58%", height: "58%" }} /> : initials(t.name))}

@@ -9,8 +9,10 @@ type Ctx = { params: Promise<{ id: string }> };
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
-/** Intervalo mínimo entre posições de arrasto aceitas de um mesmo socket. */
-const MOVE_INTERVAL = 40;
+/** Intervalo mínimo entre trechos de arrasto aceitos de um mesmo socket (o cliente envia a cada ~45ms). */
+const MOVE_INTERVAL = 15;
+/** Amostras por trecho e tamanho máximo da mensagem. */
+const MOVE_SAMPLES = 32, MOVE_BYTES = 1500;
 const OPEN = 1;
 
 export const GET = api<Ctx>(async (_req, user, { params }) => {
@@ -34,17 +36,25 @@ export const GET = api<Ctx>(async (_req, user, { params }) => {
       if (socket.readyState !== OPEN) return;
       const text = data.toString();
       if (text === "ping") { socket.send("pong"); return; }
-      // Posição de um token sendo arrastado. É só visual e não altera a mesa: quem recebe confere,
-      // pelo `by` carimbado aqui, se o remetente pode mover aquele token. A posição final vai pela rota de ação.
+      // Trecho do arrasto de um token. É só visual e não altera a mesa: quem recebe confere, pelo `by`
+      // carimbado aqui, se o remetente pode mover aquele token. A posição final vai pela rota de ação.
       const now = Date.now();
-      if (text.length > 200 || now - lastMove < MOVE_INTERVAL) return;
-      let move: { type?: unknown; id?: unknown; x?: unknown; y?: unknown };
+      if (text.length > MOVE_BYTES) return;
+      let move: { type?: unknown; id?: unknown; t?: unknown; p?: unknown; end?: unknown };
       try { move = JSON.parse(text); } catch { return; }
       if (!move || move.type !== "move" || typeof move.id !== "string" || !move.id || move.id.length > 64) return;
-      if (typeof move.x !== "number" || typeof move.y !== "number" || !Number.isFinite(move.x) || !Number.isFinite(move.y)) return;
-      lastMove = now;
+      // o trecho final (token solto) sempre passa: sem ele quem assiste fica esperando o resto do movimento
+      if (!move.end && now - lastMove < MOVE_INTERVAL) return;
+      const num = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
+      if (!num(move.t) || !Array.isArray(move.p) || !move.p.length || move.p.length > MOVE_SAMPLES) return;
       const clamp = (n: number) => Math.min(98, Math.max(2, n));
-      publishTokenMove(cid, { id: move.id, x: clamp(move.x), y: clamp(move.y), by: user.id });
+      const p: [number, number, number][] = [];
+      for (const s of move.p) {
+        if (!Array.isArray(s) || s.length !== 3 || !num(s[0]) || !num(s[1]) || !num(s[2]) || s[0] < 0 || s[0] > 5000) return;
+        p.push([s[0], clamp(s[1]), clamp(s[2])]);
+      }
+      lastMove = now;
+      publishTokenMove(cid, { id: move.id, t: move.t, p, ...(move.end ? { end: true } : {}), by: user.id });
     });
     socket.on("close", cleanup);
     socket.on("error", (error) => {
