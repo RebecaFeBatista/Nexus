@@ -22,6 +22,8 @@ export type MoveSignal = {
   type: "move"; id: string; t: number; p: [number, number, number][]; end?: boolean; by: number;
   /** Identifica a aba que arrasta, para ela ignorar o próprio eco sem esconder o arrasto das outras abas da mesma conta. */
   c?: string;
+  /** Número de ordem do trecho naquela aba: quem recebe percebe por ele se algum se perdeu no caminho. */
+  n?: number;
 };
 
 const globalRealtime = globalThis as RealtimeGlobal;
@@ -29,6 +31,11 @@ const redisUrl = () => process.env.UPSTASH_REDIS_URL;
 const options = { maxRetriesPerRequest: 1, connectTimeout: 3000, retryStrategy: (attempt: number) => Math.min(attempt * 250, 2000) };
 const logRedisError = (error: Error) => console.error("[realtime] Redis connection error", error);
 const channelOf = (cid: number) => `nexus:campaign:${cid}`;
+/**
+ * Identidade desta instância. Cada mensagem publicada sai com ela na frente (`instância|json`): os sockets
+ * desta mesma instância recebem o aviso direto, sem a ida e volta ao Redis, e a cópia que volta é descartada.
+ */
+const INSTANCE = Math.random().toString(36).slice(2, 10);
 /** Teto de espera de uma publicação: o aviso é só um atalho, o polling cobre o que se perder. */
 const PUBLISH_TIMEOUT = 2000;
 
@@ -63,15 +70,21 @@ export async function realtimeStatus(): Promise<{ configured: boolean; tls: bool
   }
 }
 
+function deliver(hub: SubscriberHub, channel: string, message: string): void {
+  for (const sub of [...(hub.channels.get(channel) ?? [])]) {
+    try { sub.listener(message); } catch (error) { console.error("[realtime] WebSocket delivery failed", error); }
+  }
+}
+
 function subscriberHub(): SubscriberHub {
   if (!globalRealtime.__nexusRedisSubscriber) {
     // Sem autoResubscribe: quando a conexão cai, os sockets são fechados e cada cliente reassina ao reconectar.
     const redis = createRedis({ autoResubscribe: false });
     const hub: SubscriberHub = { redis, channels: new Map(), pending: new Map() };
-    redis.on("message", (channel, message) => {
-      for (const sub of [...(hub.channels.get(channel) ?? [])]) {
-        try { sub.listener(message); } catch (error) { console.error("[realtime] WebSocket delivery failed", error); }
-      }
+    redis.on("message", (channel: string, raw: string) => {
+      const cut = raw.indexOf("|");
+      if (cut < 0 || raw.slice(0, cut) === INSTANCE) return; // o que esta instância publicou já foi entregue aqui
+      deliver(hub, channel, raw.slice(cut + 1));
     });
     redis.on("close", () => {
       const lost = [...hub.channels.values()].flatMap((subs) => [...subs]);
@@ -128,11 +141,14 @@ export async function subscribeCampaign(cid: number, listener: Listener, onLost:
 /** Publica sem segurar a resposta de quem chamou: falha ou lentidão do Redis não atrasa a mesa. */
 function publish(cid: number, message: string, what: string): void {
   if (!redisUrl()) return;
+  // primeiro os sockets desta instância, na hora; o Redis leva às demais
+  const hub = globalRealtime.__nexusRedisSubscriber;
+  if (hub) deliver(hub, channelOf(cid), message);
   const work = (async () => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       if (!globalRealtime.__nexusRedisPublisher) globalRealtime.__nexusRedisPublisher = createRedis();
-      const sent = globalRealtime.__nexusRedisPublisher.publish(channelOf(cid), message);
+      const sent = globalRealtime.__nexusRedisPublisher.publish(channelOf(cid), INSTANCE + "|" + message);
       sent.catch(() => {}); // se o tempo esgotar antes, a rejeição tardia não fica sem tratamento
       await Promise.race([
         sent,

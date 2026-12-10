@@ -4,6 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { TableView } from "@/lib/mesa";
 import type { MoveSignal } from "@/lib/realtime";
 
+/** Medidas do socket, para o resumo que o mapa escreve no console ao fim de cada arrasto. */
+export const socketStats = { rtt: -1, connects: 0, sent: 0 };
+
 const HEARTBEAT = 25_000;
 /** Sem `pong` por este tempo, o socket é dado como morto e fechado (o polling rápido assume). */
 const PONG_TIMEOUT = 60_000;
@@ -121,7 +124,7 @@ export function useSync(
       const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
       const current = new WebSocket(`${protocol}//${window.location.host}/api/campaigns/${id}/socket`);
       let ready = false;
-      let lastPong = Date.now();
+      let lastPong = Date.now(), pingAt = 0;
       socket = current;
       current.addEventListener("open", () => {
         if (closed) { current.close(); return; }
@@ -129,11 +132,11 @@ export function useSync(
         heartbeat = window.setInterval(() => {
           if (current.readyState !== WebSocket.OPEN) return;
           if (Date.now() - lastPong > PONG_TIMEOUT) { current.close(); return; }
-          current.send("ping");
+          pingAt = performance.now(); current.send("ping");
         }, HEARTBEAT);
       });
       current.addEventListener("message", (event) => {
-        if (event.data === "pong") { lastPong = Date.now(); return; }
+        if (event.data === "pong") { lastPong = Date.now(); if (pingAt) { socketStats.rtt = Math.round(performance.now() - pingAt); pingAt = 0; } return; }
         let message: { type?: string; rev?: unknown };
         try { message = JSON.parse(String(event.data)); } catch { return; }
         if (message.type === "ready") {
@@ -144,6 +147,8 @@ export function useSync(
           socketRef.current = current;
           setSocketConnected(true);
           setRealtimeIssue("");
+          socketStats.connects++;
+          pingAt = performance.now(); current.send("ping"); // mede a ida e volta até o servidor logo de saída
           void refresh();
         } else if (message.type === "change") {
           if (typeof message.rev === "number" && message.rev <= rev.current) return;
@@ -206,7 +211,7 @@ export function useSync(
     const socket = socketRef.current;
     if (socket?.readyState !== WebSocket.OPEN || !samples.length) return;
     const r = (n: number) => Math.round(n * 100) / 100;
-    socket.send(JSON.stringify({ type: "move", id: tokenId, c: clientId.current, t: Math.round(t), p: samples.map(([dt, x, y]) => [Math.round(dt), r(x), r(y)]), ...(end ? { end: true } : {}) }));
+    socket.send(JSON.stringify({ type: "move", id: tokenId, c: clientId.current, n: socketStats.sent++, t: Math.round(t), p: samples.map(([dt, x, y]) => [Math.round(dt), r(x), r(y)]), ...(end ? { end: true } : {}) }));
   }, []);
 
   return { live, refresh, adopt, sendMove, realtime: socketConnected, realtimeIssue };
