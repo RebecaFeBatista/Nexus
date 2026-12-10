@@ -18,7 +18,11 @@ type RealtimeGlobal = typeof globalThis & {
  * amostras `[ms desde t, x, y]` e `t` é o relógio de quem arrasta. Só visual: a posição final
  * continua indo pela rota de ação. `end` marca o trecho em que o token foi solto.
  */
-export type MoveSignal = { type: "move"; id: string; t: number; p: [number, number, number][]; end?: boolean; by: number };
+export type MoveSignal = {
+  type: "move"; id: string; t: number; p: [number, number, number][]; end?: boolean; by: number;
+  /** Identifica a aba que arrasta, para ela ignorar o próprio eco sem esconder o arrasto das outras abas da mesma conta. */
+  c?: string;
+};
 
 const globalRealtime = globalThis as RealtimeGlobal;
 const redisUrl = () => process.env.UPSTASH_REDIS_URL;

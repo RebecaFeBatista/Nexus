@@ -40,7 +40,7 @@ export const GET = api<Ctx>(async (_req, user, { params }) => {
       // carimbado aqui, se o remetente pode mover aquele token. A posição final vai pela rota de ação.
       const now = Date.now();
       if (text.length > MOVE_BYTES) return;
-      let move: { type?: unknown; id?: unknown; t?: unknown; p?: unknown; end?: unknown };
+      let move: { type?: unknown; id?: unknown; t?: unknown; p?: unknown; end?: unknown; c?: unknown };
       try { move = JSON.parse(text); } catch { return; }
       if (!move || move.type !== "move" || typeof move.id !== "string" || !move.id || move.id.length > 64) return;
       // o trecho final (token solto) sempre passa: sem ele quem assiste fica esperando o resto do movimento
@@ -54,7 +54,8 @@ export const GET = api<Ctx>(async (_req, user, { params }) => {
         p.push([s[0], clamp(s[1]), clamp(s[2])]);
       }
       lastMove = now;
-      publishTokenMove(cid, { id: move.id, t: move.t, p, ...(move.end ? { end: true } : {}), by: user.id });
+      const c = typeof move.c === "string" && /^[a-z0-9]{1,16}$/.test(move.c) ? move.c : undefined;
+      publishTokenMove(cid, { id: move.id, t: move.t, p, ...(move.end ? { end: true } : {}), ...(c ? { c } : {}), by: user.id });
     });
     socket.on("close", cleanup);
     socket.on("error", (error) => {
