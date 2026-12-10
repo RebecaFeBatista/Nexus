@@ -21,6 +21,8 @@ export function useSync(
   refresh: () => void;
   /** Aplica a visão devolvida por uma ação própria, para o aviso dela não refazer o /sync. */
   adopt: (view: TableView) => void;
+  /** O socket está assinado: os trechos de arrasto chegam aos outros na hora. */
+  realtime: boolean;
   /** Envia um trecho do arrasto de um token: amostras `[ms desde t, x, y]` (só visual; sem socket, não faz nada). */
   sendMove: (tokenId: string, t: number, samples: [number, number, number][], end: boolean) => void;
 } {
@@ -180,5 +182,5 @@ export function useSync(
     socket.send(JSON.stringify({ type: "move", id: tokenId, t: Math.round(t), p: samples.map(([dt, x, y]) => [Math.round(dt), r(x), r(y)]), ...(end ? { end: true } : {}) }));
   }, []);
 
-  return { live, refresh, adopt, sendMove };
+  return { live, refresh, adopt, sendMove, realtime: socketConnected };
 }

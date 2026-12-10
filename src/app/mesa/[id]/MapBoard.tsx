@@ -22,6 +22,12 @@ const DRAG_SAMPLES = 24;
 const TRACK_BUFFER = 110;
 /** Sem amostra nova por este tempo, o arrasto alheio é abandonado e o token volta à posição salva. */
 const TRACK_TTL = 3000;
+/** Com o token parado na mão, a posição é reenviada neste intervalo (ms). */
+const DRAG_HOLD = 500;
+/** Tempo máximo (ms) que o token solto espera a mesa confirmar a posição antes de voltar a seguir o estado. */
+const DROP_WAIT = 1500;
+/** Tempo (ms) que a posição confirmada precisa se manter para o token solto voltar a seguir o estado. */
+const DROP_SETTLE = 400;
 const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Pixels que o ponteiro precisa andar para o clique virar arrasto. */
 const DRAG_START = 3;
@@ -83,11 +89,12 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [panning, setPanning] = useState(false);
-  const [drag, setDrag] = useState<{ id: string; x: number; y: number } | null>(null);
+  /** `dropped`: o token já foi solto e fica nesta posição até a mesa confirmar o movimento. */
+  const [drag, setDrag] = useState<{ id: string; x: number; y: number; dropped?: boolean } | null>(null);
   const [mapDrop, setMapDrop] = useState(false);
   const [cropping, setCropping] = useState(false);
   const [cropDraft, setCropDraft] = useState<Crop | null>(null);
-  const dragRef = useRef<{ id: string; moved: boolean; sx: number; sy: number; dx: number; dy: number; buf: [number, number, number][]; timer?: ReturnType<typeof setTimeout> } | null>(null);
+  const dragRef = useRef<{ id: string; moved: boolean; sx: number; sy: number; dx: number; dy: number; buf: [number, number, number][]; timer?: ReturnType<typeof setTimeout>; hold?: ReturnType<typeof setInterval>; q?: { x: number; y: number } } | null>(null);
   const tokenEls = useRef(new Map<string, HTMLButtonElement>());
   const glides = useRef(new Map<string, Glide>());
   const glideRaf = useRef(0);
@@ -275,9 +282,21 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
     remoteMoves.current = receive;
     return () => { if (remoteMoves.current === receive) remoteMoves.current = null; };
   }, [remoteMoves]);
+  // Token solto: fica onde foi largado até a mesa trazer essa posição (ou desistir de esperar), para uma
+  // resposta mais antiga que chegue nesse intervalo não o puxar de volta.
+  const dropped = drag?.dropped ? drag : null;
+  const droppedToken = dropped ? state.tokens.find((t) => t.id === dropped.id) : undefined;
+  const confirmed = !!dropped && (!droppedToken || (Math.abs(droppedToken.x - dropped.x) < 0.01 && Math.abs(droppedToken.y - dropped.y) < 0.01));
+  useEffect(() => {
+    if (!dropped) return;
+    // a posição otimista já bate na hora: espera ela se manter um pouco, ou o prazo máximo se algo a tirou do lugar
+    const timer = setTimeout(() => setDrag((c) => (c === dropped ? null : c)), confirmed ? DROP_SETTLE : DROP_WAIT);
+    return () => clearTimeout(timer);
+  }, [dropped, confirmed]);
   /** Envia as amostras acumuladas do meu arrasto. */
   const flushDrag = (d: NonNullable<typeof dragRef.current>, end: boolean) => {
     clearTimeout(d.timer); d.timer = undefined;
+    if (end) clearInterval(d.hold);
     if (!onDragPath || !d.buf.length) { d.buf = []; return; }
     const t0 = d.buf[0][0];
     onDragPath(d.id, t0, d.buf.map(([t, x, y]) => [t - t0, x, y]), end);
@@ -285,6 +304,9 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
   };
   const sample = (d: NonNullable<typeof dragRef.current>, q: { x: number; y: number }) => {
     if (!onDragPath) return;
+    d.q = q;
+    // Token parado na mão: repete a posição de tempos em tempos, para quem assiste saber que ele continua sendo segurado.
+    d.hold ??= setInterval(() => { if (dragRef.current === d && !d.buf.length && d.q) sample(d, d.q); }, DRAG_HOLD);
     d.buf.push([performance.now(), q.x, q.y]);
     if (d.buf.length >= DRAG_SAMPLES) flushDrag(d, false);
     else if (d.timer === undefined) d.timer = setTimeout(() => flushDrag(d, false), DRAG_SEND);
@@ -387,9 +409,9 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
                 const q = pos(e, d); d.moved = true; setDrag({ id: t.id, ...q });
                 sample(d, q);
               }}
-              onPointerUp={(e) => { const d = dragRef.current; dragRef.current = null; if (d?.moved) { const q = pos(e, d); sample(d, q); flushDrag(d, true); onMove(t.id, q.x, q.y); } setTimeout(() => setDrag((c) => (c?.id === t.id ? null : c)), 250); }}
-              onPointerCancel={() => { const d = dragRef.current; if (d) flushDrag(d, false); dragRef.current = null; setDrag(null); }}
-              style={{ position: "absolute", left: p.x + "%", top: p.y + "%", transform: "translate(-50%, -50%)", display: "flex", flexDirection: "column", alignItems: "center", gap: 4, padding: 0, border: 0, background: "none", touchAction: "none", userSelect: "none", fontFamily: FONT, zIndex: sel ? 8 : mine ? 5 : 4, cursor: mov ? (drag?.id === t.id ? "grabbing" : "grab") : "pointer" }}>
+              onPointerUp={(e) => { const d = dragRef.current; dragRef.current = null; if (d?.moved) { const q = pos(e, d); sample(d, q); flushDrag(d, true); onMove(t.id, q.x, q.y); setDrag({ id: t.id, ...q, dropped: true }); } else setDrag((c) => (c?.id === t.id ? null : c)); }}
+              onPointerCancel={() => { const d = dragRef.current; if (d) flushDrag(d, true); dragRef.current = null; setDrag(null); }}
+              style={{ position: "absolute", left: p.x + "%", top: p.y + "%", transform: "translate(-50%, -50%)", display: "flex", flexDirection: "column", alignItems: "center", gap: 4, padding: 0, border: 0, background: "none", touchAction: "none", userSelect: "none", fontFamily: FONT, zIndex: sel ? 8 : mine ? 5 : 4, cursor: mov ? (drag?.id === t.id && !drag.dropped ? "grabbing" : "grab") : "pointer" }}>
               <span className={mine ? "me-pulse" : undefined} style={disc}>
                 {!t.img && (t.kind === "npc" && t.el && EL_COLOR[t.el] ? <ElementIcon el={t.el} size={0} style={{ width: "58%", height: "58%" }} /> : initials(t.name))}
               </span>
