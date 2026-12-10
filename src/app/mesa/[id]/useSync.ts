@@ -23,6 +23,8 @@ export function useSync(
   adopt: (view: TableView) => void;
   /** O socket está assinado: os trechos de arrasto chegam aos outros na hora. */
   realtime: boolean;
+  /** Por que o tempo real não está ativo (vazio enquanto está, ou enquanto ainda tenta pela primeira vez). */
+  realtimeIssue: string;
   /** Envia um trecho do arrasto de um token: amostras `[ms desde t, x, y]` (só visual; sem socket, não faz nada). */
   sendMove: (tokenId: string, t: number, samples: [number, number, number][], end: boolean) => void;
 } {
@@ -36,6 +38,7 @@ export function useSync(
   const onMoveRef = useRef(onMove);
   const [live, setLive] = useState(true);
   const [socketConnected, setSocketConnected] = useState(false);
+  const [realtimeIssue, setRealtimeIssue] = useState("");
 
   useEffect(() => { onMoveRef.current = onMove; }, [onMove]);
 
@@ -94,6 +97,22 @@ export function useSync(
     let closed = false;
     let delay = 1000;
     let neverReady = 0;
+    /** O socket não chegou a assinar: pergunta ao servidor o motivo, para aparecer na mesa e no console. */
+    const diagnose = async (code: number) => {
+      let issue = `O WebSocket foi recusado (código ${code}).`;
+      try {
+        const res = await fetch(`/api/campaigns/${id}/realtime`, { cache: "no-store" });
+        const d = await res.json() as { configured?: boolean; tls?: boolean; redis?: string; vercel?: boolean };
+        if (!res.ok) issue = `Diagnóstico indisponível (HTTP ${res.status}).`;
+        else if (!d.configured) issue = "UPSTASH_REDIS_URL não está configurada neste deploy.";
+        else if (d.redis !== "ok") issue = `O servidor não alcança o Redis (${d.redis}).` + (d.tls ? "" : " A URL não usa TLS (rediss://).");
+        else if (!d.vercel) issue = "Este servidor não é a Vercel: o WebSocket da mesa só existe lá.";
+        else issue = `Redis ok, mas o WebSocket foi recusado (código ${code}). Confira se o Fluid Compute está habilitado no projeto.`;
+      } catch { /* fica a mensagem genérica */ }
+      if (closed) return;
+      console.warn("[realtime] Sem tempo real, usando polling:", issue);
+      setRealtimeIssue(issue);
+    };
     const connect = () => {
       if (closed) return;
       const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
@@ -121,6 +140,7 @@ export function useSync(
           delay = 1000;
           socketRef.current = current;
           setSocketConnected(true);
+          setRealtimeIssue("");
           void refresh();
         } else if (message.type === "change") {
           if (typeof message.rev === "number" && message.rev <= rev.current) return;
@@ -130,13 +150,16 @@ export function useSync(
         }
       });
       current.addEventListener("error", () => current.close());
-      current.addEventListener("close", () => {
+      current.addEventListener("close", (event) => {
         if (socket === current) socket = null;
         if (socketRef.current === current) socketRef.current = null;
         if (heartbeat !== undefined) { window.clearInterval(heartbeat); heartbeat = undefined; }
         if (closed) return;
         setSocketConnected(false);
-        if (!ready) neverReady++;
+        if (!ready) {
+          neverReady++;
+          if (neverReady === 1) void diagnose(event.code);
+        } else setRealtimeIssue("A conexão de tempo real caiu; reconectando.");
         const wait = neverReady >= GIVE_UP_AFTER ? SLOW_RETRY : delay + Math.random() * 250;
         reconnectTimer = window.setTimeout(connect, wait);
         delay = Math.min(delay * 2, 30_000);
@@ -182,5 +205,5 @@ export function useSync(
     socket.send(JSON.stringify({ type: "move", id: tokenId, t: Math.round(t), p: samples.map(([dt, x, y]) => [Math.round(dt), r(x), r(y)]), ...(end ? { end: true } : {}) }));
   }, []);
 
-  return { live, refresh, adopt, sendMove, realtime: socketConnected };
+  return { live, refresh, adopt, sendMove, realtime: socketConnected, realtimeIssue };
 }
