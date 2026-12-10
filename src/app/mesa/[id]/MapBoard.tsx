@@ -2,6 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, Fragment } from "react";
 import type { Crop, FogOp, TableState, Token } from "@/lib/mesa";
 import type { MoveSignal } from "@/lib/realtime";
+import { socketStats } from "./useSync";
 import { cleanOp, levelOf } from "@/lib/fog";
 import { GRID_DEFAULT, GRID_MAX, GRID_MIN, measure, type Grid } from "@/lib/grid";
 import { EL_COLOR } from "@/lib/rules";
@@ -34,7 +35,11 @@ const DRAG_START = 3;
 /** Deslize dos tokens (ms): curto ao seguir um arrasto ao vivo, mais longo num salto isolado de um ponto a outro. */
 const GLIDE_FOLLOW = 70, GLIDE_JUMP = 150;
 /** Arrasto de outra pessoa em reprodução: amostras `[quando tocar, x, y]` no meu relógio. */
-type Track = { pts: [number, number, number][]; off: number; ox: number; oy: number; ended: boolean };
+type Track = {
+  pts: [number, number, number][]; off: number; ox: number; oy: number; ended: boolean;
+  /** Medidas deste arrasto, escritas no console quando ele termina. */
+  stat: { batches: number; samples: number; lost: number; late: number; lateMax: number; lastN: number; off0: number; gapMax: number; lastAt: number; starved: number; maxStep: number; began: number };
+};
 type Glide = { x: number; y: number; tx: number; ty: number; tau: number; at: number; track?: Track };
 const NOCROP: Crop = { l: 0, t: 0, r: 0, b: 0 };
 const NOOBJ: MapObj[] = [];
@@ -220,11 +225,18 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
           const pts = tr.pts;
           while (pts.length > 1 && pts[1][0] <= time) pts.shift();
           const a = pts[0], b = pts[1];
+          const px = g.x, py = g.y;
           if (b && a[0] <= time) { const k = (time - a[0]) / (b[0] - a[0] || 1); g.x = a[1] + (b[1] - a[1]) * k; g.y = a[2] + (b[2] - a[2]) * k; }
           else if (a[0] <= time) { g.x = a[1]; g.y = a[2]; }
+          tr.stat.maxStep = Math.max(tr.stat.maxStep, Math.hypot(g.x - px, g.y - py));
           // Terminou de reproduzir: fica onde o token foi solto até a posição salva chegar. Se quem arrastava sumiu, volta.
           const played = !b && a[0] <= time, saved = g.tx !== tr.ox || g.ty !== tr.oy;
-          if (played && ((tr.ended && saved) || time - a[0] > TRACK_TTL)) { g.track = undefined; g.tau = GLIDE_FOLLOW; }
+          const st = tr.stat;
+          if (played && !tr.ended) st.starved++;
+          if (played && ((tr.ended && saved) || time - a[0] > TRACK_TTL)) {
+            g.track = undefined; g.tau = GLIDE_FOLLOW;
+            console.info(`[realtime] arrasto recebido: ${st.batches} trechos, ${st.samples} amostras em ${Math.round(a[0] - st.began)}ms | perdidos ${st.lost} | atrasados ${st.late} (pior ${Math.round(st.lateMax)}ms) | maior intervalo entre trechos ${Math.round(st.gapMax)}ms | atraso de reprodução ${Math.round(TRACK_BUFFER + tr.off - st.off0)}ms | quadros esperando amostra ${st.starved} | maior passo ${st.maxStep.toFixed(2)}% | ping ${socketStats.rtt}ms | fim ${tr.ended ? "recebido" : "NÃO recebido"}`);
+          }
           again = true;
         } else if (g.x !== g.tx || g.y !== g.ty) {
           const k = 1 - Math.exp(-dt / g.tau), dx = g.tx - g.x, dy = g.ty - g.y;
@@ -272,13 +284,17 @@ export function MapBoard({ state, isMaster, meId, selected, turnToken, onSelect,
       let tr = g.track;
       if (!tr || tr.ended) {
         // começa de onde o token está na tela agora, para não saltar até a primeira amostra
-        tr = g.track = { pts: [[now, g.x, g.y]], off, ox: g.tx, oy: g.ty, ended: false };
+        tr = g.track = { pts: [[now, g.x, g.y]], off, ox: g.tx, oy: g.ty, ended: false, stat: { batches: 0, samples: 0, lost: 0, late: 0, lateMax: 0, lastN: m.n ?? -1, off0: off, gapMax: 0, lastAt: now, starved: 0, maxStep: 0, began: now } };
+        if (m.n !== undefined) tr.stat.lastN = m.n - 1;
       } else {
         // Trecho que chegou depois da hora de tocar: atrasa a reprodução deste arrasto o quanto faltou,
         // em vez de pular amostras. O token anda um pouco mais atrás, mas não se teletransporta.
         const late = now - (m.t + m.p[0][0] + tr.off + TRACK_BUFFER);
-        if (late > 0) tr.off += late;
+        if (late > 0) { tr.off += late; tr.stat.late++; tr.stat.lateMax = Math.max(tr.stat.lateMax, late); }
       }
+      const st = tr.stat;
+      st.batches++; st.samples += m.p.length; st.gapMax = Math.max(st.gapMax, now - st.lastAt); st.lastAt = now;
+      if (m.n !== undefined) { if (m.n > st.lastN + 1) st.lost += m.n - st.lastN - 1; st.lastN = m.n; }
       for (const [dt, x, y] of m.p) {
         const at = m.t + dt + tr.off + TRACK_BUFFER;
         if (at > tr.pts[tr.pts.length - 1][0]) tr.pts.push([at, x, y]);

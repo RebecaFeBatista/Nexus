@@ -9,8 +9,11 @@ type Ctx = { params: Promise<{ id: string }> };
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
-/** Intervalo mínimo entre trechos de arrasto aceitos de um mesmo socket (o cliente envia a cada ~45ms). */
-const MOVE_INTERVAL = 15;
+/**
+ * Limite de trechos de arrasto por socket: um balde que enche a MOVE_RATE por segundo e guarda até MOVE_BURST.
+ * O cliente envia ~22 por segundo, mas a rede os entrega em rajadas; um intervalo mínimo fixo descartava trechos bons.
+ */
+const MOVE_RATE = 40, MOVE_BURST = 20;
 /** Amostras por trecho e tamanho máximo da mensagem. */
 const MOVE_SAMPLES = 32, MOVE_BYTES = 1500;
 const OPEN = 1;
@@ -24,7 +27,7 @@ export const GET = api<Ctx>(async (_req, user, { params }) => {
 
   return upgradeWebSocket(async (socket) => {
     let closed = false;
-    let lastMove = 0;
+    let tokens = MOVE_BURST, refilled = Date.now();
     let unsubscribe = () => {};
     const cleanup = () => {
       if (closed) return;
@@ -40,11 +43,12 @@ export const GET = api<Ctx>(async (_req, user, { params }) => {
       // carimbado aqui, se o remetente pode mover aquele token. A posição final vai pela rota de ação.
       const now = Date.now();
       if (text.length > MOVE_BYTES) return;
-      let move: { type?: unknown; id?: unknown; t?: unknown; p?: unknown; end?: unknown; c?: unknown };
+      let move: { type?: unknown; id?: unknown; t?: unknown; p?: unknown; end?: unknown; c?: unknown; n?: unknown };
       try { move = JSON.parse(text); } catch { return; }
       if (!move || move.type !== "move" || typeof move.id !== "string" || !move.id || move.id.length > 64) return;
+      tokens = Math.min(MOVE_BURST, tokens + ((now - refilled) / 1000) * MOVE_RATE); refilled = now;
       // o trecho final (token solto) sempre passa: sem ele quem assiste fica esperando o resto do movimento
-      if (!move.end && now - lastMove < MOVE_INTERVAL) return;
+      if (!move.end && tokens < 1) return;
       const num = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
       if (!num(move.t) || !Array.isArray(move.p) || !move.p.length || move.p.length > MOVE_SAMPLES) return;
       const clamp = (n: number) => Math.min(98, Math.max(2, n));
@@ -53,9 +57,9 @@ export const GET = api<Ctx>(async (_req, user, { params }) => {
         if (!Array.isArray(s) || s.length !== 3 || !num(s[0]) || !num(s[1]) || !num(s[2]) || s[0] < 0 || s[0] > 5000) return;
         p.push([s[0], clamp(s[1]), clamp(s[2])]);
       }
-      lastMove = now;
+      tokens = Math.max(0, tokens - 1);
       const c = typeof move.c === "string" && /^[a-z0-9]{1,16}$/.test(move.c) ? move.c : undefined;
-      publishTokenMove(cid, { id: move.id, t: move.t, p, ...(move.end ? { end: true } : {}), ...(c ? { c } : {}), by: user.id });
+      publishTokenMove(cid, { id: move.id, t: move.t, p, ...(move.end ? { end: true } : {}), ...(c ? { c } : {}), ...(num(move.n) && Number.isSafeInteger(move.n) && move.n >= 0 ? { n: move.n } : {}), by: user.id });
     });
     socket.on("close", cleanup);
     socket.on("error", (error) => {
